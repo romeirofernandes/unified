@@ -5,7 +5,6 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/auth");
 const projectRoutes = require("./routes/projects");
 const feedbackRoutes = require("./routes/feedback");
-const paymentRoutes = require("./routes/payments");
 const authMiddleware = require("./middleware/auth");
 
 const app = express();
@@ -21,7 +20,6 @@ connectDB().then(() => {
 });
 
 app.use(cors(require("./config/cors")));
-app.post("/api/payment/webhook", express.raw({ type: "application/json", limit: "64kb" }), require("./controller/paymentController").paymentWebhook);
 app.post("/api/github/webhook", express.raw({ type: "application/json", limit: "2mb" }), require("./routes/github-webhook").createWebhook());
 app.use(express.json());
 
@@ -37,7 +35,6 @@ app.use("/api/integrations", authMiddleware, require("./routes/integrations"));
 app.use("/api/workbench", authMiddleware, require("./routes/workbench"));
 app.use("/api/projects", authMiddleware, projectRoutes);
 app.use("/api/feedback", authMiddleware, feedbackRoutes);
-app.use("/api/payment", paymentRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
