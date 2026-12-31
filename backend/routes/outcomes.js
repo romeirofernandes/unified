@@ -79,10 +79,10 @@ function itemFor(project, row) {
   return { _id: row._id, createdAt: row.timestamp, formAnswers, issues, outcome: outcome ?? null, canReply: canReply(project, row) };
 }
 
-function change({ state, note = "", owner = "" }) {
-  if (state === "open") return { $unset: { outcome: 1 } };
+function change({ state, note = "", owner = "", notify = false }) {
+  if (state === "open") return { $unset: { outcome: 1 }, $set: { outcomeNotify: false } };
   return { $set: {
-    "outcome.state": state, "outcome.note": note.trim(), "outcome.owner": owner.trim(),
+    outcomeNotify: state === "fixed" && notify, "outcome.state": state, "outcome.note": note.trim(), "outcome.owner": owner.trim(),
     "outcome.decidedAt": new Date(), ...(state !== "fixed" && { "outcome.notifiedAt": null }),
   } };
 }

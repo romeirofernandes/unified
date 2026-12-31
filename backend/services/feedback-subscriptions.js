@@ -30,7 +30,10 @@ function canReply(project, response) {
 // concurrent summary. Automatic deliveries still reserve individual issues.
 function workerEligibility(issueId) {
   return {
-    "outcome.state": { $in: [null, "fixed"] },
+    $or: [
+      { "outcome.state": null, outcomeNotify: { $exists: false } },
+      { "outcome.state": "fixed", outcomeNotify: true },
+    ],
     shippingClaims: { $nin: ["fixed", String(issueId)] },
     shippedIssueIds: { $ne: issueId },
   };
@@ -46,7 +49,7 @@ async function ship(project, response, issues, send, manual) {
   if (manual && ids.length && await hasDeliveryAttempt(ids.map(workerBatch))) return "skipped";
   const claim = manual ? "fixed" : String(ids[0]);
   const eligible = manual ? {
-    "outcome.state": "fixed", "outcome.decidedAt": response.outcome.decidedAt,
+    "outcome.state": "fixed", outcomeNotify: true, "outcome.decidedAt": response.outcome.decidedAt,
     "shippingClaims.0": { $exists: false }, "shippedIssueIds.0": { $exists: false },
   } : workerEligibility(ids[0]);
   const reserved = await Feedback.updateOne({ ...filter, ...eligible }, { $addToSet: { shippingClaims: claim } });
@@ -115,4 +118,4 @@ function startShippingWorker() {
   void tick();
   return () => clearInterval(timer);
 }
-module.exports = { canReply, notifyFixed, validateSubscription, sendUpdate, processShippedUpdates, startShippingWorker };
+module.exports = { workerEligibility, canReply, notifyFixed, validateSubscription, sendUpdate, processShippedUpdates, startShippingWorker };

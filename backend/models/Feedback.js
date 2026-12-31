@@ -23,6 +23,8 @@ const feedbackSchema = new mongoose.Schema({
   issueIds: [{ type: mongoose.Schema.Types.ObjectId }],
   shippedIssueIds: [{ type: mongoose.Schema.Types.ObjectId }],
   outcome: outcomeSchema,
+  // Keep the choice when reopening removes the outcome. Missing means untouched.
+  outcomeNotify: { type: Boolean, select: false },
   shippingClaims: { type: [String], select: false, default: undefined },
   timestamp: {
     type: Date,
@@ -34,6 +36,7 @@ const feedbackSchema = new mongoose.Schema({
 feedbackSchema.set("toJSON", { transform(doc, result) {
   delete result.subscriptionEmail;
   delete result.shippingClaims;
+  delete result.outcomeNotify;
   return result;
 } });
 

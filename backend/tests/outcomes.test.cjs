@@ -285,3 +285,29 @@ test("a late send cannot mark a newer fixed decision as notified", async () => {
   assert.equal(latest.outcome.note, "New decision");
   assert.equal(latest.outcome.notifiedAt, null);
 });
+
+test("declines, plans, silent fixes and reopens stay out of shipping and PR counts", async () => {
+  const { notificationState } = require("../services/pr-notifications");
+  const rows = await Promise.all(Array.from({ length: 5 }, () => create({ subscriptionEmail: recipient })));
+  project.workbenchIssues = [{ title: "Search", status: "done", responseIds: rows.map(row => row._id) }];
+  await project.save();
+  const run = { _id: id(), projectId: project._id, issueId: project.workbenchIssues[0]._id, status: "shipped" };
+  const counts = () => notificationState(run, project, { Run: { updateOne: async () => {} } });
+  for (const [i, row] of rows.entries()) await request("/" + row._id, { state: i % 2 ? "declined" : "planned" });
+  assert.equal((await counts()).pending, 0);
+  await processShippedUpdates(project);
+  assert.equal((await request("/" + rows[0]._id, { state: "fixed", notify: false })).notification, "skipped");
+  await request("", { feedbackIds: [rows[1]._id], state: "fixed" });
+  await request("/" + rows[2]._id, { state: "open" });
+  await request("", { feedbackIds: [rows[3]._id], state: "open" });
+  await request("/" + rows[4]._id, { state: "fixed" });
+  assert.equal((await counts()).total, 0);
+  await processShippedUpdates(project);
+  assert.equal(mail.length, 0);
+  const untouched = await create({ subscriptionEmail: recipient });
+  project.workbenchIssues[0].responseIds.push(untouched._id);
+  assert.equal((await counts()).pending, 1);
+  await processShippedUpdates(project);
+  assert.equal(mail.length, 1);
+  assert.equal((await counts()).sent, 1);
+});
