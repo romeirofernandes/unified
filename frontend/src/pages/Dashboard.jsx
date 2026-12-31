@@ -121,6 +121,7 @@ export default function Dashboard() {
           </div>
         ) : (
           <EmptyState
+            drawing={{ figure: "switchboard", hub: "unified", apps: ["Website", "App", "Docs", "", "", ""] }}
             title="No projects yet"
             description="Create one, choose your questions and add the widget to your app."
             action="Create project"

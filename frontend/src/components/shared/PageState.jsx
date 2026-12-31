@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import Drawing from "./Drawing";
 import { typeClass } from "@/lib/type-scale";
 export { LoadingState } from "./LoadingLayouts";
 
@@ -23,9 +24,10 @@ export function LoadError({ children, onRetry }) {
   ) : null;
 }
 
-export function EmptyState({ title, description, action, onAction }) {
+export function EmptyState({ title, description, action, onAction, drawing }) {
   return (
-    <div className="px-5 py-20 text-center">
+    <div className="px-5 py-16 text-center">
+      {drawing && <Drawing {...drawing} className="mx-auto mb-6 w-[260px]" />}
       <h2 className={typeClass("title")}>{title}</h2>
       {description && (
         <p
