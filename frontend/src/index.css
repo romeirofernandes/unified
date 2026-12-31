@@ -348,10 +348,10 @@ button {
   --focus-ring: var(--fluid-accent);
   --tint: rgb(0 0 0 / 0.08);
   --tint-hover: rgb(0 0 0 / 0.065);
-  --fs-display: 32px;
-  --lh-display: 38px;
-  --fs-display-compact: 28px;
-  --lh-display-compact: 34px;
+  --fs-display: 28px;
+  --lh-display: 34px;
+  --fs-display-compact: 24px;
+  --lh-display-compact: 30px;
   --fs-title: 16px;
   --lh-title: 22px;
   --fs-title-compact: 15px;

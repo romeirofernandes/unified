@@ -1,5 +1,5 @@
-.responses-layout {--responses-toolbar-height:64px;--responses-rail-top:calc(4rem + var(--responses-toolbar-height) + 1rem);}
-.responses-toolbar {position:sticky;top:4rem;z-index:15;min-height:var(--responses-toolbar-height);margin-inline:-8px;padding:12px 8px;background:var(--background);box-shadow:0 1px 0 var(--border);}
+.responses-layout {--responses-toolbar-height:64px;--responses-rail-top:calc(3.5rem + var(--responses-toolbar-height) + 1rem);}
+.responses-toolbar {position:sticky;top:3.5rem;z-index:15;min-height:var(--responses-toolbar-height);margin-inline:-8px;padding:12px 8px;background:var(--background);box-shadow:0 1px 0 var(--border);}
 .responses-issue-rail {align-self:start;}
 @media(min-width:1024px){
   .responses-issue-rail {position:sticky;top:var(--responses-rail-top);max-height:calc(100dvh - var(--responses-rail-top) - 24px);display:flex;flex-direction:column;}
