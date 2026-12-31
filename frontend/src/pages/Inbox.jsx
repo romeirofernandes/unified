@@ -66,9 +66,10 @@ function ProjectInbox({ project, uid, params, setParams }) {
     };
     // An email can’t be recalled, so wait for the result and never offer Undo beside it.
     if (!notify) announce(outcomeNotice(state, ids.length), { label: "Undo", onClick: undo });
-    const { saved, failed, error, notification } = await request;
+    const { saved, failed, error, notification, unconfirmed } = await request;
     dropDrafts(saved.map(({ item }) => item._id));
-    if (failed.length) announce(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
+    if (unconfirmed) announce("Couldn’t confirm that reply was sent. Check the response before trying again.");
+    else if (failed.length) announce(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
     else if (notify) announce(outcomeNotice(state, 1, { emailed: true, notification }));
   }
   function choose(state) {

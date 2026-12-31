@@ -76,6 +76,8 @@ export function useInbox(projectId, uid, filter) {
         result.saved.push(...members.map(({ item }) => ({ item, current: response.item || optimistic.get(item._id) })));
       } catch (error) {
         result.error = error.message;
+        // Without a reply from the server, the email may already be out. Ask what was saved.
+        if (notify && !error.status) result.unconfirmed = stale.current = true;
         result.failed.push(...members.map(({ item }) => item));
       }
     }
