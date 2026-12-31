@@ -40,7 +40,7 @@ export default function RepositoryConnection({ projectId, uid, data, busy, reloa
       <div className="flex flex-wrap gap-2">
         {data.installUrl && <Button asChild variant={!options.length && !accessOpened ? "primary" : "secondary"}><a href={data.installUrl} target="_blank" rel="noreferrer" onClick={() => setAccessOpened(true)}>{options.length ? "Manage GitHub access" : "Install GitHub App"}</a></Button>}
         <Button variant={!options.length && accessOpened ? "primary" : "secondary"} loading={pending} disabled={!data.configured || busy} onClick={() => mutate("authorize")}>{options.length ? "Refresh repositories" : "Connect GitHub"}</Button>
-        {data.connection && <Button variant="destructive" disabled={pending || busy} onClick={() => setDisconnecting(true)}>Disconnect</Button>}
+        {data.connection && <Button variant="destructive-ghost" disabled={pending || busy} onClick={() => setDisconnecting(true)}>Disconnect</Button>}
       </div>
     </div>
     {data.configured ? <>

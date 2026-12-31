@@ -3,13 +3,12 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, useDraggable, useDroppable, pointerWithin, rectIntersection } from "@dnd-kit/core";
 import { motion as Motion, useReducedMotion } from "motion/react";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon } from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/button";
+import IconButton from "@/components/shared/IconButton";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 
 const columns = [
-  { id: "todo", label: "To do", color: "bg-blue-500" },
+  { id: "todo", label: "To do", color: "bg-primary" },
   { id: "in_progress", label: "In progress", color: "bg-amber-500" },
   { id: "done", label: "Done", color: "bg-emerald-500" },
 ];
@@ -20,7 +19,7 @@ export function StatusSelect({ value, onChange, disabled, label, id, compact = f
   </Select>;
 }
 function CardView({ issue, pending, onEdit, onDelete, onMove, handle, overlay = false }) {
-  return <article className="rounded-lg border border-border bg-background shadow-sm">
+  return <article className="rounded-lg bg-popover shadow-(--shadow-control)">
     <button type="button" {...handle} disabled={pending} onClick={onEdit} className="block w-full cursor-grab touch-manipulation space-y-2 rounded-t-lg p-4 text-left outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring">
       <h3 className="break-words text-sm font-medium leading-6"><span aria-hidden="true" className="me-2 inline-block size-2 rounded-full" style={{ background: issueColor(issue._id) }} />{issue.title}</h3>
       {issue.description && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{issue.description}</p>}
@@ -28,7 +27,7 @@ function CardView({ issue, pending, onEdit, onDelete, onMove, handle, overlay = 
     </button>
     <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
       {overlay ? <span className="h-7 text-xs text-muted-foreground">{columns.find(column => column.id === issue.status)?.label}</span> : <StatusSelect compact label={`Status for ${issue.title}`} value={issue.status} disabled={pending} onChange={onMove} />}
-      <Button variant="destructive" size="icon-compact" title="Delete issue" aria-label={`Delete ${issue.title}`} disabled={pending || overlay} onClick={onDelete}><HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" /></Button>
+      <IconButton variant="destructive-ghost" icon={Delete01Icon} label={`Delete ${issue.title}`} tooltip="Delete issue" disabled={pending || overlay} onClick={onDelete} />
     </div>
   </article>;
 }
@@ -40,8 +39,8 @@ function DraggableCard({ issue, pending, onEdit, onDelete, onMove, canOpen, redu
 }
 function Stage({ column, children, count, pending, onDelete }) {
   const { setNodeRef } = useDroppable({ id: column.id });
-  return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="flex h-full min-h-0 w-[82vw] shrink-0 flex-col rounded-xl border border-border bg-card sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
-    <header className="flex shrink-0 items-center gap-2 p-4"><span aria-hidden="true" className={`size-2 rounded-full ${column.color}`} /><h2 className="text-sm font-medium">{column.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{count}</span><Button className="ms-auto" variant="ghost" size="icon-compact" disabled={pending || !count} aria-label={`Delete all tickets in ${column.label}`} title="Delete all tickets" onClick={onDelete}><HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" /></Button></header>
+  return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="flex h-full min-h-0 w-[82vw] shrink-0 flex-col rounded-xl border border-border bg-(--panel) sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
+    <header className="flex shrink-0 items-center gap-2 p-4"><span aria-hidden="true" className={`size-2 rounded-full ${column.color}`} /><h2 className="text-sm font-medium">{column.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{count}</span><IconButton className="ms-auto" variant="destructive-ghost" icon={Delete01Icon} label={`Delete all tickets in ${column.label}`} tooltip="Delete all" disabled={pending || !count} onClick={onDelete} /></header>
     <Motion.div layoutScroll className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3">{children}</Motion.div>
   </section>;
 }

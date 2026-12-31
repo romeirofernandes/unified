@@ -1,6 +1,5 @@
 import ProjectPicker from "@/components/shared/ProjectPicker";
 import { AlertDialog } from "@animate-ui/react/primitives/base-ui/alert-dialog";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -9,6 +8,7 @@ import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/u
 import ToastNotice from "@/components/shared/ToastNotice";
 import { ErrorMessage, LoadingState, EmptyState } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
+import IconButton from "@/components/shared/IconButton";
 import { Checkbox } from "@/components/motion/checkbox";
 import { useAuth } from "@/hooks/use-auth";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -97,12 +97,12 @@ function Channel({ channel, project, settings, uid, onSaved }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">{slack ? settings.slackConnected ? `${settings.slackWorkspace || "Workspace connected"}${settings.slackChannel ? ` · ${settings.slackChannel}` : ""}` : "Connect a workspace" : settings.emailAddress}</p>
-        {slack && settings.slackConnected && <Button variant="destructive" size="icon-compact" aria-label="Disconnect Slack" title="Disconnect Slack" onClick={() => { setError(""); setDisconnecting(true); }} disabled={pending}><HugeiconsIcon icon={Delete01Icon} size={16} aria-hidden="true" /></Button>}
+        {slack && settings.slackConnected && <IconButton variant="destructive-ghost" icon={Delete01Icon} label="Disconnect Slack" onClick={() => { setError(""); setDisconnecting(true); }} disabled={pending} />}
       </div>
       {slack ? <div className="space-y-2">
         <Button variant="secondary" onClick={installSlack} disabled={pending || !settings.slackInstallReady}><span className="inline-flex items-center gap-2"><img src="/logos/slack.svg" alt="" className="size-4" />{settings.slackConnected ? settings.slackCanChooseChannel ? "Change workspace" : "Reconnect Slack" : "Install in workspace"}</span></Button>
         {!settings.slackInstallReady && <p className="text-xs text-muted-foreground">Slack installation hasn’t been configured for this workspace yet.</p>}
-      </div> : !settings.emailReady && <p className="rounded border border-border bg-muted/40 p-3 text-sm text-muted-foreground">Email delivery hasn’t been configured for this workspace yet.</p>}
+      </div> : !settings.emailReady && <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">Email delivery hasn’t been configured for this workspace yet.</p>}
       {slack && settings.slackConnected && (settings.slackCanChooseChannel
         ? <SlackChannelSelect project={project} uid={uid} value={destination} onChange={setDestination} currentName={settings.slackChannel} disabled={pending} />
         : <p className="text-xs text-muted-foreground">Reconnect Slack to choose channels here.</p>)}

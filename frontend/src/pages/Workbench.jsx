@@ -147,8 +147,8 @@ export default function Workbench() {
   const [params, setParams] = useSearchParams();
   const projects = data || [];
   const project = projects.find((item) => item._id === params.get("project")) || projects[0];
-  const renderHeader = (action) => <PageHeader title="Workbench" description="Turn feedback into action. Track your project’s issues through to completion." action={project && <div className="flex w-full items-end gap-3 sm:w-auto">
-    <ProjectPicker className="min-w-0 flex-1" projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value }, { replace: true })} />
+  const renderHeader = (action) => <PageHeader title="Workbench" description="Turn feedback into action. Track your project’s issues through to completion." action={project && <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+    <ProjectPicker className="min-w-0 max-sm:basis-full sm:flex-1" projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value }, { replace: true })} />
     {action}
   </div>} />;
   if (loading) return <>{renderHeader()}<LoadingState variant="workbench" /></>;
