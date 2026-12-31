@@ -1,21 +1,24 @@
 import { Link } from "react-router-dom";
 import CopyButton from "@/components/shared/CopyButton";
+import Drawing from "./Drawing";
 import Reveal from "./Reveal";
 
 const command = "npm install unified-sdk";
 
 export default function Install() {
   return (
-    <section className="px-5 pb-24 sm:px-8 sm:pb-32" aria-labelledby="install-title">
-      <Reveal className="mx-auto grid w-full max-w-[1120px] items-center gap-8 border-t border-[#24231f]/12 pt-12 md:grid-cols-2 md:gap-16 dark:border-white/12">
-        <div>
-          <h2 id="install-title" className="font-serif text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] tracking-[-0.025em]">Add it to your React app</h2>
-          <p className="mt-3 max-w-[44ch] text-base leading-[1.65] text-pretty text-[#5e5b54] dark:text-[#b8b4ab]">Install the widget, give it your project ID and it’s live. The <Link className="text-inherit underline decoration-[#7c99d7] underline-offset-4 transition-colors duration-150 hover:text-[#24231f] dark:hover:text-white" to="/docs">docs</Link> cover Vite, Next.js and using your own form.</p>
-        </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#24231f]/5 py-2 pl-5 pr-2 dark:bg-white/6">
+    <section className="grid lg:grid-cols-2" aria-labelledby="install-title">
+      <div className="hatch flex items-center justify-center border-border px-6 py-10 max-lg:order-2 max-lg:border-t lg:border-r">
+        <Drawing figure="switchboard" hub="unified" apps={["React", "Next.js", "Your server", "Slack", "GitHub", "Email"]} className="w-full max-w-[460px]" />
+      </div>
+      <Reveal className="self-center px-5 py-14 sm:px-8 lg:py-20">
+        <h2 id="install-title" className="text-2xl leading-[1.3] tracking-[-0.025em] text-balance">Plug it into what you have</h2>
+        <p className="mt-2 max-w-[46ch] text-base leading-[1.6] text-pretty text-muted-foreground">Add the widget to your React app, or keep your own form and send the answers from your server. Slack gets a digest. GitHub gets the drafts.</p>
+        <div className="mt-7 flex max-w-[420px] items-center justify-between gap-3 rounded-xl bg-muted py-1.5 pl-4 pr-1.5">
           <code className="min-w-0 overflow-x-auto whitespace-nowrap font-mono text-sm">{command}</code>
           <CopyButton value={command} label="install command" />
         </div>
+        <Link className="mt-5 inline-block text-sm font-medium text-foreground underline decoration-ring/50 underline-offset-4 transition-colors duration-150 hover:decoration-ring" to="/docs">See the setup guide</Link>
       </Reveal>
     </section>
   );

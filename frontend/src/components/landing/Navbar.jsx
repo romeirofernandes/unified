@@ -18,13 +18,14 @@ export default function Navbar() {
   }, []);
 
   return (
-    <header className={cn("sticky top-0 z-40 w-full border-b px-5 transition-[background-color,border-color] duration-200 ease-out sm:px-8", scrolled ? "border-[#24231f]/10 bg-[#f4f3ee]/90 backdrop-blur-md dark:border-white/10 dark:bg-[#141413]/90" : "border-transparent")}>
-      <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-4">
+    <header className={cn("sticky top-0 z-40 w-full border-b px-3 transition-[background-color,border-color] duration-200 ease-out sm:px-6", scrolled ? "border-border bg-background/90 backdrop-blur-md" : "border-transparent bg-background")}>
+      <div className="mx-auto flex h-16 w-full max-w-[1152px] items-center justify-between gap-4 px-2 sm:px-8">
         <Brand />
         <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Main navigation">
-          <Link className="rounded-lg px-3 py-2.5 text-sm text-[#56534d] no-underline transition-colors duration-150 hover:text-[#24231f] dark:text-[#c4c0b7] dark:hover:text-white" to="/docs">Docs</Link>
+          <Link className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-foreground" to="/docs">Docs</Link>
+          {!user && <Link className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-foreground max-sm:hidden" to="/login">Sign in</Link>}
           <ThemeToggle compact />
-          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-10 px-3.5 text-sm`} to={user ? "/dashboard" : "/signup"}>
+          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-9 px-3.5 text-sm pointer-coarse:h-10`} to={user ? "/dashboard" : "/signup"}>
             {user ? "Open workspace" : "Get started"}
           </Link>
         </nav>

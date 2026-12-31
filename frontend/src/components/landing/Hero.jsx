@@ -1,39 +1,31 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
-import DitherSky from "./DitherSky";
+import InboxPreview from "./InboxPreview";
 import Reveal from "./Reveal";
-import { report } from "./story";
+import SelectionBox from "./SelectionBox";
 import { tactileButtonBase, tactilePrimaryButton, tactileSecondaryButton } from "./buttonStyles";
 
 export default function Hero() {
   const { user } = useAuth();
   return (
-    <section className="relative isolate -mt-16 flex min-h-[min(100svh,980px)] flex-col px-5 pt-16 sm:px-8" aria-labelledby="landing-title">
-      <DitherSky className="absolute inset-0 -z-10" />
-      <div className="mx-auto w-full max-w-[1120px] pt-[clamp(3.5rem,11vh,7.5rem)]">
-        <Reveal>
-          <h1 id="landing-title" className="max-w-[13ch] font-serif text-[clamp(2.9rem,7.6vw,6.25rem)] leading-[0.98] tracking-[-0.035em] text-balance">
-            Every piece of feedback gets an answer.
-          </h1>
-        </Reveal>
-        <Reveal delay={0.08}>
-          <p className="mt-6 max-w-[46ch] text-[17px] leading-[1.6] text-pretty text-[#4b4842] dark:text-[#d0ccc3]">
-            People tell you what’s broken, then never hear back. unified keeps each report open until you’ve fixed it, planned it or said no.
-          </p>
-        </Reveal>
-        <Reveal delay={0.16} className="mt-8 flex flex-wrap gap-2.5">
-          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-11 px-5 text-[15px]`} to={user ? "/dashboard" : "/signup"}>
+    <section aria-labelledby="landing-title">
+      <div className="px-5 pt-16 pb-14 text-center sm:px-8 sm:pt-24 sm:pb-16">
+        <h1 id="landing-title" className="text-[clamp(1.75rem,5.4vw,2.75rem)] leading-[1.3] tracking-[-0.032em]">
+          Every piece of feedback<br /><SelectionBox>gets an answer</SelectionBox>
+        </h1>
+        <p className="mx-auto mt-5 max-w-[47ch] text-base leading-[1.65] text-balance text-muted-foreground sm:text-[17px]">
+          People tell you what’s broken, then never hear back. unified keeps each report open until you’ve fixed it, planned it or said no.
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-10 px-4 text-[15px]`} to={user ? "/dashboard" : "/signup"}>
             {user ? "Open workspace" : "Start answering"}
           </Link>
-          <Link className={`${tactileButtonBase} ${tactileSecondaryButton} h-11 px-5 text-[15px]`} to="/docs">Read the docs</Link>
-        </Reveal>
+          <Link className={`${tactileButtonBase} ${tactileSecondaryButton} h-10 px-4 text-[15px]`} to="/docs">Read the docs</Link>
+        </div>
       </div>
-      <Reveal delay={0.3} className="mx-auto mt-auto w-full max-w-[1120px] pb-14 pt-16 sm:pb-20">
-        <figure className="ml-auto max-w-[400px] rounded-2xl bg-[#fffefa] p-6 text-[#24231f] shadow-[0_1px_2px_rgb(28_40_70_/_12%),0_18px_48px_rgb(28_40_70_/_22%)] dark:bg-[#1e1e1d] dark:text-[#f4f1e9]">
-          <blockquote className="font-serif text-[22px] leading-[1.35] tracking-[-0.01em]">“{report.message}”</blockquote>
-          <figcaption className="mt-4 text-[13px] text-[#6b675f] dark:text-[#aaa69e]">{report.name}, {report.when}. Still waiting.</figcaption>
-        </figure>
-      </Reveal>
+      <div className="hatch border-y border-border p-3 sm:p-8 lg:p-10">
+        <Reveal delay={0.1}><InboxPreview /></Reveal>
+      </div>
     </section>
   );
 }
