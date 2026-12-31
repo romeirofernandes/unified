@@ -1,31 +1,81 @@
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
-const { deliverOnce } = require("./deliver-once");
+const { deliverOnce, hasDeliveryAttempt } = require("./deliver-once");
 const { emailReady, emailTransport, emailFrom, sendSmtp } = require("./email-transport");
 const { createHash } = require("node:crypto");
 
 function validateSubscription(value) {
   if (value === undefined || value === null || value === "") return undefined;
-  if (typeof value !== "string" || value.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.trim())) throw Object.assign(new Error("Enter a valid email for shipping updates, or leave it blank."), { status: 400 });
+  if (typeof value !== "string" || value.length > 254 || /[\x00-\x1f\x7f,;:"()\\]/.test(value) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.trim())) throw Object.assign(new Error("Enter a valid email for shipping updates, or leave it blank."), { status: 400 });
   return value.trim().toLowerCase();
 }
-async function sendUpdate({ recipient, project, issue, batchId }, request = fetch) {
+async function sendUpdate({ recipient, project, issue, note, batchId }, request = fetch) {
   if (!emailReady()) throw Object.assign(new Error("Email delivery is not configured."), { deliveryRejected: true });
-  const subject = `${project.name.replace(/[\r\n]/g, " ").slice(0, 120)} · your request shipped`;
-  const text = `Thanks for your feedback on ${project.name}.\n\nWe’ve shipped: ${issue.title}\n\nYou’re receiving this update because you asked to be notified when your request ships.`;
+  recipient = validateSubscription(recipient);
+  const name = project.name.replace(/[\x00-\x1f\x7f\u2028\u2029]/g, " ").slice(0, 120);
+  const subject = `${name} · your request shipped`;
+  const update = issue ? `We’ve shipped: ${issue.title}` : `We’ve fixed the issue you reported.${note ? `\n\n${note}` : ""}`;
+  const text = `Thanks for your feedback on ${name}.\n\n${update}\n\nYou’re receiving this update because you asked to be notified when your request ships.`;
   if (emailTransport() === "smtp") return sendSmtp({ recipient, subject, text, batchId });
   const response = await request("https://api.resend.com/emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Idempotency-Key": createHash("sha256").update(batchId).digest("hex") }, body: JSON.stringify({ from: emailFrom(), to: [recipient], subject, text }), signal: AbortSignal.timeout(20000), redirect: "error" });
   if (!response.ok) throw Object.assign(new Error("Shipping update delivery failed."), { deliveryRejected: response.status < 500 });
 }
+function canReply(response) {
+  try { return emailReady() && !!validateSubscription(response.subscriptionEmail); }
+  catch { return false; }
+}
+
+// An outcome can cover several issues. Reserve all of them atomically against
+// the worker before sending. Only a definite rejection releases the reservation.
+async function ship(project, response, issues, send, manual) {
+  const filter = { _id: response._id, projectId: project._id };
+  const ids = issues.map(issue => issue._id);
+  const workerBatch = id => `shipped:${project._id}:${id}:${response._id}`;
+  // Older workers could record an uncertain delivery without setting shippedIssueIds.
+  if (manual && ids.length && await hasDeliveryAttempt(ids.map(workerBatch))) return "skipped";
+  const claims = ids.map(String);
+  if (manual) claims.push("fixed");
+  const reserved = await Feedback.updateOne({
+    ...filter, shippingClaims: { $nin: claims }, shippedIssueIds: { $nin: ids },
+    ...(manual && { "outcome.state": "fixed", "outcome.decidedAt": response.outcome.decidedAt }),
+  }, { $addToSet: { shippingClaims: { $each: claims } } });
+  if (!reserved.modifiedCount) return "skipped";
+  const batchId = manual ? `fixed:${project._id}:${response._id}` : workerBatch(ids[0]);
+  try {
+    await deliverOnce({
+      recipient: response.subscriptionEmail, project, batchId,
+      ...(manual ? { note: response.outcome.note } : { issue: issues[0] }),
+    }, send);
+  } catch (error) {
+    if (error.deliveryRejected) await Feedback.updateOne(filter, { $pull: { shippingClaims: { $in: claims } } });
+    throw error;
+  }
+  if (ids.length) await Feedback.updateOne(filter, {
+    $addToSet: { shippedIssueIds: { $each: ids } },
+    $pull: { shippingClaims: { $in: ids.map(String) } },
+  });
+  if (manual) {
+    response.outcome.notifiedAt = new Date();
+    await Feedback.updateOne({ ...filter, "outcome.state": "fixed" },
+      { $set: { "outcome.notifiedAt": response.outcome.notifiedAt } });
+  }
+  return "sent";
+}
+
+async function notifyFixed(project, response, issues, send = sendUpdate) {
+  if (response.outcome?.state !== "fixed" || !canReply(response)) return "skipped";
+  try { return await ship(project, response, issues, send, true); }
+  catch { return "failed"; }
+}
+
 async function processShippedUpdates(project, send = sendUpdate) {
   if (!project.shippingUpdatesEnabled) return;
   for (const issue of project.workbenchIssues || []) {
     if (issue.deleted || issue.status !== "done" || !issue.responseIds?.length) continue;
-    const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, shippedIssueIds: { $ne: issue._id } }).select("+subscriptionEmail");
+    const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, shippedIssueIds: { $ne: issue._id }, shippingClaims: { $ne: String(issue._id) } }).select("_id +subscriptionEmail");
     for (const response of responses) {
       try {
-        await deliverOnce({ recipient: response.subscriptionEmail, project, issue, batchId: `shipped:${project._id}:${issue._id}:${response._id}` }, send);
-        await Feedback.updateOne({ _id: response._id, projectId: project._id }, { $addToSet: { shippedIssueIds: issue._id } });
+        if (validateSubscription(response.subscriptionEmail)) await ship(project, response, [issue], send, false);
       } catch { console.error("Shipping update could not be delivered."); }
     }
   }
@@ -46,4 +96,4 @@ function startShippingWorker() {
   void tick();
   return () => clearInterval(timer);
 }
-module.exports = { validateSubscription, sendUpdate, processShippedUpdates, startShippingWorker };
+module.exports = { canReply, notifyFixed, validateSubscription, sendUpdate, processShippedUpdates, startShippingWorker };

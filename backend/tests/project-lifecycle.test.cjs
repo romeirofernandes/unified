@@ -20,6 +20,7 @@ async function fixture() {
 }
 test("concurrent submissions and deletion cannot leave orphan responses", async () => {
   const { user, project, answers } = await fixture();
+  await Feedback.create({ projectId: project._id, formAnswers: answers, outcome: { state: "planned", decidedAt: new Date() } });
   await Promise.allSettled([
     ...Array.from({ length: 5 }, () => submitFeedback({ _id: project._id }, answers)),
     deleteProject({ _id: project._id, userId: user._id }),

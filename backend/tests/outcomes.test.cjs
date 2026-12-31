@@ -1,0 +1,211 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const express = require("express");
+const mongoose = require("mongoose");
+const { MongoMemoryServer } = require("mongodb-memory-server");
+const Feedback = require("../models/Feedback");
+const Project = require("../models/Project");
+const { processShippedUpdates, validateSubscription } = require("../services/feedback-subscriptions");
+
+const id = () => new mongoose.Types.ObjectId();
+const userId = id(), recipient = "opt-in@example.invalid";
+const localFetch = global.fetch;
+let mongo, server, base, project, mail, send;
+test.before(async () => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+  await Promise.all([Feedback.init(), Project.init()]);
+  const app = express();
+  app.use(express.json());
+  app.use((req, res, next) => { req.user = { id: req.headers["x-user"] || userId }; next(); });
+  app.use("/outcomes", require("../routes/outcomes"));
+  server = app.listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  base = `http://127.0.0.1:${server.address().port}/outcomes`;
+  global.fetch = async (url, options) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    mail.push(JSON.parse(options.body));
+    return send();
+  };
+});
+test.after(async () => {
+  global.fetch = localFetch;
+  if (server) await new Promise(resolve => server.close(resolve));
+  await mongoose.disconnect();
+  await mongo?.stop();
+});
+test.beforeEach(async () => {
+  Object.assign(process.env, { FROM_EMAIL: "sender@example.invalid", RESEND_API_KEY: "fake", EMAIL_TRANSPORT: "resend" });
+  mail = [];
+  send = () => ({ ok: true });
+  project = await Project.create({ userId, name: "Product\r\nBcc: test", shippingUpdatesEnabled: true,
+    fields: [{ type: "text", label: "Message" }, { type: "email", label: "Email" }] });
+});
+const create = data => Feedback.create({ projectId: project._id, formAnswers: { text: "Feedback" }, ...data });
+async function request(path = "", body, status = 200, user = userId) {
+  const result = await localFetch(`${base}/${project._id}${path}`, {
+    method: body ? "PATCH" : "GET", headers: { "Content-Type": "application/json", "x-user": String(user) },
+    body: JSON.stringify(body),
+  });
+  const text = await result.text();
+  assert.equal(result.status, status, text);
+  assert.ok(!text.toLowerCase().includes(recipient));
+  return JSON.parse(text);
+}
+const fixed = { state: "fixed", note: "Search works again.", owner: "Support", notify: true };
+
+test("open, decided and all cursors break ties and traverse the missing decision dates", async () => {
+  const timestamp = new Date();
+  const rows = await Feedback.insertMany(Array.from({ length: 96 }, (_, i) => ({
+    projectId: project._id, timestamp, formAnswers: { text: String(i) },
+    ...(i < 35 && { outcome: { state: "planned", decidedAt: timestamp } }),
+  })));
+  const ids = rows.map(row => String(row._id)).sort();
+  for (const [query, expected] of [["", ids.slice(35)], ["state=planned", ids.slice(0, 35).reverse()],
+    ["state=all", [...ids.slice(0, 35).reverse(), ...ids.slice(35).reverse()]]]) {
+    const seen = [];
+    let cursor;
+    do {
+      const page = await request(`?${query}${cursor ? "&cursor=" + cursor : ""}`);
+      assert.deepEqual(page.counts, { open: 61, planned: 35, fixed: 0, declined: 0 });
+      assert.equal(page.items.length, Math.min(30, expected.length - seen.length));
+      seen.push(...page.items.map(item => item._id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.deepEqual(seen, expected);
+  }
+});
+
+test("strict inputs, ownership and project scoping apply to all reads and writes", async () => {
+  const row = await create(), path = "/" + row._id, ids = [row._id];
+  const foreign = await create({ projectId: id() });
+  for (const query of ["?state=no", "?state=open&state=all", "?cursor=bad", "?state=all&cursor=open.0." + id(), "?unknown=1"]) await request(query, undefined, 400);
+  for (const body of [{}, { state: "all" }, { ...fixed, owner: "x".repeat(81) }, { ...fixed, note: "x".repeat(1001) },
+    { ...fixed, notify: 1 }, { ...fixed, owner: null }, { ...fixed, note: {} }, { ...fixed, notifiedAt: "now" }]) await request(path, body, 400);
+  for (const feedbackIds of [[], ids.concat(ids), ["bad"], [123], Array.from({ length: 101 }, id)]) await request("", { state: "open", feedbackIds }, 400);
+  const bulk = { state: "fixed", feedbackIds: ids };
+  await request("", { ...bulk, notify: true }, 400);
+  await request("/bad", fixed, 400);
+  await request("/" + foreign._id, fixed, 404);
+  for (const [url, body] of [[""], [path, fixed], ["", bulk]]) await request(url, body, 404, id());
+  assert.equal((await request("", { ...bulk, feedbackIds: [row._id, foreign._id] })).updated, 1);
+  assert.equal((await Feedback.findById(foreign._id)).outcome, undefined);
+});
+
+test("only explicit fixed replies send, with private fields omitted and both issue link directions", async () => {
+  const issueId = id();
+  const row = await create({ subscriptionEmail: recipient, issueIds: [issueId],
+    formAnswers: { text: "Search " + recipient.toUpperCase(), [project.fields[1]._id]: "private" } });
+  const path = "/" + row._id;
+  project.workbenchIssues = [{ _id: issueId, title: "Search" }, { title: "Index", responseIds: [row._id] },
+    { title: "Hidden", responseIds: [row._id], deleted: true }];
+  await project.save();
+  const [item] = (await request()).items;
+  assert.deepEqual(Object.keys(item).sort(), ["_id", "canReply", "createdAt", "formAnswers", "issues", "outcome"]);
+  assert.deepEqual(item.formAnswers, { text: "Search [email]" });
+  assert.equal(item.outcome, null);
+  assert.equal(item.createdAt, row.timestamp.toISOString());
+  assert.deepEqual(item.issues.map(issue => issue.title), ["Search", "Index"]);
+  assert.deepEqual(Object.keys(item.issues[0]).sort(), ["_id", "status", "title"]);
+  for (const state of ["planned", "declined", "open", "fixed"]) {
+    const result = await request(path, { ...fixed, state, notify: state !== "fixed" });
+    assert.equal(result.notification, "skipped");
+    assert.equal(result.item.canReply, true);
+    assert.equal(result.counts[state], 1);
+  }
+  assert.equal(mail.length, 0);
+  const result = await request(path, fixed);
+  assert.equal(result.notification, "sent");
+  assert.equal(result.item.outcome.owner, fixed.owner);
+  assert.ok(result.item.outcome.notifiedAt);
+  assert.equal(mail[0].html, undefined);
+  assert.ok(mail[0].text.includes(fixed.note));
+  assert.doesNotMatch(mail[0].subject, /[\r\n]/);
+  assert.deepEqual(mail[0].to, [recipient]);
+  const retry = await request(path, fixed);
+  assert.equal(retry.notification, "skipped");
+  assert.equal(retry.item.outcome.notifiedAt, result.item.outcome.notifiedAt);
+  assert.equal((await request(path, { state: "open" })).item.outcome, null);
+  assert.equal((await request(path, fixed)).notification, "skipped");
+  assert.equal(mail.length, 1);
+});
+
+test("bulk changes, missing delivery configuration and absent opt-in never email", async () => {
+  const row = await create({ subscriptionEmail: recipient });
+  const anonymous = await create({ formAnswers: { [project.fields[1]._id]: recipient } });
+  const feedbackIds = [row._id, anonymous._id];
+  for (const state of ["planned", "fixed", "open"]) {
+    const result = await request("", { state, feedbackIds, owner: "Support" });
+    assert.equal(result.updated, 2);
+    assert.equal(result.counts[state], 2);
+  }
+  const unsubscribed = await request("/" + anonymous._id, fixed);
+  assert.equal(unsubscribed.item.canReply, false);
+  assert.equal(unsubscribed.notification, "skipped");
+  process.env.RESEND_API_KEY = "";
+  const disabled = await request("/" + row._id, fixed);
+  assert.equal(disabled.item.canReply, false);
+  assert.equal(disabled.notification, "skipped");
+  assert.equal(mail.length, 0);
+  for (const invalid of ["a,b@example.invalid", "a@example.invalid\r\n", "a\0@example.invalid"]) assert.throws(() => validateSubscription(invalid));
+});
+
+test("failed email preserves the decision, only explicit rejections retry", async () => {
+  for (const status of [429, 500]) {
+    const row = await create({ subscriptionEmail: recipient });
+    send = () => ({ ok: false, status });
+    const result = await request("/" + row._id, fixed);
+    assert.equal(result.notification, "failed");
+    assert.equal(result.item.outcome.notifiedAt, null);
+    assert.equal((await Feedback.findById(row._id)).outcome.note, fixed.note);
+    send = () => ({ ok: true });
+    const retry = await request("/" + row._id, fixed);
+    assert.equal(retry.notification, status === 429 ? "sent" : "skipped");
+  }
+  assert.equal(mail.length, 3);
+});
+
+test("automatic shipping and fixed replies share reservations in either order and concurrently", async () => {
+  for (const order of ["manual", "worker", "race"]) {
+    const row = await create({ subscriptionEmail: recipient });
+    project.workbenchIssues = [{ title: "Search", status: "done", responseIds: [row._id] }];
+    await project.save();
+    const before = mail.length;
+    const worker = () => processShippedUpdates(project);
+    const manual = () => request("/" + row._id, fixed);
+    if (order === "manual") await manual();
+    if (order === "worker") await worker();
+    await Promise.all([worker(), manual(), manual()]);
+    await worker();
+    assert.equal(mail.length, before + 1);
+    assert.deepEqual((await Feedback.findById(row._id)).shippedIssueIds.map(String), [String(project.workbenchIssues[0]._id)]);
+  }
+});
+
+test("legacy uncertain shipping attempts suppress a second message even without a shipped marker", async () => {
+  const { deliverOnce } = require("../services/deliver-once");
+  const issueId = id();
+  const row = await create({ subscriptionEmail: recipient, issueIds: [issueId] });
+  assert.equal(row.toJSON().subscriptionEmail, undefined);
+  project.workbenchIssues = [{ _id: issueId, title: "Search", responseIds: [row._id] }];
+  await project.save();
+  const batchId = `shipped:${project._id}:${issueId}:${row._id}`;
+  await assert.rejects(deliverOnce({ batchId }, async () => { throw new Error("Timeout"); }), { deliveryUncertain: true });
+  assert.equal((await request("/" + row._id, fixed)).notification, "skipped");
+  assert.equal(mail.length, 0);
+});
+
+test("open orders by creation, decisions order by decision time, and a bulk edit accepts 100 responses", async () => {
+  const earlier = new Date(1000), later = new Date(2000);
+  const rows = await Feedback.insertMany(Array.from({ length: 100 }, (_, i) => ({
+    projectId: project._id, timestamp: i === 1 ? earlier : later, formAnswers: { text: String(i) },
+    ...(i >= 2 && { outcome: { state: "declined", decidedAt: i === 2 ? later : earlier } }),
+  })));
+  assert.deepEqual((await request()).items.map(item => item.formAnswers.text), ["1", "0"]);
+  const first = await request("?state=declined");
+  assert.equal(first.items[0].formAnswers.text, "2");
+  assert.equal(first.counts.declined, 98);
+  const result = await request("", { feedbackIds: rows.map(row => row._id), state: "planned", note: "x".repeat(1000), owner: "y".repeat(80) });
+  assert.equal(result.updated, 100);
+  assert.deepEqual(result.counts, { open: 0, fixed: 0, declined: 0, planned: 100 });
+});

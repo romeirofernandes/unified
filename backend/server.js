@@ -34,6 +34,7 @@ app.use("/api/pull-requests", authMiddleware, require("./routes/pull-requests"))
 app.use("/api/integrations", authMiddleware, require("./routes/integrations"));
 app.use("/api/workbench", authMiddleware, require("./routes/workbench"));
 app.use("/api/projects", authMiddleware, projectRoutes);
+app.use("/api/outcomes", authMiddleware, require("./routes/outcomes"));
 app.use("/api/feedback", authMiddleware, feedbackRoutes);
 
 app.listen(PORT, () => {
