@@ -27,43 +27,12 @@ try{
  await page.screenshot({path:dir+'/responses-desktop.png',fullPage:true});
  await page.getByRole('button',{name:/Show the selected radio option 5 Completed/}).click();await expect(page.locator('article')).toHaveCount(5);await expect(page.locator('article a').first()).toHaveClass(/text-muted-foreground/);
  for(const width of [1440,1024,768,390]){await page.setViewportSize({width,height:1000});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),{message:'response fits after responsive sidebar layout at '+width}).toBe(true)}await page.screenshot({path:dir+'/responses-mobile.png',fullPage:true});
- await page.setViewportSize({width:1440,height:1000});await page.goto('http://prototype.test/');await page.locator('footer').scrollIntoViewIfNeeded();await expect.poll(()=>page.locator('footer img').evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);for(const width of [390,1440,1920,2560]){await page.setViewportSize({width,height:1000});const geometry=await page.locator('footer img').evaluate(img=>{const image=img.getBoundingClientRect(),footer=img.closest('footer').getBoundingClientRect();return {fullWidth:Math.abs(image.width-footer.width)<1,topAligned:Math.abs(image.top-footer.top)<1};});assert.ok(geometry.fullWidth&&geometry.topAligned,'footer image fills width and aligns to top at '+width);}await page.setViewportSize({width:1440,height:1000});await page.locator('footer').scrollIntoViewIfNeeded();await page.screenshot({path:dir+'/footer-light.png'});await page.locator('#capabilities').scrollIntoViewIfNeeded();await expect(page.locator('.feedback-cycle-step')).toHaveCount(4);await expect(page.getByText('Fewer duplicate cards. More useful context.')).toHaveCount(0);
- const button=page.getByRole('button',{name:/animation: Give the issue a place/});await expect(page.locator('.feedback-cycle-art .isometric-figure[data-playing]')).toHaveCount(4);await expect(button.locator('.isometric-figure')).toHaveAttribute('data-playing','true');const first=await button.locator('.iso-moving-card').evaluate(el=>getComputedStyle(el).transform);await page.waitForTimeout(700);const second=await button.locator('.iso-moving-card').evaluate(el=>getComputedStyle(el).transform);assert.notEqual(first,second,'Kanban card autoplays');await page.locator('#feedback-loop-title').hover();await expect(button.locator('.isometric-figure')).toHaveAttribute('data-playing','true');await button.click();await expect(button).toHaveAccessibleName('Resume animation: Give the issue a place');await expect(button.locator('.isometric-figure')).not.toHaveAttribute('data-playing');await button.click();await expect(button.locator('.isometric-figure')).toHaveAttribute('data-playing','true');
- const devices=page.getByRole('button',{name:/animation: Prepare a fix for review/});await expect(devices.locator('.iso-writing')).toHaveCount(11);const phone=devices.locator('.iso-writing').nth(7);const phoneBefore=await phone.evaluate(el=>getComputedStyle(el).strokeDashoffset);await page.waitForTimeout(700);assert.notEqual(await phone.evaluate(el=>getComputedStyle(el).strokeDashoffset),phoneBefore,'phone lines animate with the laptop on step three');
- await expect(page.locator('.feedback-cycle-arrow path').first()).toHaveAttribute('stroke-dasharray','5 5');
- await page.screenshot({path:dir+'/loop-desktop.png',fullPage:true});
- for(const width of [1024,768,390]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'loop overflow '+width)}await page.screenshot({path:dir+'/loop-mobile.png',fullPage:true});
- await page.setViewportSize({width:1440,height:1000});
- await page.goto('http://prototype.test/');await page.locator('#digest-section').scrollIntoViewIfNeeded();
- const backgrounds=await page.evaluate(()=>[getComputedStyle(document.querySelector('.dispatch-digest')).backgroundColor,getComputedStyle(document.querySelector('[aria-labelledby="landing-cta-title"]')).backgroundColor]);assert.notEqual(backgrounds[0],backgrounds[1],'light CTA has a distinct surface from the digest');
- await expect(page.locator('.dispatch-route')).toHaveAttribute('stroke-dasharray','5 5');
- await expect(page.locator('.dispatch-drawing')).toHaveAttribute('data-playing','true');
- await expect(page.locator('.dispatch-destinations')).toContainText('Your inbox');await expect(page.locator('.dispatch-destinations')).toContainText('Your channel');
- await expect(page.getByText('Hover, focus or tap a drawing to play.')).toHaveCount(0);await expect(page.locator('.proto-picker')).toHaveCount(0);
- await expect(page.locator('.dispatch-motion-toggle')).toHaveCount(0);await expect(page.locator('.dispatch-destination-badge')).toHaveCount(2);
- await page.locator('.dispatch-drawing').evaluate(svg=>svg.pauseAnimations());
- for(const width of [1440,1024,768,390]){
-  await page.setViewportSize({width,height:1000});
-  await expect(page.locator('.dispatch-drawing')).toHaveAttribute('viewBox',width<=700?'0 0 360 600':'0 0 640 470');
-  for(const time of [1.5,3,5,6.5]){
-   const distance=await page.locator('.dispatch-drawing').evaluate(async(svg,time)=>{
-    svg.setCurrentTime(time);await new Promise(requestAnimationFrame);
-    const route=svg.querySelector('.dispatch-route');const note=svg.querySelector('.dispatch-message');
-    const expected=route.getPointAtLength(route.getTotalLength()*((time-.96)/6.08));
-    const local=svg.createSVGPoint().matrixTransform(note.getCTM()).matrixTransform(svg.getCTM().inverse());
-    return Math.hypot(local.x-expected.x,local.y-expected.y);
-   },time);
-   assert.ok(distance<.5,'message follows the exact dotted path at '+width+'px and '+time+'s: '+distance);
-  }
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'dispatch overflow '+width);
-  if(width===390){
-   const tops=await page.locator('.feedback-cycle-step').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top));assert.ok(tops.every((top,index)=>index===0||top>tops[index-1]),'phone stages stay vertical and in process order');
-   await expect(page.locator('.feedback-mobile-arrow').first()).toBeVisible();
-  }
-  await page.locator('#digest-section').scrollIntoViewIfNeeded();await page.screenshot({path:dir+'/dispatch-'+width+'.png',fullPage:true});
- }
- await page.setViewportSize({width:1440,height:1000});await page.locator('#digest-section').scrollIntoViewIfNeeded();await page.locator('.dispatch-drawing').evaluate(svg=>svg.unpauseAnimations());await expect(page.locator('.dispatch-drawing')).toHaveAttribute('data-playing','true');
- await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('.feedback-cycle-art .isometric-figure[data-playing]')).toHaveCount(0);await expect(page.getByRole('button',{name:/animation: Give the issue a place/})).toBeDisabled();await expect(page.locator('.dispatch-drawing')).toHaveAttribute('data-playing','false');await expect(page.getByRole('button',{name:'Pause digest animation'})).toHaveCount(0);
- await page.emulateMedia({reducedMotion:'no-preference'});await page.getByRole('button',{name:'Switch to dark theme'}).click();await page.waitForTimeout(1200);await page.screenshot({path:dir+'/dispatch-dark.png',fullPage:true});
- assert.deepEqual(errors,[]);console.log('Evidence response links, autoplay and pause controls, exact SVG-path travel, phone line motion and ordering, reduced motion and responsive checks passed. Screenshots: '+dir);
+ await page.setViewportSize({width:1440,height:1000});await page.goto('http://prototype.test/');
+ const story=page.getByRole('region',{name:'What happens to one report'});const entry=story.getByText('Sent to Ava').last();
+ await expect(page.locator('footer canvas')).toHaveCount(1);await expect(entry).toHaveCSS('visibility','visible');
+ const grown=()=>entry.evaluate(node=>node.closest('[class*="grid-rows"]').getBoundingClientRect().height);assert.ok(await grown()<2,'reply is closed before its step');
+ await story.locator('[data-step="3"]').evaluate(node=>node.scrollIntoView({block:'center'}));await expect.poll(grown,{message:'reply opens on the last step'}).toBeGreaterThan(40);
+ await page.getByRole('tab',{name:'Fixed'}).click();await page.keyboard.press('ArrowDown');await expect(page.getByRole('tab',{name:'Planned'})).toBeFocused();await expect(page.getByRole('tabpanel')).toContainText('weekly summary');
+ for(const width of [1440,1024,768,390]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'landing overflow '+width);await page.screenshot({path:dir+'/landing-'+width+'.png',fullPage:true})}
+ assert.deepEqual(errors,[]);console.log('Evidence response links, the landing story, outcome tabs and responsive checks passed. Screenshots: '+dir);
 }finally{await browser.close()}
