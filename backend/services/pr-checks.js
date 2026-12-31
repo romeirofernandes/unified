@@ -5,7 +5,7 @@ function scrub(value, limit = 160) {
   return value.slice(0, 16000)
     .replace(/\x1b\[[0-9;]*m/g, "")
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, "[redacted]")
-    .replace(/(?:https?|postgres(?:ql)?|mongodb(?:\+srv)?):\/\/[^\s/]+@/gi, "[redacted]@")
+    .replace(/[a-z][a-z0-9+.\-]*:\/\/[^\s/]+@/gi, "[redacted]@")
     .replace(/\b(?:bearer|basic)\s+[^\s]+|(?:gh[pousr]_|github_pat_|\bsk-|gsk_|xox[baprs]-|AKIA|ASIA|AIza|npm_|eyJ)[\w.\-]+/gi, "[redacted]")
     .replace(/\b[\w.-]{0,100}(?:token|password|passwd|secret|api[_ -]?key|access[_ -]?key|authorization|cookie)["']?\s*[:=]\s*[^\r\n]*/gi, "[redacted]")
     .replace(/[\x00-\x09\x0b-\x1f]/g, " ").trim().slice(0, limit);
@@ -14,8 +14,36 @@ function scrub(value, limit = 160) {
 function failures(run, checks, statuses) {
   return [
     ...checks.filter(item => item.status === "completed" && item.conclusion === "failure" && (!item.head_sha || item.head_sha === run.headSha)),
-    ...statuses.filter(item => ["failure", "error"].includes(item.state)).map(item => ({ name: item.context, output: { summary: item.description } })),
+    ...statuses.filter(item => ["failure", "error"].includes(item.state)).map(item => ({ statusId: item.id, name: item.context, output: { summary: item.description } })),
   ].filter(item => !run.requiredCheck || item.name === run.requiredCheck).slice(0, 3);
+}
+
+function sameFailures(expected, current) {
+  const keys = items => items.map(item => JSON.stringify([
+    Object.hasOwn(item, "statusId") ? "status" : "check", item.statusId ?? item.id, item.name,
+  ])).sort();
+  return JSON.stringify(keys(expected)) === JSON.stringify(keys(current));
+}
+
+async function checkPages(api, path, key) {
+  const items = [];
+  let total;
+  const seen = new Set();
+  for (let page = 1; page <= 3; page++) {
+    const data = await api(page === 1 ? path : `${path}&page=${page}`).catch(() => null);
+    const batch = data?.[key];
+    if (!Array.isArray(batch) || batch.length > 100) return null;
+    if (page === 1) total = data.total_count;
+    if (total !== data.total_count) return null;
+    for (const item of batch) {
+      if (item.id != null && seen.has(item.id)) return null;
+      seen.add(item.id);
+      items.push(item);
+    }
+    if (total != null && items.length >= total) return items.length === total ? items : null;
+    if (batch.length < 100) return total == null ? items : null;
+  }
+  return null;
 }
 
 async function evidence(api, failed) {
@@ -35,4 +63,4 @@ async function evidence(api, failed) {
   }
   return reports.join("\n\n").slice(0, 2400);
 }
-module.exports = { scrub, failures, evidence };
+module.exports = { scrub, failures, evidence, sameFailures, checkPages };

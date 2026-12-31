@@ -466,3 +466,39 @@ test("a check that passes during review prevents publication", async () => {
   await workflow.syncRun(run._id, dependencies);
   assert.equal((await Run.findById(run._id)).status, "checks_passed");
 });
+
+test("a replacement failure with the same name cannot authorize the original repair", async () => {
+  const run = await failingDraft();
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  await workflow.processRepair(run._id, { ...dependencies, ask: async () => {
+    checkResult = [{ ...checkResult[0], id: 9 }];
+    return answers.shift();
+  } });
+  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.match((await Run.findById(run._id)).message, /failed checks changed/);
+});
+
+test("a failure on page two prevents success and incomplete statuses require review", async () => {
+  const run = await failingDraft();
+  const { api } = await fakeGithub.repositoryClient();
+  const passed = Array.from({ length: 100 }, (_, i) => ({ id: i + 100, name: "build", status: "completed", conclusion: "success" }));
+  let incomplete = true;
+  const github = { repositoryClient: async () => ({ api: async path => {
+    if (path.includes("/check-runs?")) return { total_count: 101, check_runs: path.includes("&page=2") ? checkResult : passed };
+    if (path.includes("/status?") && incomplete) {
+      const page = Number(new URLSearchParams(path.split("?")[1]).get("page") || 1);
+      return { total_count: 301, statuses: passed.map(item => ({ id: item.id + page * 100, state: "success", context: "status" })) };
+    }
+    return api(path);
+  } }) };
+  await workflow.syncRun(run._id, { ...dependencies, github });
+  const partial = await Run.findById(run._id);
+  assert.equal(partial.status, "needs_attention");
+  assert.match(partial.message, /incomplete/);
+  incomplete = false;
+  await workflow.syncRun(run._id, { ...dependencies, github });
+  const saved = await Run.findById(run._id);
+  assert.equal(saved.repairs[0].status, "queued");
+  assert.deepEqual([...saved.repairs[0].failedChecks], ["build [redacted]"]);
+});

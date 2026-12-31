@@ -8,7 +8,7 @@ const github = require("./pr-github");
 const { groqJson } = require("./groq-client");
 const { system, selectContext, sourceFile } = require("./pr-context");
 const { limits, fail, fingerprint, validateAssessment, applyPatch } = require("./pr-policy");
-const { scrub, failures, evidence } = require("./pr-checks");
+const { scrub, failures, evidence, sameFailures, checkPages } = require("./pr-checks");
 const schemas = require("./pr-ai-schemas");
 const working = ["assessing", "generating", "publishing"];
 const watched = ["awaiting_checks", "checks_passed", "ready_for_review", "needs_attention"];
@@ -190,10 +190,17 @@ function checkState(run, checkRuns, statuses) {
   return { checks: safeChecks, status: "awaiting_checks", message: "GitHub checks are running." };
 }
 async function readChecks(api, run) {
-  const [checks, status] = await Promise.all([api(`/commits/${run.headSha}/check-runs?per_page=100&filter=latest`), api(`/commits/${run.headSha}/status?per_page=100`)]);
-  const current = (checks.check_runs || []).filter(item => !item.head_sha || item.head_sha === run.headSha);
-  const statuses = status.statuses || [];
-  return { result: checkState(run, current, statuses), failed: failures(run, current, statuses) };
+  const [checks, statuses] = await Promise.all([
+    checkPages(api, `/commits/${run.headSha}/check-runs?per_page=100&filter=latest`, "check_runs"),
+    checkPages(api, `/commits/${run.headSha}/status?per_page=100`, "statuses"),
+  ]);
+  if (!checks || !statuses || checks.some(item => item.head_sha && item.head_sha !== run.headSha)) {
+    return { result: { checks: [], status: "needs_attention", message: "GitHub check results are incomplete. Review all checks on GitHub." }, failed: [] };
+  }
+  const result = checkState(run, checks, statuses);
+  // Keep failures visible even when the saved check list is capped.
+  result.checks.sort((a, b) => Number(a.conclusion === "success") - Number(b.conclusion === "success"));
+  return { result, failed: failures(run, checks, statuses) };
 }
 function draftStop(run, pull) {
   if (pull.merged_at || pull.merged || pull.state !== "open") return "The PR was closed or merged. Automatic repairs stopped.";
@@ -261,7 +268,7 @@ async function processRepair(id, overrides = {}) {
     // Record the intended SHA before the sole visible write. Recovery only
     // observes the ref, never retries a push with an uncertain outcome.
     await liveProject(run, d);
-    if (!(await readChecks(api, run)).failed.length) throw fail("The failed checks changed. Review the latest results on GitHub.");
+    if (!sameFailures(failed, (await readChecks(api, run)).failed)) throw fail("The failed checks changed. Review the latest results on GitHub.");
     await verifyDraft(api, run);
     const saved = await event(d, owned(), "awaiting_checks", "Repair validated. Updating the draft branch.", {
       [`repairs.${index}.commitSha`]: commit.sha, pendingPatch: patch,

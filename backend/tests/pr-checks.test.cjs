@@ -29,3 +29,9 @@ test("names alone are not evidence and credentials are removed before clipping",
   }
   assert.equal(scrub("x".repeat(155) + "ghp_hidden"), "x".repeat(155) + "[reda");
 });
+
+test("URI credentials are scrubbed for arbitrary connection schemes", () => {
+  for (const scheme of ["redis", "rediss", "mysql+tcp", "custom-v2.1"]) {
+    assert.equal(scrub(`${scheme}://user:hidden@host:123/key`), "[redacted]@host:123/key");
+  }
+});
