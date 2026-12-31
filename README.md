@@ -1,10 +1,10 @@
 # unified
 
-![unified - make customer feedback part of your next release](frontend/public/images/unified-social.png)
+![unified - every piece of feedback gets an answer](frontend/public/images/unified-social.png)
 
 a feedback widget for your React app, and somewhere to actually do something with the responses.
 
-collecting feedback is the easy bit. then you have a pile of answers, a few people asking for the same thing, and no connection between what they said and what you shipped. unified puts the form, responses, issues and draft PRs in one place - with Slack and email digests so you don't have to keep checking the dashboard.
+collecting feedback is the easy bit. then it sits in a database, nobody reads half of it, and the person who wrote it never hears back. so the idea here is that every piece of feedback gets an answer - fixed, planned or declined. the form, responses, issues and draft PRs live in one place, with Slack and email digests so you don't have to keep checking the dashboard.
 
 [try it](https://unified-chi.vercel.app) · [docs](https://unified-chi.vercel.app/docs) · [npm](https://www.npmjs.com/package/unified-sdk) · [llms.txt](https://unified-chi.vercel.app/llms.txt)
 
@@ -14,7 +14,7 @@ start with a project. add your questions by hand, or describe the form with text
 
 responses land in the dashboard. AI summaries pull out recurring requests, and the workbench keeps issues linked to the feedback behind them. you can move those through to done, or connect a GitHub repo and attempt a small fix as a draft PR.
 
-you still review the code and merge it yourself. after releasing, mark it shipped and unified can email the reporters who asked to hear back. merging a PR alone doesn't send those emails.
+if the checks fail on that PR, it reads the failure and tries again, twice at most, then leaves it for you. you still review the code and merge it yourself. after releasing, mark it shipped and unified can email the reporters who asked to hear back. merging a PR alone doesn't send those emails.
 
 if you already have a form, keep it. there's a server-side submission API too.
 
