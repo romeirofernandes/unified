@@ -53,7 +53,7 @@ await writeFile('dist/llms.txt', `# unified
 
 ## system and access model
 
-The dashboard manages projects, questions, appearance, responses, summaries, workbench issues, integrations and PR runs. Firebase authenticates owners. The Express API persists data in MongoDB, with a replica set required for transactions. Backend workers handle digests, shipping updates and PR jobs. Groq handles server-side AI and transcription. Optional integrations include Slack, email delivery, GitHub Apps and Razorpay payments.
+The dashboard manages projects, questions, appearance, responses, summaries, workbench issues, integrations and PR runs. Firebase authenticates owners. The Express API persists data in MongoDB, with a replica set required for transactions. Backend workers handle digests, shipping updates and PR jobs. Groq handles server-side AI and transcription. Optional integrations include Slack, email delivery and GitHub Apps.
 
 The React SDK is a public widget, not an owner API client. GET /api/widget/:projectId returns public form configuration. POST /api/widget/:projectId accepts feedback. Never use authenticated owner /api/projects or /api/feedback routes as public widget endpoints. projectId is public configuration, not a credential. apiUrl is the backend origin, not the dashboard URL or an /api path, and defaults to http://localhost:8000 only for local development. Production requires a reachable HTTPS backend.
 
