@@ -3,10 +3,9 @@ import "skullet/styles.css";
 
 export default function SummaryLoading({ updating }) {
   return (
-    <section aria-busy="true" aria-label="Generating feedback summary" className="overflow-hidden rounded-md border border-border bg-card">
+    <section aria-busy="true" aria-label="Generating feedback summary" className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex items-center gap-3 border-b border-border px-5 py-4 sm:px-6">
-        <span aria-hidden="true" className="size-2 rounded-full bg-fluid-accent motion-safe:animate-pulse" />
-        <p role="status" className="text-sm font-medium">{updating ? "Updating your feedback summary…" : "Summarizing your feedback…"}</p>
+        <p role="status" className="shimmer-text text-sm font-medium">{updating ? "Updating your feedback summary…" : "Summarizing your feedback…"}</p>
       </div>
       <Skeleton loading label="Reading responses and identifying issues">
         <div className="grid gap-6 p-5 sm:p-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] xl:gap-10">

@@ -12,3 +12,8 @@ export default function ProjectPicker({ projects, value, onChange, className, tr
     </Select>
   </div>;
 }
+
+// Holds the picker's place while projects load.
+export function PickerSpace() {
+  return <div aria-hidden="true" className="h-10 w-full sm:w-56" />;
+}

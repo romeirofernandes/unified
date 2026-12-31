@@ -8,20 +8,26 @@ import ResponseLayout from "./loading/ResponsesLoading";
 import ProjectLayout from "./loading/ProjectsLoading";
 import { Skeleton } from "skullet/react";
 import { useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import LoadingHold from "./LoadingHold";
 import PageHeader from "./PageHeader";
+import { PickerSpace } from "./ProjectPicker";
 import "skullet/styles.css";
 
+// Titles match the loaded pages, so the header never changes under the reader.
 const routePages = {
   inbox: ["Inbox", "Every response gets an answer."],
-  projects: ["Your projects", "Collect feedback, follow the conversation, and make the next release clearer."],
-  responses: ["Responses", "Read customer feedback and follow the conversation."],
-  integrations: ["Integrations", "Send feedback summaries to the places your team already works."],
-  workbench: ["Workbench", "Turn feedback into action. Track your project’s issues through to completion."],
-  run: ["Fix pipeline", "Review the progress of this fix."],
+  projects: ["Your projects"],
+  responses: ["Responses"],
+  integrations: ["Integrations", "Send new feedback to Slack or your inbox."],
+  workbench: ["Workbench"],
+  run: ["Fix pipeline"],
   "pull-requests": ["Pull requests", "Turn a small feedback issue into a draft you can review."],
-  settings: ["Settings", "Manage your account and make the workspace feel like yours."],
-  docs: ["Documentation", "Set up the widget, connect your own form, and bring feedback into your workflow."],
+  settings: ["Settings"],
+  docs: ["Documentation"],
 };
+const pickerPages = ["inbox", "workbench", "integrations", "pull-requests"];
+
 function ContentLayout({ variant }) {
   if (variant === "inbox") return <InboxLayout />;
   if (variant === "responses") return <ResponseLayout />;
@@ -37,10 +43,15 @@ export function LoadingState({ variant = "projects" }) {
   const fullPage = variant === "route" || variant === "auth";
   const page = fullPage ? (pathname.startsWith("/project/") ? "responses" : pathname === "/dashboard" ? "projects" : pathname.split("/")[2]) : variant;
   const metadata = routePages[page];
-  if (!metadata || !["projects", "inbox", "responses", "integrations", "workbench", "pull-requests", "run", "settings", "docs"].includes(page)) return <p role="status" className="text-sm text-muted-foreground">Loading page…</p>;
+  if (!metadata) return <LoadingHold><p role="status" className="text-sm text-muted-foreground">Loading page…</p></LoadingHold>;
   const [title, description] = metadata;
-  return <Skeleton loading id={`workspace-${page}`} label={`Loading ${title}`}><div className={`min-w-0 ${fullPage ? "space-y-7" : ""}`}>
-    {fullPage && <PageHeader title={title} description={description} action={page === "projects" ? <button className="h-10 rounded-md px-4">Create project</button> : undefined} />}
+  const skeleton = <LoadingHold><Skeleton loading id={`workspace-${page}`} label={`Loading ${title}`}><div className="min-w-0 space-y-6">
+    {fullPage && page === "responses" && <PageHeader title={title} description="Loading responses" />}
     <ContentLayout variant={page} />
-  </div></Skeleton>;
+  </div></Skeleton></LoadingHold>;
+  if (!fullPage || page === "responses") return skeleton;
+  return <div className="space-y-6">
+    <PageHeader title={title} description={description} action={page === "projects" ? <Button disabled>Create project</Button> : pickerPages.includes(page) ? <PickerSpace /> : undefined} />
+    {skeleton}
+  </div>;
 }
