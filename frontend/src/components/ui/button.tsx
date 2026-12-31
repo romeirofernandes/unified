@@ -22,10 +22,9 @@ const buttonVariants = cva(
     // whitespace-nowrap: a label never breaks onto 2 lines. It also makes
     // the label the button's narrowest width, so a tight row moves the
     // button (or overflows) instead of squeezing it.
-    "group relative isolate inline-flex items-center justify-center outline-none cursor-pointer select-none whitespace-nowrap",
+    "group relative isolate inline-flex items-center justify-center cursor-pointer select-none whitespace-nowrap",
     tactileButtonBase,
     "disabled:opacity-50 disabled:pointer-events-none",
-    "focus-visible:ring-ring",
   ],
   {
     variants: {
@@ -34,7 +33,7 @@ const buttonVariants = cva(
         secondary: tactileSecondaryButton,
         tertiary: "text-foreground",
         ghost: "text-muted-foreground hover:text-foreground",
-        destructive: "bg-linear-to-b from-[#e5484d] to-[#d13438] text-white shadow-(--shadow-danger) hover:to-[#c22c30]",
+        destructive: "bg-linear-to-b from-[#d13438] to-[#be2a2e] text-white shadow-(--shadow-danger) hover:to-[#ab2327]",
         "destructive-ghost": "text-muted-foreground hover:text-destructive",
       },
       // The two-step size ladder shared by every control — see /docs/sizes.

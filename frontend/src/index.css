@@ -277,11 +277,11 @@ button {
 
 :root {
   /* White, neutral grays and one blue. Dark mode mirrors the same roles. */
-  --button-primary-gradient: linear-gradient(#3478f6, #2563eb);
+  --button-primary-gradient: linear-gradient(#2f6ff0, #2563eb);
   --button-primary-border: transparent;
   --button-secondary-gradient: linear-gradient(#ffffff, #ffffff);
   --button-secondary-border: rgb(0 0 0 / 10%);
-  --button-destructive-gradient: linear-gradient(#e5484d, #d13438);
+  --button-destructive-gradient: linear-gradient(#d13438, #be2a2e);
   --button-destructive-border: transparent;
   --destructive-border: rgb(209 52 56 / 28%);
   --background: #ffffff;
@@ -378,11 +378,11 @@ button {
 
 .dark {
   --fluid-accent: #5b93ff;
-  --button-primary-gradient: linear-gradient(#3478f6, #2563eb);
+  --button-primary-gradient: linear-gradient(#2f6ff0, #2563eb);
   --button-primary-border: transparent;
   --button-secondary-gradient: linear-gradient(#1c1c1c, #1c1c1c);
   --button-secondary-border: rgb(255 255 255 / 12%);
-  --button-destructive-gradient: linear-gradient(#e5484d, #d13438);
+  --button-destructive-gradient: linear-gradient(#d13438, #be2a2e);
   --button-destructive-border: transparent;
   --destructive-border: rgb(255 145 145 / 28%);
   --background: #0d0d0d;
