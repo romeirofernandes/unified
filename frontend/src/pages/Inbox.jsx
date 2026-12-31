@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Skeleton } from "skullet/react";
+import InboxDetail from "@/components/inbox/InboxDetail";
+import InboxEmpty from "@/components/inbox/InboxEmpty";
+import InboxList from "@/components/inbox/InboxList";
+import { InboxPanesLoading } from "@/components/inbox/InboxLoading";
+import OutcomeActions from "@/components/inbox/OutcomeActions";
+import { useInbox } from "@/components/inbox/use-inbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import PageHeader from "@/components/shared/PageHeader";
+import { EmptyState, ErrorMessage, LoadingState } from "@/components/shared/PageState";
+import ProjectPicker from "@/components/shared/ProjectPicker";
+import ToastNotice from "@/components/shared/ToastNotice";
+import { Button } from "@/components/ui/button";
+import { useApiResource } from "@/hooks/use-api-resource";
+import { useAuth } from "@/hooks/use-auth";
+import { inboxShortcut, inboxStates, nextSelection, outcomeLabels, outcomeNotice, savedOutcome, stateOf } from "@/lib/inbox";
+
+function ProjectInbox({ project, uid, params, setParams }) {
+  const filter = inboxStates.includes(params.get("state")) ? params.get("state") : "open";
+  const inbox = useInbox(project._id, uid, filter);
+  const { page, counts } = inbox;
+  const fields = project.fields || [];
+  const items = page?.items || [];
+  const explicit = items.some((item) => item._id === params.get("response"));
+  const selected = explicit ? items.find((item) => item._id === params.get("response")) : items[0];
+  const index = items.indexOf(selected);
+  const [marked, setMarked] = useState(() => new Set());
+  const checked = new Set(items.filter((item) => marked.has(item._id)).map((item) => item._id));
+  const [drafts, setDrafts] = useState({});
+  const [notice, setNotice] = useState({ id: 0, message: "" });
+  const detail = useRef(null);
+  const handleKey = useRef(null);
+  const dismiss = useCallback(() => setNotice((value) => ({ ...value, message: "" })), []);
+  const announce = (message, action) => setNotice((value) => ({ id: value.id + 1, message, action }));
+
+  const go = (changes, replace = true) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    next.set("project", project._id);
+    for (const [key, value] of Object.entries(changes)) if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace });
+  const select = (id, replace) => go({ response: id }, replace);
+  const showFilter = (state) => { setMarked(new Set()); go({ state: state === "open" ? "" : state, response: "" }, false); };
+  const move = (step) => { const next = items[index + step]; if (next) select(next._id); };
+
+  const form = selected && { ...savedOutcome(selected), send: false, ...drafts[selected._id] };
+  const edit = (change) => setDrafts((previous) => ({ ...previous, [selected._id]: { note: form.note, owner: form.owner, send: form.send, ...change } }));
+  const dropDrafts = (ids) => setDrafts((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => !ids.includes(id))));
+
+  async function save(changes, { notify = false } = {}) {
+    const { state } = changes[0];
+    const ids = changes.map(({ item }) => item._id);
+    const kept = Object.fromEntries(ids.filter((id) => drafts[id]).map((id) => [id, drafts[id]]));
+    if (state !== filter && (explicit || !checked.size)) select(nextSelection(items, selected._id, ids));
+    setMarked(new Set());
+    const request = inbox.save(changes, { notify });
+    const undo = async () => {
+      const { saved } = await request;
+      if (!saved.length) return;
+      setDrafts((previous) => ({ ...previous, ...kept }));
+      if (state !== filter) go({ state: filter === "open" ? "" : filter, response: saved[0].item._id });
+      const { error } = await inbox.save(saved.map(({ item, current }) => ({ item: current, ...savedOutcome(item) })));
+      if (error) announce(`Couldn’t undo that. ${error}`);
+    };
+    // An email can’t be recalled, so wait for the result and never offer Undo beside it.
+    if (!notify) announce(outcomeNotice(state, ids.length), { label: "Undo", onClick: undo });
+    const { saved, failed, error, notification } = await request;
+    dropDrafts(saved.map(({ item }) => item._id));
+    if (failed.length) announce(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
+    else if (notify) announce(outcomeNotice(state, 1, { emailed: true, notification }));
+  }
+  function choose(state) {
+    if (checked.size) {
+      const changes = items.filter((item) => checked.has(item._id) && stateOf(item) !== state).map((item) => ({ item, state, note: item.outcome?.note, owner: item.outcome?.owner }));
+      if (changes.length) void save(changes);
+      return;
+    }
+    if (!selected) return;
+    const saved = savedOutcome(selected);
+    const notify = state === "fixed" && form.send && selected.canReply && !selected.outcome?.notifiedAt;
+    const edited = form.note.trim() !== saved.note || form.owner.trim() !== saved.owner;
+    if (state === saved.state && !notify && (state === "open" || !edited)) return;
+    void save([{ item: selected, state, ...(state === "open" ? {} : { note: form.note.trim(), owner: form.owner.trim() }) }], { notify });
+  }
+
+  useEffect(() => {
+    handleKey.current = (event) => {
+      const action = inboxShortcut(event);
+      if (!action || !selected) return;
+      // On small screens the list can be showing without its response. Don’t answer something unseen.
+      if (action.state && !checked.size && !detail.current?.getClientRects().length) return;
+      event.preventDefault();
+      if (action.move) move(action.move); else choose(action.state);
+    };
+  });
+  useEffect(() => {
+    const listener = (event) => handleKey.current?.(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const wantsMore = !!page?.nextCursor && !inbox.loadingMore && !inbox.moreError && (items.length < 8 || index >= items.length - 3);
+  const loadMore = useRef(inbox.loadMore);
+  useEffect(() => { loadMore.current = inbox.loadMore; });
+  useEffect(() => { if (wantsMore) void loadMore.current(); }, [wantsMore]);
+
+  const waiting = !page || (!items.length && !!page.nextCursor && !inbox.moreError);
+  if (!counts && !inbox.error) return <LoadingState variant="inbox" />;
+  return <div className="flex min-h-0 flex-1 flex-col gap-5">
+    <ToastNotice noticeId={notice.id} message={notice.message} action={notice.action} onClose={dismiss} />
+    <Tabs value={filter} onValueChange={showFilter} variant="underline" className="shrink-0">
+      <TabsList aria-label="Filter responses">
+        {inboxStates.map((state) => <TabsTrigger key={state} value={state} onMouseEnter={() => inbox.prefetchFilter(state)} onFocus={() => inbox.prefetchFilter(state)}>
+          {outcomeLabels[state]}{counts && <span className="ms-2 text-xs font-normal tabular-nums text-muted-foreground">{counts[state]}</span>}
+        </TabsTrigger>)}
+      </TabsList>
+    </Tabs>
+    {inbox.error && !page ? <div className="space-y-3"><ErrorMessage>{inbox.error}</ErrorMessage><Button variant="secondary" onClick={inbox.refresh}>Try again</Button></div>
+      : waiting ? <div className="min-h-0 flex-1 animate-in fade-in delay-200 fill-mode-backwards"><Skeleton loading id="inbox-responses" label="Loading responses"><InboxPanesLoading /></Skeleton></div>
+        : !items.length && !page.nextCursor ? <InboxEmpty filter={filter} counts={counts} onFilter={showFilter} />
+          : <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex-row">
+            <section aria-label="Response list" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-[340px] lg:flex-none lg:border-e lg:border-border ${explicit && !checked.size ? "hidden" : "flex"}`}>
+              <InboxList items={items} fields={fields} selectedId={selected?._id} explicit={explicit} checked={checked}
+                onSelect={(id) => select(id, explicit)}
+                onCheck={(id, value) => setMarked((previous) => { const next = new Set(previous); if (value) next.add(id); else next.delete(id); return next; })}
+                onCheckAll={(value) => setMarked(new Set(value ? items.map((item) => item._id) : []))}
+                more={{ available: !!page.nextCursor, loading: inbox.loadingMore, error: inbox.moreError, load: inbox.loadMore }} />
+            </section>
+            {checked.size > 0 ? <section aria-label="Selected responses" className="flex shrink-0 flex-col items-center justify-center gap-4 border-t border-border p-5 text-center lg:min-w-0 lg:flex-1 lg:shrink lg:border-t-0">
+              <h2 className="hidden text-2xl lg:block">{checked.size} {checked.size === 1 ? "response" : "responses"} selected</h2>
+              <p className="hidden text-sm text-muted-foreground lg:block">Choose one outcome for all of them. No emails are sent.</p>
+              <OutcomeActions current={filter} onChoose={choose} />
+              <Button variant="ghost" onClick={() => setMarked(new Set())}>Clear selection</Button>
+            </section> : selected && <section ref={detail} aria-label="Selected response" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
+              <InboxDetail item={selected} fields={fields} projectId={project._id} form={form} onEdit={edit} onChoose={choose} onSave={() => choose(stateOf(selected))}
+                onBack={() => select("")} onMove={move} first={index === 0} last={index === items.length - 1} />
+            </section>}
+          </div>}
+  </div>;
+}
+
+export default function Inbox() {
+  const { user } = useAuth();
+  const { data, loading, error, reload } = useApiResource("/projects", user?.uid);
+  const [params, setParams] = useSearchParams();
+  const projects = data || [];
+  const project = projects.find((item) => item._id === params.get("project")) || projects[0];
+  return <>
+    <PageHeader title="Inbox" description="Every response gets an answer." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value })} />} />
+    {loading ? <LoadingState variant="inbox" /> : error && !data ? <div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button variant="secondary" onClick={reload}>Try again</Button></div>
+      : !project ? <EmptyState title="Create a project first" description="Its responses will arrive here, ready for an answer." />
+        : <ProjectInbox key={`${user?.uid}:${project._id}`} project={project} uid={user?.uid} params={params} setParams={setParams} />}
+  </>;
+}

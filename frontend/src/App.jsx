@@ -10,6 +10,7 @@ const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Feedbacks = lazy(() => import("./pages/Feedbacks"));
+const Inbox = lazy(() => import("./pages/Inbox"));
 const Workbench = lazy(() => import("./pages/Workbench"));
 const PullRequests = lazy(() => import("./pages/PullRequests"));
 const Integrations = lazy(() => import("./pages/Integrations"));
@@ -33,6 +34,7 @@ export default function App() {
               path="/project/:projectId/feedbacks"
               element={<Feedbacks />}
             />
+            <Route path="/dashboard/inbox" element={<Inbox />} />
             <Route path="/dashboard/workbench" element={<Workbench />} />
             <Route path="/dashboard/pull-requests" element={<PullRequests />} />
             <Route path="/dashboard/integrations" element={<Integrations />} />
