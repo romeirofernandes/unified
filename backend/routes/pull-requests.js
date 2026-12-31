@@ -39,7 +39,7 @@ function createRouter(overrides = {}) {
   router.get("/:projectId", handler(async (req, res) => {
     const [connection, runs, available] = await Promise.all([d.Connection.findOne(owner(req)).select("+pendingRepository").lean(), d.Run.find(owner(req)).sort({ createdAt: -1 }).limit(30).select("-patch -events -files").lean(), repositories(req)]);
     res.json({ configured: d.github.configured(), installUrl: d.github.configured() ? `https://github.com/apps/${encodeURIComponent(process.env.GITHUB_APP_SLUG)}/installations/new` : null,
-      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, connectedAt: connection.connectedAt } : null, runs });
+      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
   }));
   router.post("/:projectId/connect", handler(async (req, res) => {
     await idle(req);
@@ -91,7 +91,7 @@ function createRouter(overrides = {}) {
     res.status(202).json({ _id: run._id });
   }));
   router.get("/:projectId/runs/:runId/events", (req, res) => require("../services/pr-live").streamRun(req, res, d.Run));
-  router.get("/:projectId/runs/:runId", handler(async (req, res) => res.json({ ...req.run, notification: await notificationState(req.run, req.project), shippingUpdatesEnabled: !!req.project.shippingUpdatesEnabled })));
+  router.get("/:projectId/runs/:runId", handler(async (req, res) => res.json({ repairs: [], ...req.run, notification: await notificationState(req.run, req.project), shippingUpdatesEnabled: !!req.project.shippingUpdatesEnabled })));
   router.post("/:projectId/runs/:runId/attempt", handler(async (req, res) => {
     const issue = req.project.workbenchIssues.find(item => String(item._id) === String(req.run.issueId) && !item.deleted && item.status !== "done");
     if (!issue || fingerprint(issue) !== req.run.issue.fingerprint) throw fail("The issue changed. Start a fresh assessment.", 409);

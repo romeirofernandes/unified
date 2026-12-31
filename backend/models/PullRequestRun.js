@@ -30,6 +30,13 @@ const schema = new mongoose.Schema({
   prNumber: Number,
   prUrl: String,
   publishedAt: Date,
+  repairs: [{
+    _id: false, attempt: Number, headSha: String, failedChecks: [String], reason: String,
+    status: { type: String, enum: ["queued", "repairing", "pushed", "stopped"] },
+    commitSha: { type: String, default: "" }, createdAt: Date,
+  }],
+  repairStop: { type: String, select: false },
+  pendingPatch: { type: [{ _id: false, path: String, before: String, after: String }], select: false, default: undefined },
   checks: [{ _id: false, name: String, status: String, conclusion: String }],
   message: String,
   nextCheckAt: Date,
