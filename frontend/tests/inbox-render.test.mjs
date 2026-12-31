@@ -46,7 +46,7 @@ test("the inbox leads with the response, its issues and the three outcomes", () 
   setPage({ items: [item], counts, nextCursor: null });
   const markup = inbox("/dashboard/inbox?project=project-1&response=a");
   for (const text of ["What happened?", "Export stops halfway", "Fix export", "Owner", "Note", "Planned", "Fixed", "Declined", "Send this reply"]) assert.ok(markup.includes(text), `Missing ${text}`);
-  assert.match(markup, /<blockquote[^>]*geist-serif/);
+  assert.match(markup, /<blockquote[^>]*font-heading/);
   assert.doesNotMatch(markup, /<select|type="checkbox"|aria-busy="true"/);
 });
 test("empty lists tell an answered inbox from an unused one", () => {

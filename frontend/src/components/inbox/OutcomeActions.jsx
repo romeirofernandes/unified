@@ -6,8 +6,8 @@ import { outcomeLabels, outcomeStates } from "@/lib/inbox";
 
 const icons = { planned: Calendar03Icon, fixed: CheckmarkCircle02Icon, declined: CancelCircleIcon };
 const colors = {
-  planned: "text-[#5575b4] dark:text-[#8faadd]",
-  fixed: "text-[#5f7259] dark:text-[#9db394]",
+  planned: "text-info",
+  fixed: "text-success",
   declined: "text-muted-foreground",
 };
 
@@ -24,7 +24,7 @@ export default function OutcomeActions({ current, sending = false, onChoose }) {
       const sends = sending && state === "fixed";
       const label = sends ? current === "fixed" ? "Send reply" : "Fix and send reply" : outcomeLabels[state];
       return <Tooltip key={state} content={<KeyHint keys={index + 1}>{sends ? "Emails the reporter" : `Mark ${state}`}</KeyHint>}>
-        <Button variant={sends ? "primary" : "secondary"} active={current === state} aria-pressed={current === state} onClick={() => onChoose(state)}>
+        <Button variant={sends ? "primary" : "secondary"} active={current === state} className={current === state && !sends ? "bg-accent text-accent-foreground shadow-[0_0_0_1px_var(--ring)] hover:bg-accent" : undefined} aria-pressed={current === state} onClick={() => onChoose(state)}>
           <span className="inline-flex items-center gap-2">{sends ? <HugeiconsIcon icon={icons.fixed} size={16} strokeWidth={1.6} aria-hidden="true" /> : <OutcomeIcon state={state} />}{label}</span>
         </Button>
       </Tooltip>;

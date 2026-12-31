@@ -39,7 +39,7 @@ export default function InboxDetail({ item, fields, projectId, form, onEdit, onC
         <div className="space-y-3">
           {primary ? <>
             <p className="text-xs text-muted-foreground">{primary.label}</p>
-            <blockquote className="whitespace-pre-wrap break-words font-[family-name:var(--font-geist-serif-regular)] text-[26px] leading-[1.4] tracking-[-0.01em] text-pretty lg:text-[32px]">{primary.value}</blockquote>
+            <blockquote className="whitespace-pre-wrap break-words font-heading text-xl leading-[1.4] font-semibold tracking-[-0.022em] text-pretty lg:text-2xl">{primary.value}</blockquote>
           </> : <p className="text-sm text-muted-foreground">This response has no answers.</p>}
         </div>
         {facts.length > 0 && <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">{facts.map((answer) => <div key={answer.id} className="min-w-0 space-y-1"><dt className="text-xs text-muted-foreground">{answer.label}</dt><dd className="whitespace-pre-wrap break-words text-sm leading-6">{answer.value}</dd></div>)}</dl>}
