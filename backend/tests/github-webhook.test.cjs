@@ -19,7 +19,8 @@ test('signed PR events queue only the matching repository, installation and PR',
   const payload={repository:{id:1},installation:{id:2},pull_request:{number:7,merged:true}};
   assert.equal((await send(payload)).status,202);
   assert.equal(updates.length,1);
-  const [filter,update]=updates[0];
+  const [filter,update,options]=updates[0];
+  assert.equal(options.timestamps,false);
   assert.equal(filter.repositoryId,1);assert.equal(filter.installationId,2);assert.equal(filter.prNumber,7);
   assert.equal(filter.active,false);assert.ok(update.$set.nextCheckAt instanceof Date);
   assert.equal(update.$set.status,undefined);assert.equal(update.$set.notification,undefined);

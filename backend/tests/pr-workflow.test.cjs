@@ -502,3 +502,94 @@ test("a failure on page two prevents success and incomplete statuses require rev
   assert.equal(saved.repairs[0].status, "queued");
   assert.deepEqual([...saved.repairs[0].failedChecks], ["build [redacted]"]);
 });
+
+test("recovering a timed-out push never clears an observed human takeover", async () => {
+  const run = await failingDraft();
+  await workflow.syncRun(run._id, dependencies);
+  postFailure = true;
+  answers = repairAnswers();
+  await workflow.processRepair(run._id, dependencies);
+  const intended = pull.head.sha;
+  pull.head.sha = "9".repeat(40);
+  await workflow.syncRun(run._id, dependencies);
+  pull.head.sha = intended;
+  await workflow.syncRun(run._id, dependencies);
+  await workflow.syncRun(run._id, dependencies);
+  const saved = await Run.findById(run._id);
+  assert.equal(saved.headSha, intended);
+  assert.equal(saved.repairs.length, 1);
+  assert.equal(saved.repairs[0].status, "pushed");
+  assert.equal(saved.active, false);
+  assert.match(saved.message, /changed outside/);
+});
+
+test("a signed webhook during refresh cannot erase a takeover, even on a missed stop write", async () => {
+  const run = await failingDraft();
+  const webhook = require("../routes/github-webhook").createWebhook({ secret: () => "fixture" });
+  const body = Buffer.from(JSON.stringify({ repository: { id: 1 }, installation: { id: 2 }, pull_request: { number: 7 } }));
+  const signature = require("node:crypto").createHmac("sha256", "fixture").update(body).digest("hex");
+  const { api } = await fakeGithub.repositoryClient();
+  const github = { repositoryClient: async () => ({ api: async path => {
+    if (path === "/pulls/7") {
+      const before = await Run.findById(run._id);
+      const status = await webhook({ body, get: name => name === "x-github-event" ? "pull_request" : "sha256=" + signature }, { sendStatus: code => code });
+      assert.equal(status, 202);
+      assert.equal(+(await Run.findById(run._id)).updatedAt, +before.updatedAt);
+      return { ...pull, draft: false };
+    }
+    return api(path);
+  } }) };
+  let attempts = 0;
+  const intercepted = Object.create(Run);
+  intercepted.updateOne = async (filter, update, options) => {
+    if (update.$set.takeoverReason && ++attempts === 1) return { matchedCount: 0 };
+    return Run.updateOne(filter, update, options);
+  };
+  await workflow.syncRun(run._id, { ...dependencies, github, Run: intercepted });
+  assert.equal(attempts, 2);
+  await workflow.syncRun(run._id, dependencies);
+  const saved = await Run.findById(run._id);
+  assert.equal(saved.repairs.length, 0);
+  assert.match(saved.message, /no longer a draft/);
+});
+
+test("lease expiry after staging or renewing a repair prevents the ref update", async () => {
+  for (const stage of ["pendingPatch", "repairPublishing"]) {
+    pull = null;
+    const run = await failingDraft();
+    await workflow.syncRun(run._id, dependencies);
+    answers = repairAnswers();
+    const intercepted = Object.create(Run);
+    intercepted.updateOne = async (filter, update, options) => {
+      const saved = await Run.updateOne(filter, update, options);
+      if (update.$set[stage]) await Run.updateOne({ _id: run._id }, { $set: { leaseUntil: new Date(0) } });
+      return saved;
+    };
+    await workflow.processRepair(run._id, { ...dependencies, Run: intercepted });
+    await workflow.tick(dependencies);
+    assert.equal(calls.some(call => call.method === "PATCH"), false);
+    assert.equal((await Run.findById(run._id)).repairs[0].status, "stopped");
+    await Run.deleteOne({ _id: run._id });
+  }
+});
+
+test("the reaper reconciles an expired publication after the branch advanced", async () => {
+  const run = await failingDraft();
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  const { api } = await fakeGithub.repositoryClient();
+  const github = { repositoryClient: async () => ({ api: async (path, options) => {
+    const response = await api(path, options);
+    if (options?.method === "PATCH") {
+      await Run.updateOne({ _id: run._id, repairPublishing: true }, { $set: { leaseUntil: new Date(0) } });
+      await workflow.tick(dependencies);
+    }
+    return response;
+  } }) };
+  await workflow.processRepair(run._id, { ...dependencies, github });
+  const saved = await Run.findById(run._id);
+  assert.equal(saved.headSha, pull.head.sha);
+  assert.equal(saved.repairs[0].status, "pushed");
+  assert.ok(saved.events.some(event => /stopped while publishing/.test(event.message)));
+  assert.equal(calls.filter(call => call.method === "PATCH").length, 1);
+});

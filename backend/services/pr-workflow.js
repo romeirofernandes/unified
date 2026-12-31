@@ -221,7 +221,7 @@ function stopRepair(d, run, filter, reason) {
   const index = run.repairs.length - 1;
   return event(d, filter, "needs_attention", reason, {
     [`repairs.${index}.status`]: "stopped", [`repairs.${index}.reason`]: reason, repairStop: reason,
-    active: false, leaseUntil: null, failedStage: "review", nextCheckAt: new Date(),
+    active: false, repairPublishing: false, leaseUntil: null, failedStage: "review", nextCheckAt: new Date(),
   }, "review");
 }
 function pushedRepair(d, run, filter, commitSha, patch) {
@@ -229,7 +229,7 @@ function pushedRepair(d, run, filter, commitSha, patch) {
   const reason = `Repair ${index + 1} pushed to the draft. Waiting for GitHub checks.`;
   return event(d, filter, "awaiting_checks", reason, {
     [`repairs.${index}.status`]: "pushed", [`repairs.${index}.reason`]: reason,
-    active: false, leaseUntil: null, patch, pendingPatch: null, repairStop: "", headSha: commitSha,
+    active: false, repairPublishing: false, leaseUntil: null, patch, pendingPatch: null, repairStop: "", headSha: commitSha,
     checks: [], failedStage: "", nextCheckAt: new Date(Date.now() + 60000),
   }, "review", { tool: "git", label: "Push repair", target: commitSha.slice(0, 12), state: "complete" });
 }
@@ -240,7 +240,7 @@ async function processRepair(id, overrides = {}) {
     { _id: id, active: true, status: "awaiting_checks", "repairs.status": "queued" },
     { $set: { "repairs.$.status": "repairing", leaseToken: token, leaseUntil: new Date(Date.now() + 600000) } },
     { new: true },
-  ).select("+installationId").lean();
+  ).select("+installationId +takeoverReason").lean();
   if (!run) return;
   const index = run.repairs.length - 1;
   const filter = { _id: id, headSha: run.headSha, active: true, leaseToken: token };
@@ -249,6 +249,7 @@ async function processRepair(id, overrides = {}) {
   const trace = (message, detail) => event(d, owned(), "awaiting_checks", message, {}, "review", detail);
   traceModel(run, d, owned, true);
   try {
+    if (run.takeoverReason) throw fail(run.takeoverReason);
     const reason = `Reading failed checks for repair ${index + 1} of 2.`;
     await event(d, owned(), "awaiting_checks", reason, { [`repairs.${index}.reason`]: reason }, "review");
     await liveProject(run, d);
@@ -274,6 +275,17 @@ async function processRepair(id, overrides = {}) {
       [`repairs.${index}.commitSha`]: commit.sha, pendingPatch: patch,
     }, "review");
     if (!saved.matchedCount) return;
+    // Only the live lease holder may enter publication. Give the bounded
+    // GitHub write a fresh lease and fence any worker delayed during renewal.
+    const publishing = { ...owned(), takeoverReason: null, repairPublishing: { $ne: true } };
+    const leaseUntil = new Date(Date.now() + 600000);
+    const renewed = await d.Run.updateOne(publishing, {
+      $set: { repairPublishing: true, leaseUntil },
+    });
+    if (!renewed.matchedCount || !await d.Run.exists({ ...owned(), repairPublishing: true, takeoverReason: null }) || Date.now() + 20000 >= leaseUntil.getTime()) {
+      await stopRepair(d, run, owned(), "Publication stopped because the draft or worker ownership changed.");
+      return;
+    }
     await api(`/git/refs/heads/${run.branch}`, { method: "PATCH", body: { sha: commit.sha, force: false } });
     await pushedRepair(d, run, owned(), commit.sha, patch);
   } catch (error) {
@@ -281,9 +293,21 @@ async function processRepair(id, overrides = {}) {
     await stopRepair(d, run, owned(), reason);
   }
 }
+// A takeover is irreversible, even if the original head is restored. Persist
+// it independently of the refresh snapshot so a concurrent update cannot
+// discard the observation. Only push uncertainty may clear on reconciliation.
+async function rememberTakeover(d, run, reason) {
+  if (!reason || run.takeoverReason) return;
+  const filter = { _id: run._id, takeoverReason: null };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const saved = await d.Run.updateOne(filter, { $set: { takeoverReason: reason } }, { timestamps: false });
+    if (saved.matchedCount || !await d.Run.exists(filter)) return;
+  }
+  throw fail("Could not save the draft ownership change. Refresh the run.", 409);
+}
 async function syncRun(id, overrides = {}) {
   const d = deps(overrides);
-  const run = await d.Run.findById(id).select("+installationId +pendingPatch +repairStop").lean();
+  const run = await d.Run.findById(id).select("+installationId +pendingPatch +repairStop +takeoverReason").lean();
   if (!run || !run.branch || run.active || ["shipped", "cancelled"].includes(run.status)) return;
   const connection = await d.Connection.findOne({ projectId: run.projectId, userId: run.userId }).lean();
   if (!connection || connection.repositoryId !== run.repositoryId || connection.installationId !== run.installationId) throw fail("Reconnect this repository before refreshing its PR status.", 409);
@@ -293,12 +317,15 @@ async function syncRun(id, overrides = {}) {
   const repairs = run.repairs || [];
   const last = repairs.at(-1);
   const filter = { _id: run._id, active: false, status: run.status, headSha: run.headSha, updatedAt: run.updatedAt };
-  if (run.pendingPatch && last?.commitSha && pull.head?.sha === last.commitSha) {
+  const recovered = run.pendingPatch && last?.commitSha && pull.head?.sha === last.commitSha;
+  const observed = draftStop(recovered ? { ...run, headSha: last.commitSha } : run, pull);
+  await rememberTakeover(d, run, observed);
+  if (recovered) {
     await pushedRepair(d, run, filter, last.commitSha, run.pendingPatch);
     return;
   }
   let result, failed = [];
-  const stop = run.repairStop || draftStop(run, pull);
+  const stop = run.takeoverReason || observed || run.repairStop;
   if (pull.merged_at || pull.merged) result = { status: "merged", message: "Merged on GitHub. Mark shipped after this fix reaches users." };
   else if (pull.state === "closed") result = { status: "closed", message: "The PR was closed without merging. No shipping emails were triggered." };
   else if (pull.head.sha !== run.headSha) result = { status: "needs_attention", message: draftStop(run, pull) };
@@ -316,7 +343,7 @@ async function syncRun(id, overrides = {}) {
       const reason = `GitHub checks failed. Repair ${repairs.length + 1} of 2 queued.`;
       const attempt = { attempt: repairs.length + 1, status: "queued", headSha: run.headSha, failedChecks: failed.map(item => scrub(item.name)), reason, createdAt: new Date() };
       try {
-        await event(d, { ...filter, "repairs.headSha": { $ne: run.headSha }, "repairs.1": { $exists: false } }, "awaiting_checks", reason,
+        await event(d, { ...filter, takeoverReason: null, "repairs.headSha": { $ne: run.headSha }, "repairs.1": { $exists: false } }, "awaiting_checks", reason,
           { ...extra, active: true, failedStage: "", repairs: [...repairs, attempt] }, "review");
         return;
       } catch (error) {
@@ -374,9 +401,14 @@ async function tick(overrides = {}) {
   running = true;
   const d = deps(overrides);
   try {
-    const expiredRepairs = await d.Run.find({ active: true, "repairs.status": "repairing", leaseUntil: { $lt: new Date() } }).limit(10).lean();
+    const expiredRepairs = await d.Run.find({ active: true, "repairs.status": "repairing", leaseUntil: { $lt: new Date() } }).limit(10).select("+repairPublishing").lean();
     for (const run of expiredRepairs) {
-      await stopRepair(d, run, { _id: run._id, active: true, headSha: run.headSha, leaseUntil: run.leaseUntil }, "The repair worker stopped. Review the latest draft commit on GitHub.");
+      const reason = run.repairPublishing
+        ? "The worker stopped while publishing. Checking GitHub for the saved repair commit."
+        : "The repair worker stopped. Review the latest draft commit on GitHub.";
+      // Release only the exact expired lease. The next sync reconciles the
+      // saved SHA, including an in-flight push whose response was lost.
+      await stopRepair(d, run, { _id: run._id, active: true, headSha: run.headSha, leaseUntil: run.leaseUntil }, reason);
     }
     const expired = await d.Run.find({ active: true, status: { $in: working }, leaseUntil: { $lt: new Date() } }).limit(10).lean();
     for (const run of expired) {

@@ -5,7 +5,7 @@ function scrub(value, limit = 160) {
   return value.slice(0, 16000)
     .replace(/\x1b\[[0-9;]*m/g, "")
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, "[redacted]")
-    .replace(/[a-z][a-z0-9+.\-]*:\/\/[^\s/]+@/gi, "[redacted]@")
+    .replace(/[a-z][a-z0-9+.\-]{0,63}:\/\/[^\s/]+@/gi, "[redacted]@")
     .replace(/\b(?:bearer|basic)\s+[^\s]+|(?:gh[pousr]_|github_pat_|\bsk-|gsk_|xox[baprs]-|AKIA|ASIA|AIza|npm_|eyJ)[\w.\-]+/gi, "[redacted]")
     .replace(/\b[\w.-]{0,100}(?:token|password|passwd|secret|api[_ -]?key|access[_ -]?key|authorization|cookie)["']?\s*[:=]\s*[^\r\n]*/gi, "[redacted]")
     .replace(/[\x00-\x09\x0b-\x1f]/g, " ").trim().slice(0, limit);
