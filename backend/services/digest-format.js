@@ -9,19 +9,19 @@ function digestLinks(project) {
 function digestHtml({ project, summary, count, test = false }) {
   const links = digestLinks(project);
   const e = escapeHtml;
-  const items = summary.features.map((feature, index) => `<tr><td valign="top" width="32" style="padding:12px 0;border-bottom:1px solid #e4e1d9;color:#8a877f;font:12px/24px monospace">${String(index + 1).padStart(2, "0")}</td><td style="padding:12px 0;border-bottom:1px solid #e4e1d9;font:14px/24px Arial,sans-serif;color:#292923">${e(plain(feature))}</td></tr>`).join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feedback digest</title></head><body style="margin:0;padding:0;background:#f5f4ef;color:#292923"><div style="display:none;max-height:0;overflow:hidden">${e(`${count} new responses for ${project.name}. ${plain(summary.tldr).slice(0, 120)}`)}</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f4ef"><tr><td align="center" style="padding:40px 16px"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px">
-<tr><td style="padding:0 0 24px;font:28px Georgia,serif;letter-spacing:-1px">unified<span style="color:#5476b7">.</span></td></tr>
-<tr><td style="background:#fcfbf8;border:1px solid #dedbd2;border-radius:10px;padding:32px 28px">
-<p style="margin:0 0 12px;color:#6b6961;font:11px/18px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase">${test ? "Test digest" : "Feedback digest"}</p>
-<h1 style="margin:0 0 16px;font:normal 32px/1.2 Georgia,serif;letter-spacing:-1px;overflow-wrap:anywhere">${e(project.name)}</h1>
-<p style="margin:0 0 28px"><span style="display:inline-block;background:#e8edf7;border:1px solid #d7e0f1;border-radius:4px;padding:5px 9px;color:#3e5c8d;font:12px/18px Arial,sans-serif">${count} new response${count === 1 ? "" : "s"}</span></p>
-<p style="margin:0 0 10px;color:#77746d;font:11px/18px Arial,sans-serif;letter-spacing:1px;text-transform:uppercase">Overview</p>
+  const items = summary.features.map((feature, index) => `<tr><td valign="top" width="32" style="padding:12px 0;border-bottom:1px solid #ebebeb;color:#737373;font:12px/24px monospace">${String(index + 1).padStart(2, "0")}</td><td style="padding:12px 0;border-bottom:1px solid #ebebeb;font:14px/24px Arial,sans-serif;color:#262626">${e(plain(feature))}</td></tr>`).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feedback digest</title></head><body style="margin:0;padding:0;background:#f5f5f5;color:#262626"><div style="display:none;max-height:0;overflow:hidden">${e(`${count} new responses for ${project.name}. ${plain(summary.tldr).slice(0, 120)}`)}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f5f5"><tr><td align="center" style="padding:40px 16px"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px">
+<tr><td style="padding:0 0 20px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#2563eb" width="28" height="28" style="border-radius:8px;line-height:0"><div style="width:11px;height:5px;margin:0 0 3px 6px;border-radius:3px;background:#a8c1f7"></div><div style="width:11px;height:5px;margin:0 0 0 11px;border-radius:3px;background:#ffffff"></div></td><td style="padding-left:9px;color:#262626;font:bold 17px/28px Arial,sans-serif;letter-spacing:-0.4px">unified</td></tr></table></td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e5e5e5;border-radius:14px;padding:32px 28px">
+<p style="margin:0 0 12px;color:#6f6f6f;font:13px/20px Arial,sans-serif">${test ? "Test digest" : "Feedback digest"}</p>
+<h1 style="margin:0 0 16px;color:#262626;font:bold 24px/1.3 Arial,sans-serif;letter-spacing:-0.5px;overflow-wrap:anywhere">${e(project.name)}</h1>
+<p style="margin:0 0 28px"><span style="display:inline-block;background:#f0f5ff;border-radius:6px;padding:5px 9px;color:#1d4fc4;font:12px/18px Arial,sans-serif">${count} new response${count === 1 ? "" : "s"}</span></p>
+<p style="margin:0 0 10px;color:#6f6f6f;font:13px/20px Arial,sans-serif">Overview</p>
 <p style="margin:0 0 28px;font:15px/27px Arial,sans-serif;white-space:pre-line">${e(plain(summary.tldr))}</p>
-${items ? `<p style="margin:0 0 4px;color:#77746d;font:11px/18px Arial,sans-serif;letter-spacing:1px;text-transform:uppercase">What to address</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:28px">${items}</table>` : ""}
-<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#5476b7" style="border-radius:5px"><a href="${e(links.responses)}" style="display:inline-block;padding:12px 18px;color:#fff;text-decoration:none;font:bold 13px/20px Arial,sans-serif">View responses &rarr;</a></td></tr></table>
-</td></tr><tr><td style="padding:20px 2px;color:#77746d;font:12px/21px Arial,sans-serif">${test ? "This is a sample. Your scheduled digests use new feedback." : "New feedback, summarized for your team."}<br><a href="${e(links.settings)}" style="color:#68665f;text-decoration:underline">Manage digest preferences</a></td></tr>
+${items ? `<p style="margin:0 0 4px;color:#6f6f6f;font:13px/20px Arial,sans-serif">What to address</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:28px">${items}</table>` : ""}
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#2563eb" style="border-radius:10px"><a href="${e(links.responses)}" style="display:inline-block;padding:12px 18px;color:#fff;text-decoration:none;font:bold 13px/20px Arial,sans-serif">View responses</a></td></tr></table>
+</td></tr><tr><td style="padding:20px 2px;color:#6f6f6f;font:12px/21px Arial,sans-serif">${test ? "This is a sample. Your scheduled digests use new feedback." : "New feedback, summarized for your team."}<br><a href="${e(links.settings)}" style="color:#6f6f6f;text-decoration:underline">Manage digest preferences</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
 function slackDigest({ project, summary, count, test = false }) {
