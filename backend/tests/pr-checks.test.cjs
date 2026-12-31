@@ -35,3 +35,22 @@ test("URI credentials are scrubbed for arbitrary connection schemes", () => {
     assert.equal(scrub(`${scheme}://user:hidden@host:123/key`), "[redacted]@host:123/key");
   }
 });
+
+test("diagnostics and check names redact provider credentials, flags and signed links", async () => {
+  for (const secret of [
+    "STRIPE_SECRET_KEY=hidden", "DJANGO_SECRET_KEY=hidden", "PRIVATE_KEY=hidden", "credentialFile: hidden",
+    "sk_live_hidden", "whsec_hidden", "glpat-hidden", "https://hooks.slack.com/services/a/b/hidden",
+    "https://host/path?X-Amz-Signature=hidden", "https://host/?sig=hidden", "--token hidden",
+    "postgres://user:hi/hidden@host/db", "ACCESS_TOKEN_VALUE=hidden", "passwordHash=hidden",
+  ]) {
+    assert.doesNotMatch(scrub("build " + secret), /hidden/);
+    assert.doesNotMatch(await evidence(async () => [], [{ name: secret, output: { summary: "Compilation failed " + secret } }]), /hidden/);
+  }
+});
+
+test("generic exit codes in output and annotations supply no repair evidence", async () => {
+  const check = { id: 1, name: "build", output: { title: "Exit code: 1", summary: "Process completed with exit code 1." } };
+  assert.equal(await evidence(async () => [{ message: "Error: Process completed with exit code 1." }], [check]), "");
+  check.output.text = "Missing import\nProcess completed with exit code 1.";
+  assert.equal(await evidence(async () => [], [check]), "build\nMissing import");
+});
