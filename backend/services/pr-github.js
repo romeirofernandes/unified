@@ -80,6 +80,18 @@ async function repositoryClient(connection) {
   const api = (path, options) => request(root + path, token, options);
   const repo = await api("");
   if (repo.id !== connection.repositoryId || repo.archived || repo.disabled) throw fail("Repository identity or availability changed. Reconnect it.");
-  return { api, repo };
+  // A non-forced REST update can still overwrite a human reset to an
+  // ancestor. Check the old OID atomically with the branch update.
+  async function updateBranch(branch, beforeOid, afterOid) {
+    if (!repo.node_id || !/^[a-f0-9]{40}$/.test(afterOid) || /^0+$/.test(afterOid) || !/^[a-f0-9]{40}$/.test(beforeOid)) throw fail("Invalid repair commit or repository.");
+    const result = await request("/graphql", token, { method: "POST", body: {
+      query: "mutation Repair($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+      variables: { input: { repositoryId: repo.node_id, refUpdates: [
+        { name: `refs/heads/${branch}`, beforeOid, afterOid, force: false },
+      ] } },
+    } });
+    if (result.errors?.length || !result.data?.updateRefs) throw fail("GitHub did not confirm the branch update. Review the latest draft commit.");
+  }
+  return { api, repo, updateBranch };
 }
 module.exports = { configured, stateHash, authorization, exchange, repositoryClient, request };

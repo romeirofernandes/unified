@@ -66,3 +66,23 @@ test("GitHub authorization lists every writable repository granted to this app",
   assert.deepEqual(result.repositories.map(item => item.repository), ["owner/first", "owner/second"]);
   assert.ok(result.repositories.every(item => item.installationId === 10));
 });
+
+test("repair publication compares the exact old oid and rejects GraphQL conflicts", async () => {
+  const beforeOid = "a".repeat(40), afterOid = "b".repeat(40);
+  let conflict = true;
+  global.fetch = async (url, options) => {
+    if (url.endsWith("/access_tokens")) return Response.json({ token: "fixture-token" });
+    if (url.endsWith("/repos/owner/repo")) return Response.json({ id: 44, node_id: "fixture-id" });
+    assert.equal(url, "https://api.github.com/graphql");
+    const body = JSON.parse(options.body);
+    assert.match(body.query, /updateRefs/);
+    assert.deepEqual(body.variables.input, { repositoryId: "fixture-id", refUpdates: [
+      { name: "refs/heads/unified/fix-test", beforeOid, afterOid, force: false },
+    ] });
+    return Response.json(conflict ? { errors: [{ message: "stale ref" }] } : { data: { updateRefs: { clientMutationId: null } } });
+  };
+  const { updateBranch } = await github.repositoryClient({ repository: "owner/repo", repositoryId: 44, installationId: 9 });
+  await assert.rejects(() => updateBranch("unified/fix-test", beforeOid, afterOid), /did not confirm/);
+  conflict = false;
+  await updateBranch("unified/fix-test", beforeOid, afterOid);
+});

@@ -19,17 +19,17 @@ const owner = new mongoose.Types.ObjectId();
 const sha = "a".repeat(40), tree = "b".repeat(40), blobSha = "c".repeat(40), headSha = "d".repeat(40);
 let calls, checkResult, pull, currentSha, answers, postFailure;
 const files = [{ path: "src/Button.tsx", sha: blobSha, size: 25, content: '<button>Save</button>\n' }];
-const fakeGithub = { configured: () => true, stateHash, authorization: (existing) => { const state = existing || require("node:crypto").randomBytes(32).toString("hex"); return { state, url: `https://github.com/login/oauth/authorize?state=${state}` }; }, checkNames: async () => ["build", "tests"], exchange: async () => ({ repository: "owner/repo", repositoryId: 1, installationId: 2, defaultBranch: "main" }), repositoryClient: async () => ({ api: async (path, options = {}) => {
+const fakeGithub = { configured: () => true, stateHash, authorization: (existing) => { const state = existing || require("node:crypto").randomBytes(32).toString("hex"); return { state, url: `https://github.com/login/oauth/authorize?state=${state}` }; }, checkNames: async () => ["build", "tests"], exchange: async () => ({ repository: "owner/repo", repositoryId: 1, installationId: 2, defaultBranch: "main" }), repositoryClient: async () => ({ updateBranch: async (branch, beforeOid, afterOid) => {
+  calls.push({ branch, beforeOid, afterOid, method: "updateRefs" });
+  if (pull.head.sha !== beforeOid) throw new Error("head changed");
+  pull.head.sha = afterOid;
+  if (postFailure) throw new Error("timeout after updating ref");
+}, api: async (path, options = {}) => {
   calls.push({ path, ...options });
   if (path.startsWith("/commits/main")) return { sha: currentSha, commit: { tree: { sha: tree } } };
   if (path === "/git/trees") return { sha: tree };
   if (path === "/git/commits") return { sha: !pull ? headSha : pull.head.sha === headSha ? "e".repeat(40) : "f".repeat(40) };
-  if (path.startsWith("/git/refs/heads/") && options.method === "PATCH") {
-    pull.head.sha = options.body.sha;
-    if (postFailure) throw new Error("timeout after updating ref");
-    return { object: { sha: pull.head.sha } };
-  }
-  if (path === "/check-runs/8/annotations?per_page=5") return [{ path: "src/Button.tsx", start_line: 1, message: "Invalid prop API_KEY=hidden" }];
+  if (path.startsWith("/check-runs/") && path.endsWith("/annotations?per_page=5")) return [{ path: "src/Button.tsx", start_line: 1, message: "Invalid prop API_KEY=hidden" }];
   if (path.startsWith("/git/ref/heads/")) return pull ? { object: { sha: pull.head.sha } } : null;
   if (path === "/git/refs") return {};
   if (path.startsWith("/pulls?")) return pull ? [pull] : [];
@@ -349,14 +349,14 @@ test("duplicate syncs and workers repair each head once, with a cumulative patch
     assert.equal(JSON.parse(requests.at(-1).messages[1].content).edits.length, index + 2);
     assert.equal(calls.filter(call => call.path === "/git/trees").at(-1).body.tree[0].content, `<button>${label}!</button>\n`);
     assert.deepEqual(calls.filter(call => call.path === "/git/commits").at(-1).body.parents, [parent]);
-    assert.deepEqual(calls.filter(call => call.method === "PATCH").at(-1), { path: `/git/refs/heads/${run.branch}`, method: "PATCH", body: { force: false, sha: pull.head.sha } });
+    assert.deepEqual(calls.filter(call => call.method === "updateRefs").at(-1), { branch: run.branch, method: "updateRefs", beforeOid: parent, afterOid: pull.head.sha });
   }
   await workflow.syncRun(run._id, d);
   const stopped = await Run.findById(run._id);
   assert.equal(stopped.status, "needs_attention");
   assert.match(stopped.message, /two repairs/);
   assert.equal(stopped.repairs.length, 2);
-  assert.equal(calls.filter(call => call.method === "PATCH").length, 2);
+  assert.equal(calls.filter(call => call.method === "updateRefs").length, 2);
 });
 test("empty check output stops once and later refreshes retain the reason", async () => {
   const run = await failingDraft();
@@ -368,7 +368,7 @@ test("empty check output stops once and later refreshes retain the reason", asyn
   assert.equal(saved.repairs.length, 1);
   assert.equal(saved.repairs[0].status, "stopped");
   assert.match(saved.message, /no usable failure details/);
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
 });
 test("a ready, closed, merged or externally updated draft cannot be repaired", async () => {
   for (const change of [{ draft: false }, { state: "closed" }, { merged_at: new Date() }, { head: { sha: "f".repeat(40) } }]) {
@@ -382,7 +382,7 @@ test("a ready, closed, merged or externally updated draft cannot be repaired", a
     assert.match(saved.message, /no longer a draft|closed or merged|changed outside/);
     await Run.deleteOne({ _id: run._id });
   }
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
 });
 test("an outside push during model review blocks the branch update", async () => {
   const run = await failingDraft();
@@ -393,7 +393,7 @@ test("an outside push during model review blocks the branch update", async () =>
     return answers.shift();
   } });
   assert.match((await Run.findById(run._id)).message, /changed outside/);
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
 });
 test("repairs cannot bypass cumulative line limits or the preflight review", async () => {
   for (const review of [false, true]) {
@@ -408,7 +408,7 @@ test("repairs cannot bypass cumulative line limits or the preflight review", asy
     assert.equal(saved.patch.length, 1);
     await Run.deleteOne({ _id: run._id });
   }
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
 });
 test("expired repair leases stop without replaying a model request or publishing", async () => {
   const run = await failingDraft();
@@ -426,7 +426,7 @@ test("expired repair leases stop without replaying a model request or publishing
   assert.equal(asked, 1);
   assert.equal(saved.repairs[0].status, "stopped");
   assert.match(saved.message, /worker stopped/);
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
 });
 test("a lost push response reconciles the intended commit without repeating the push", async () => {
   const run = await failingDraft();
@@ -440,7 +440,7 @@ test("a lost push response reconciles the intended commit without repeating the 
   assert.equal(saved.repairs[0].status, "pushed");
   assert.equal(saved.headSha, pull.head.sha);
   assert.equal(saved.patch.length, 2);
-  assert.equal(calls.filter(call => call.method === "PATCH").length, 1);
+  assert.equal(calls.filter(call => call.method === "updateRefs").length, 1);
 });
 test("a human taking over before queueing permanently disables repairs even after a return to draft", async () => {
   const run = await failingDraft();
@@ -461,7 +461,7 @@ test("a check that passes during review prevents publication", async () => {
     checkResult = [{ name: "build", status: "completed", conclusion: "success" }];
     return answers.shift();
   } });
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
   assert.match((await Run.findById(run._id)).message, /failed checks changed/);
   await workflow.syncRun(run._id, dependencies);
   assert.equal((await Run.findById(run._id)).status, "checks_passed");
@@ -475,7 +475,7 @@ test("a replacement failure with the same name cannot authorize the original rep
     checkResult = [{ ...checkResult[0], id: 9 }];
     return answers.shift();
   } });
-  assert.equal(calls.some(call => call.method === "PATCH"), false);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
   assert.match((await Run.findById(run._id)).message, /failed checks changed/);
 });
 
@@ -567,7 +567,7 @@ test("lease expiry after staging or renewing a repair prevents the ref update", 
     };
     await workflow.processRepair(run._id, { ...dependencies, Run: intercepted });
     await workflow.tick(dependencies);
-    assert.equal(calls.some(call => call.method === "PATCH"), false);
+    assert.equal(calls.some(call => call.method === "updateRefs"), false);
     assert.equal((await Run.findById(run._id)).repairs[0].status, "stopped");
     await Run.deleteOne({ _id: run._id });
   }
@@ -577,19 +577,96 @@ test("the reaper reconciles an expired publication after the branch advanced", a
   const run = await failingDraft();
   await workflow.syncRun(run._id, dependencies);
   answers = repairAnswers();
-  const { api } = await fakeGithub.repositoryClient();
-  const github = { repositoryClient: async () => ({ api: async (path, options) => {
-    const response = await api(path, options);
-    if (options?.method === "PATCH") {
-      await Run.updateOne({ _id: run._id, repairPublishing: true }, { $set: { leaseUntil: new Date(0) } });
-      await workflow.tick(dependencies);
-    }
-    return response;
+  const client = await fakeGithub.repositoryClient();
+  const github = { repositoryClient: async () => ({ ...client, updateBranch: async (...args) => {
+    await client.updateBranch(...args);
+    await Run.updateOne({ _id: run._id, repairPublishing: true }, { $set: { leaseUntil: new Date(0) } });
+    await workflow.tick(dependencies);
   } }) };
   await workflow.processRepair(run._id, { ...dependencies, github });
   const saved = await Run.findById(run._id);
   assert.equal(saved.headSha, pull.head.sha);
   assert.equal(saved.repairs[0].status, "pushed");
   assert.ok(saved.events.some(event => /stopped while publishing/.test(event.message)));
-  assert.equal(calls.filter(call => call.method === "PATCH").length, 1);
+  assert.equal(calls.filter(call => call.method === "updateRefs").length, 1);
+});
+
+test("staggered failures wait for all checks and a changed failure set requeues for free", async () => {
+  const run = await failingDraft();
+  checkResult.push({ id: 11, name: "tests", status: "in_progress", conclusion: null, output: { summary: "Wrong label", annotations_count: 0 } });
+  await workflow.syncRun(run._id, dependencies);
+  const waiting = await Run.findById(run._id);
+  assert.equal(waiting.status, "awaiting_checks");
+  assert.equal(waiting.repairs.length, 0);
+  Object.assign(checkResult[1], { status: "completed", conclusion: "failure" });
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  await workflow.processRepair(run._id, { ...dependencies, ask: async () => {
+    checkResult[0].conclusion = "success";
+    return answers.shift();
+  } });
+  assert.equal((await Run.findById(run._id)).repairs.length, 0);
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  await workflow.processRepair(run._id, dependencies);
+  const saved = await Run.findById(run._id);
+  assert.equal(saved.repairs.length, 1);
+  assert.deepEqual([...saved.repairs[0].failedChecks], ["tests"]);
+  assert.equal(saved.repairs[0].status, "pushed");
+  assert.equal(calls.filter(call => call.method === "updateRefs").length, 1);
+});
+
+test("failure churn stops after two free refreshes", async () => {
+  const run = await failingDraft();
+  for (let i = 0; i < 4; i++) {
+    await workflow.syncRun(run._id, dependencies);
+    answers = repairAnswers();
+    await workflow.processRepair(run._id, { ...dependencies, ask: async () => {
+      checkResult[0].id++;
+      return answers.shift();
+    } });
+  }
+  const saved = await Run.findById(run._id);
+  assert.equal(saved.repairs.length, 1);
+  assert.equal(saved.repairs[0].status, "stopped");
+  assert.match(saved.message, /kept changing/);
+  assert.equal(calls.some(call => call.method === "updateRefs"), false);
+});
+
+test("a stale PR head after publication defers to the ref without recording takeover", async () => {
+  const run = await failingDraft();
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  await workflow.processRepair(run._id, dependencies);
+  const { api } = await fakeGithub.repositoryClient();
+  const github = { repositoryClient: async () => ({ api: async path =>
+    path === "/pulls/7" ? { ...pull, head: { ...pull.head, sha: headSha } } : api(path) }) };
+  await workflow.syncRun(run._id, { ...dependencies, github });
+  assert.equal((await Run.findById(run._id).select("+takeoverReason")).takeoverReason, undefined);
+  await workflow.syncRun(run._id, dependencies);
+  assert.equal((await Run.findById(run._id)).repairs[1].status, "queued");
+});
+
+test("a human reset to the base during publication cannot be overwritten", async () => {
+  const run = await failingDraft();
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  const client = await fakeGithub.repositoryClient();
+  const github = { repositoryClient: async () => ({ ...client, updateBranch: async (...args) => {
+    pull.head.sha = sha;
+    await client.updateBranch(...args);
+  } }) };
+  await workflow.processRepair(run._id, { ...dependencies, github });
+  assert.equal(pull.head.sha, sha);
+  assert.equal((await Run.findById(run._id)).repairs[0].status, "stopped");
+});
+
+test("generic exit-code evidence never reaches the repair model", async () => {
+  const run = await failingDraft();
+  checkResult[0].output = { summary: "Process completed with exit code 1.", annotations_count: 0 };
+  await workflow.syncRun(run._id, dependencies);
+  answers = repairAnswers();
+  await workflow.processRepair(run._id, dependencies);
+  assert.equal(answers.length, 2);
+  assert.match((await Run.findById(run._id)).message, /no usable failure details/);
 });

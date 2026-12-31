@@ -184,10 +184,10 @@ function checkState(run, checkRuns, statuses) {
   if (!matching.length) return run.requiredCheck
     ? { checks: safeChecks, status: "awaiting_checks", message: `Waiting for “${scrub(run.requiredCheck)}” to appear on this commit.` }
     : { checks: safeChecks, status: "ready_for_review", message: "No automated checks were reported. Review the draft on GitHub before merging." };
+  if (matching.some(item => item.status !== "completed")) return { checks: safeChecks, status: "awaiting_checks", message: "GitHub checks are running." };
   const failed = matching.filter(item => item.status === "completed" && item.conclusion !== "success");
   if (failed.length) return { checks: safeChecks, status: "needs_attention", message: `GitHub check ${failed.slice(0, 3).map(item => `“${scrub(item.name)}” (${scrub(item.conclusion, 32) || "unknown"})`).join(", ")} needs attention.`, failedStage: "review" };
-  if (matching.every(item => item.status === "completed" && item.conclusion === "success")) return { checks: safeChecks, status: "checks_passed", message: "Reported GitHub checks passed. Review and merge the draft on GitHub." };
-  return { checks: safeChecks, status: "awaiting_checks", message: "GitHub checks are running." };
+  return { checks: safeChecks, status: "checks_passed", message: "Reported GitHub checks passed. Review and merge the draft on GitHub." };
 }
 async function readChecks(api, run) {
   const [checks, statuses] = await Promise.all([
@@ -200,7 +200,7 @@ async function readChecks(api, run) {
   const result = checkState(run, checks, statuses);
   // Keep failures visible even when the saved check list is capped.
   result.checks.sort((a, b) => Number(a.conclusion === "success") - Number(b.conclusion === "success"));
-  return { result, failed: failures(run, checks, statuses) };
+  return { result, failed: result.status === "needs_attention" ? failures(run, checks, statuses) : [] };
 }
 function draftStop(run, pull) {
   if (pull.merged_at || pull.merged || pull.state !== "open") return "The PR was closed or merged. Automatic repairs stopped.";
@@ -209,8 +209,15 @@ function draftStop(run, pull) {
   if (pull.base?.ref !== run.baseBranch || (pull.base.sha && pull.base.sha !== run.baseSha)) return "The base branch changed. Review the draft against the new base.";
   return "";
 }
+async function stalePull(api, run, pull) {
+  const last = run.repairs?.at(-1);
+  if (last?.status !== "pushed" || pull.head?.sha !== last.headSha || draftStop({ ...run, headSha: last.headSha }, pull)) return false;
+  const ref = await api(`/git/ref/heads/${run.branch}`, { allow404: true });
+  return ref?.object?.sha === run.headSha;
+}
 async function verifyDraft(api, run) {
   const pull = await api(`/pulls/${run.prNumber}`);
+  if (await stalePull(api, run, pull)) throw Object.assign(fail("GitHub is still updating the draft head."), { refresh: true });
   const reason = draftStop(run, pull);
   if (reason) throw fail(reason);
   if ((await api(`/commits/${encodeURIComponent(run.baseBranch)}`)).sha !== run.baseSha) throw fail("The base branch changed. Review the draft against the new base.");
@@ -229,7 +236,7 @@ function pushedRepair(d, run, filter, commitSha, patch) {
   const reason = `Repair ${index + 1} pushed to the draft. Waiting for GitHub checks.`;
   return event(d, filter, "awaiting_checks", reason, {
     [`repairs.${index}.status`]: "pushed", [`repairs.${index}.reason`]: reason,
-    active: false, repairPublishing: false, leaseUntil: null, patch, pendingPatch: null, repairStop: "", headSha: commitSha,
+    active: false, repairPublishing: false, leaseUntil: null, patch, pendingPatch: null, repairRefreshes: 0, repairStop: "", headSha: commitSha,
     checks: [], failedStage: "", nextCheckAt: new Date(Date.now() + 60000),
   }, "review", { tool: "git", label: "Push repair", target: commitSha.slice(0, 12), state: "complete" });
 }
@@ -240,7 +247,7 @@ async function processRepair(id, overrides = {}) {
     { _id: id, active: true, status: "awaiting_checks", "repairs.status": "queued" },
     { $set: { "repairs.$.status": "repairing", leaseToken: token, leaseUntil: new Date(Date.now() + 600000) } },
     { new: true },
-  ).select("+installationId +takeoverReason").lean();
+  ).select("+installationId +takeoverReason +repairRefreshes").lean();
   if (!run) return;
   const index = run.repairs.length - 1;
   const filter = { _id: id, headSha: run.headSha, active: true, leaseToken: token };
@@ -253,14 +260,14 @@ async function processRepair(id, overrides = {}) {
     const reason = `Reading failed checks for repair ${index + 1} of 2.`;
     await event(d, owned(), "awaiting_checks", reason, { [`repairs.${index}.reason`]: reason }, "review");
     await liveProject(run, d);
-    const { api } = await d.github.repositoryClient(run);
+    const { api, updateBranch } = await d.github.repositoryClient(run);
     await verifyDraft(api, run);
     const { failed } = await readChecks(api, run);
-    if (!failed.length) throw fail("The failed checks changed. Review the latest results on GitHub.");
+    if (!failed.length) throw Object.assign(fail("The failed checks changed."), { refresh: true });
     const diagnostics = await evidence(api, failed);
     if (!diagnostics) throw fail("GitHub provided no usable failure details. Inspect the checks on the draft.");
     await event(d, owned(), "awaiting_checks", "Failure details collected. Preparing a bounded repair.", {
-      [`repairs.${index}.failedChecks`]: failed.map(item => scrub(item.name)),
+      [`repairs.${index}.failedChecks`]: failed.slice(0, 3).map(item => scrub(item.name)),
     }, "review");
     const originals = await Promise.all(run.files.map(file => d.sourceFile(run, api, file, d.Blob, trace)));
     const { patch, updated } = await proposePatch(run, d, originals, trace, diagnostics);
@@ -269,7 +276,7 @@ async function processRepair(id, overrides = {}) {
     // Record the intended SHA before the sole visible write. Recovery only
     // observes the ref, never retries a push with an uncertain outcome.
     await liveProject(run, d);
-    if (!sameFailures(failed, (await readChecks(api, run)).failed)) throw fail("The failed checks changed. Review the latest results on GitHub.");
+    if (!sameFailures(failed, (await readChecks(api, run)).failed)) throw Object.assign(fail("The failed checks changed."), { refresh: true });
     await verifyDraft(api, run);
     const saved = await event(d, owned(), "awaiting_checks", "Repair validated. Updating the draft branch.", {
       [`repairs.${index}.commitSha`]: commit.sha, pendingPatch: patch,
@@ -286,10 +293,19 @@ async function processRepair(id, overrides = {}) {
       await stopRepair(d, run, owned(), "Publication stopped because the draft or worker ownership changed.");
       return;
     }
-    await api(`/git/refs/heads/${run.branch}`, { method: "PATCH", body: { sha: commit.sha, force: false } });
+    await updateBranch(run.branch, run.headSha, commit.sha);
     await pushedRepair(d, run, owned(), commit.sha, patch);
   } catch (error) {
-    const reason = error.status === 422 ? cleanError(error) : "The repair could not finish. Check the draft and its latest commit on GitHub.";
+    if (error.refresh && (run.repairRefreshes || 0) < 2) {
+      // Discard the provisional attempt, then let the ordinary poll wait for
+      // complete results before reserving this head again.
+      await event(d, owned(), "awaiting_checks", error.message + " Waiting for fresh results.", {
+        active: false, leaseUntil: null, nextCheckAt: new Date(Date.now() + 15000),
+        repairs: run.repairs.slice(0, index), repairRefreshes: (run.repairRefreshes || 0) + 1,
+      }, "review");
+      return;
+    }
+    const reason = error.refresh ? "GitHub results kept changing. Please review the draft on GitHub." : error.status === 422 ? cleanError(error) : "The repair could not finish. Check the draft and its latest commit on GitHub.";
     await stopRepair(d, run, owned(), reason);
   }
 }
@@ -317,6 +333,10 @@ async function syncRun(id, overrides = {}) {
   const repairs = run.repairs || [];
   const last = repairs.at(-1);
   const filter = { _id: run._id, active: false, status: run.status, headSha: run.headSha, updatedAt: run.updatedAt };
+  if (await stalePull(api, run, pull)) {
+    await d.Run.updateOne(filter, { $set: { nextCheckAt: new Date(Date.now() + 15000) } });
+    return;
+  }
   const recovered = run.pendingPatch && last?.commitSha && pull.head?.sha === last.commitSha;
   const observed = draftStop(recovered ? { ...run, headSha: last.commitSha } : run, pull);
   await rememberTakeover(d, run, observed);
@@ -341,7 +361,7 @@ async function syncRun(id, overrides = {}) {
     else if (repairs.length >= 2) result.message = "Checks still fail after two repairs. Please review the draft on GitHub.";
     else if (!repairs.some(item => item.headSha === run.headSha)) {
       const reason = `GitHub checks failed. Repair ${repairs.length + 1} of 2 queued.`;
-      const attempt = { attempt: repairs.length + 1, status: "queued", headSha: run.headSha, failedChecks: failed.map(item => scrub(item.name)), reason, createdAt: new Date() };
+      const attempt = { attempt: repairs.length + 1, status: "queued", headSha: run.headSha, failedChecks: failed.slice(0, 3).map(item => scrub(item.name)), reason, createdAt: new Date() };
       try {
         await event(d, { ...filter, takeoverReason: null, "repairs.headSha": { $ne: run.headSha }, "repairs.1": { $exists: false } }, "awaiting_checks", reason,
           { ...extra, active: true, failedStage: "", repairs: [...repairs, attempt] }, "review");

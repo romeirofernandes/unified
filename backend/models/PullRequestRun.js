@@ -36,6 +36,7 @@ const schema = new mongoose.Schema({
     commitSha: { type: String, default: "" }, createdAt: Date,
   }],
   takeoverReason: { type: String, select: false },
+  repairRefreshes: { type: Number, select: false },
   repairPublishing: { type: Boolean, select: false },
   repairStop: { type: String, select: false },
   pendingPatch: { type: [{ _id: false, path: String, before: String, after: String }], select: false, default: undefined },

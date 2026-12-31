@@ -23,7 +23,7 @@ function failures(run, checks, statuses) {
   return [
     ...checks.filter(item => item.status === "completed" && item.conclusion === "failure" && (!item.head_sha || item.head_sha === run.headSha)),
     ...statuses.filter(item => ["failure", "error"].includes(item.state)).map(item => ({ statusId: item.id, name: item.context, output: { summary: item.description } })),
-  ].filter(item => !run.requiredCheck || item.name === run.requiredCheck).slice(0, 3);
+  ].filter(item => !run.requiredCheck || item.name === run.requiredCheck).map(item => ({ ...item }));
 }
 
 function sameFailures(expected, current) {
@@ -63,7 +63,7 @@ function diagnostic(value, limit) {
 
 async function evidence(api, failed) {
   const reports = [];
-  for (const check of failed) {
+  for (const check of failed.slice(0, 3)) {
     const output = check.output || {};
     const details = [diagnostic(output.title), diagnostic(output.summary, 400), diagnostic(output.text, 400)];
     if (Number.isSafeInteger(check.id) && output.annotations_count !== 0) {
