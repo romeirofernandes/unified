@@ -305,6 +305,7 @@ export function MailSorter({
     frame,
     duration: DURATION,
     still: READ + 0.4,
+    leaves: AWAY,
     playing,
     parts,
     draw: (now) => {

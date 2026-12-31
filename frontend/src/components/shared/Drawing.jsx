@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
+import { Resting } from "@/components/anatomy/resting";
 
 const figures = {
   phone: lazy(() => import("@/components/anatomy/phone/phone").then((m) => ({ default: m.Phone }))),
@@ -10,16 +11,32 @@ const figures = {
   computer: lazy(() => import("@/components/anatomy/chat-machine/chat-machine").then((m) => ({ default: m.ChatMachine }))),
 };
 
+// A drawing that fails to download leaves its space empty instead of taking the page down.
+class Optional extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+const ONCE_SECONDS = 9;
+
 // Loads a drawing shortly before it scrolls into view, in a box that already has its size.
-export default function Drawing({ figure, className = "", ...props }) {
+// It plays for a few seconds each time it comes into view, then rests. `loop` leaves that to the caller.
+export default function Drawing({ figure, className = "", loop = false, ...props }) {
   const { resolvedTheme } = useTheme();
   const box = useRef(null);
   const [near, setNear] = useState(false);
+  const [rested, setRested] = useState(false);
   const Figure = figures[figure];
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
+    const observer = new IntersectionObserver((entries) => {
+      // A busy page can deliver several changes at once, so check them all.
+      if (!entries.some((entry) => entry.isIntersecting)) return;
       setNear(true);
       observer.disconnect();
     }, { rootMargin: "500px" });
@@ -27,14 +44,32 @@ export default function Drawing({ figure, className = "", ...props }) {
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (loop) return;
+    let timer;
+    const observer = new IntersectionObserver((entries) => {
+      clearTimeout(timer);
+      setRested(false);
+      if (entries.at(-1).isIntersecting) timer = setTimeout(() => setRested(true), ONCE_SECONDS * 1000);
+    }, { threshold: 0.4 });
+    observer.observe(box.current);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [loop]);
+
+  const drawing = <Figure outline theme={resolvedTheme === "dark" ? "dark" : "light"} {...props} />;
   return (
     <div ref={box} className={`aspect-[4/3] ${className}`}>
       {near && (
+        <Optional>
         <Suspense fallback={null}>
           <div className="animate-in fade-in duration-300 motion-reduce:animate-none">
-            <Figure outline theme={resolvedTheme === "dark" ? "dark" : "light"} {...props} />
+            {loop ? drawing : <Resting value={rested}>{drawing}</Resting>}
           </div>
         </Suspense>
+        </Optional>
       )}
     </div>
   );

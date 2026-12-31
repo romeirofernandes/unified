@@ -269,6 +269,7 @@ export function Phone({
     frame,
     duration: finished + 3.3,
     still: finished + 0.5,
+    leaves: 0,
     playing,
     parts,
     draw: (now) => {

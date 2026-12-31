@@ -16,13 +16,17 @@ const outcomeIcons = { Fixed: Tick02Icon, Planned: Clock01Icon, Declined: Cancel
 const beats = [["read", 1500], ["reach", 750], ["press", 200], ["write", 2300], ["reachSave", 650], ["pressSave", 200], ["saved", 1300]];
 const LAST = reports.length * beats.length;
 
-function Typed({ text, phase }) {
+function Typed({ text, phase, playing }) {
   const [count, setCount] = useState(phase === "write" ? 0 : text.length);
   useEffect(() => {
-    if (phase !== "write") return;
+    if (phase !== "write") {
+      setCount(text.length);
+      return;
+    }
+    if (!playing) return;
     const timer = setInterval(() => setCount((value) => Math.min(value + 1, text.length)), 1700 / text.length);
     return () => clearInterval(timer);
-  }, [text, phase]);
+  }, [text, phase, playing]);
   return (
     <>
       {text.slice(0, count)}
@@ -89,8 +93,8 @@ export default function InboxPreview() {
           <div className="hidden border-r border-border p-2 md:block">
             <p className="px-2.5 pb-3 pt-2 font-heading text-[15px] font-semibold tracking-[-0.02em]">Inbox <span className="font-medium tabular-nums text-muted-foreground">{reports.filter((_, i) => !answered(i)).length}</span></p>
             {reports.map((item, i) => (
-              <div key={item.id} className={cn("mt-0.5 rounded-lg px-2.5 py-2.5 transition-[background-color,opacity] duration-200", i === index && !done && "bg-accent", answered(i) && "opacity-55")}>
-                <p className="truncate text-[13px] leading-5">{item.message}</p>
+              <div key={item.id} className={cn("mt-0.5 rounded-lg px-2.5 py-2.5 transition-[background-color,opacity] duration-200", i === index && !done && "bg-accent")}>
+                <p className={cn("truncate text-[13px] leading-5", answered(i) && "text-muted-foreground")}>{item.message}</p>
                 <p className="mt-0.5 flex items-center gap-1 text-xs leading-4 text-muted-foreground">
                   {answered(i) && <HugeiconsIcon icon={outcomeIcons[item.outcome]} size={13} strokeWidth={2} />}
                   {answered(i) ? item.outcome : `${item.name}, ${item.when}`}
@@ -109,7 +113,7 @@ export default function InboxPreview() {
               ))}
             </div>
             <div className={cn("mt-4 min-h-[76px] max-w-[440px] rounded-lg px-3 py-2.5 text-[13px] leading-5 shadow-[0_0_0_1px_var(--input)] transition-opacity duration-200", !writing && "text-muted-foreground")}>
-              {writing ? <Typed key={report.id} text={report.reply} phase={reduce ? "saved" : phase} /> : "Say what you decided, and why"}
+              {writing ? <Typed key={report.id} text={report.reply} phase={reduce ? "saved" : phase} playing={playing} /> : "Say what you decided, and why"}
             </div>
             <div className="mt-auto flex items-center gap-3 pt-6">
               <span ref={(node) => { targets.current.save = node; }} className={cn(tactileButtonBase, tactilePrimaryButton, "h-9 px-3.5 text-[13px]", !chosen && "opacity-50", pressed("save") && "scale-[0.96]")}>Close report</span>

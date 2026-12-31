@@ -457,6 +457,7 @@ export function Mailbox({
     frame,
     duration: DURATION,
     still: READ + 0.3,
+    leaves: LEAVE,
     playing,
     parts,
     draw: (now) => {

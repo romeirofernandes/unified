@@ -19,6 +19,7 @@ import {
   type Point3,
   type Projection,
 } from "@/components/anatomy/iso-kit";
+import { Resting } from "@/components/anatomy/resting";
 import { asksForStillness, spring, useInView, type Spring } from "@/components/anatomy/react/live";
 
 /*
@@ -837,12 +838,6 @@ export function useParts() {
 export type Parts = ReturnType<typeof useParts>;
 
 /**
- * For a page with many figures: inside `<Resting value>` a figure plays on to its
- * finished moment and sleeps there, until the value is false or it is pressed.
- */
-export const Resting = React.createContext(false);
-
-/**
  * The figure's one clock. `draw` gets seconds into the loop and writes straight
  * to refs, so nothing renders per frame. It sleeps off screen, and when paused it
  * only wakes for the pointer. Under reduced motion it holds `still`: a composed,
@@ -852,6 +847,7 @@ export function useTimeline({
   frame,
   duration,
   still,
+  leaves,
   playing = true,
   parts,
   draw,
@@ -859,6 +855,8 @@ export function useTimeline({
   frame: React.RefObject<HTMLDivElement | null>;
   duration: number;
   still: number;
+  /** when the finished moment ends: a figure woken from rest starts here, not in the middle of the pause */
+  leaves?: number;
   playing?: boolean;
   parts?: Parts;
   draw: (now: number) => void;
@@ -869,6 +867,7 @@ export function useTimeline({
   // opens on the finished moment, so a page never loads on an empty machine
   const now = React.useRef(still);
   const latest = React.useRef(draw);
+  const rested = React.useRef(true);
 
   React.useLayoutEffect(() => {
     latest.current = draw;
@@ -878,6 +877,8 @@ export function useTimeline({
   React.useEffect(() => {
     if (!inView) return;
     const runs = playing && !asksForStillness();
+    if (runs && !resting && leaves !== undefined && rested.current) now.current = leaves;
+    rested.current = resting;
     let last = 0;
     let id = 0;
     const step = (time: number) => {
@@ -909,7 +910,7 @@ export function useTimeline({
       cancelAnimationFrame(id);
       parts?.onWake(() => {});
     };
-  }, [playing, inView, duration, still, parts, resting]);
+  }, [playing, inView, duration, still, leaves, parts, resting]);
 
   return React.useCallback((to: number) => {
     if (asksForStillness()) return;

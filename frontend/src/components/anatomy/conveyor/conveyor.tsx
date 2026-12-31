@@ -257,6 +257,7 @@ export function Conveyor({
     frame,
     duration,
     still: 0,
+    leaves: HOLD,
     playing: playing && count > 0,
     parts,
     draw: (now) => {

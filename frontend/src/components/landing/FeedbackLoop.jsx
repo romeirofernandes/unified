@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, animate, motion as Motion, useInView, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
-import { Resting } from "@/components/anatomy/figure-kit/figure-kit";
+import { Resting } from "@/components/anatomy/resting";
 import { cn } from "@/lib/utils";
 import Drawing from "@/components/shared/Drawing";
 import PlayToggle from "./PlayToggle";
 import Reveal from "./Reveal";
 import { steps } from "./story";
 
-const STEP_SECONDS = 5;
+const STEP_SECONDS = 6;
 const REST_SECONDS = 2.4;
 const RADIUS = 70;
 const LENGTH = 2 * Math.PI * RADIUS;
@@ -24,7 +24,7 @@ const drawings = [
 // The four cells run clockwise, so the ring in the middle passes through them in order.
 const places = ["lg:order-1 lg:border-r lg:border-b", "lg:order-2 lg:border-b", "lg:order-4", "lg:order-3 lg:border-r"];
 
-function Step({ step, index, active }) {
+function Step({ step, index, active, playing }) {
   const top = index < 2;
   return (
     <li className={cn("flex flex-col border-border max-lg:border-t", !top && "lg:flex-col-reverse", places[index])}>
@@ -33,7 +33,7 @@ function Step({ step, index, active }) {
       </p>
       <div className={cn("hatch flex flex-1 justify-center px-6 py-8 lg:py-12", top ? "border-t border-border" : "max-lg:border-t lg:border-b", index % 2 === (top ? 0 : 1) ? "lg:pr-16" : "lg:pl-16")}>
         <Resting value={!active}>
-          <Drawing {...drawings[index]} className="w-full max-w-[380px]" />
+          <Drawing loop playing={playing} {...drawings[index]} className="w-full max-w-[380px]" />
         </Resting>
       </div>
     </li>
@@ -93,10 +93,13 @@ export default function FeedbackLoop() {
   const progress = useMotionValue(reduce ? steps.length : 0);
   const [playing, setPlaying] = useState(true);
   const [active, setActive] = useState(0);
+  // A drawing is woken at the start of its step, plays through once, then rests until the next turn.
+  const [waking, setWaking] = useState(true);
   const [closed, setClosed] = useState(!!reduce);
 
   useEffect(() => progress.on("change", (value) => {
     setActive(Math.min(Math.floor(value), steps.length - 1));
+    setWaking(value % 1 < 0.2);
     setClosed(value >= steps.length);
   }), [progress]);
 
@@ -134,7 +137,7 @@ export default function FeedbackLoop() {
           <Ring progress={progress} active={active} closed={closed} playing={playing} onToggle={() => setPlaying((value) => !value)} still={!!reduce} />
         </div>
         <ol className="m-0 grid list-none p-0 lg:grid-cols-2 lg:border-t lg:border-border">
-          {steps.map((step, index) => <Step key={step.id} step={step} index={index} active={playing && (!together || (!closed && active === index))} />)}
+          {steps.map((step, index) => <Step key={step.id} step={step} index={index} playing={playing} active={playing && (!together || (!closed && waking && active === index))} />)}
         </ol>
       </div>
     </section>
