@@ -121,7 +121,7 @@ for (const [name, url, expected] of [
   ["Settings", "/dashboard/settings", "person@example.com"],
   ["Docs", "/docs", "Set up the SDK"],
   ["Docs", "/dashboard/docs", "Set up the SDK"],
-  ["NotFound", "/missing", "This page wandered off."],
+  ["NotFound", "/missing", "We couldn’t find that page"],
 ]) {
   test(`${name} renders at ${url} with the shared component providers`, () => {
     const markup = render(name, url);

@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { Resting } from "@/components/anatomy/figure-kit/figure-kit";
 import { cn } from "@/lib/utils";
-import Drawing from "./Drawing";
+import Drawing from "@/components/shared/Drawing";
 import PlayToggle from "./PlayToggle";
 import Reveal from "./Reveal";
 import { steps } from "./story";

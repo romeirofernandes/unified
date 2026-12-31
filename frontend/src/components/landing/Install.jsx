@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import CopyButton from "@/components/shared/CopyButton";
-import Drawing from "./Drawing";
+import Drawing from "@/components/shared/Drawing";
 import Reveal from "./Reveal";
 
 const command = "npm install unified-sdk";

@@ -16,13 +16,13 @@ const outcomeIcons = { Fixed: Tick02Icon, Planned: Clock01Icon, Declined: Cancel
 const beats = [["read", 1500], ["reach", 750], ["press", 200], ["write", 2300], ["reachSave", 650], ["pressSave", 200], ["saved", 1300]];
 const LAST = reports.length * beats.length;
 
-function Typed({ text, typing }) {
-  const [count, setCount] = useState(typing ? 0 : text.length);
+function Typed({ text, phase }) {
+  const [count, setCount] = useState(phase === "write" ? 0 : text.length);
   useEffect(() => {
-    if (!typing) return;
+    if (phase !== "write") return;
     const timer = setInterval(() => setCount((value) => Math.min(value + 1, text.length)), 1700 / text.length);
     return () => clearInterval(timer);
-  }, [text, typing]);
+  }, [text, phase]);
   return (
     <>
       {text.slice(0, count)}
@@ -47,6 +47,7 @@ export default function InboxPreview() {
   const phase = done ? "saved" : beats[at % beats.length][0];
   const report = reports[index];
   const chosen = !["read", "reach"].includes(phase);
+  const writing = chosen && phase !== "press";
   const saved = phase === "saved";
   const answered = (i) => i < index || (i === index && saved);
 
@@ -107,8 +108,8 @@ export default function InboxPreview() {
                 </span>
               ))}
             </div>
-            <div className={cn("mt-4 min-h-[76px] max-w-[440px] rounded-lg px-3 py-2.5 text-[13px] leading-5 shadow-[0_0_0_1px_var(--input)] transition-opacity duration-200", !chosen && "text-muted-foreground")}>
-              {chosen ? <Typed key={report.id + (phase === "press")} text={report.reply} typing={phase === "write" && !reduce} /> : "Say what you decided, and why"}
+            <div className={cn("mt-4 min-h-[76px] max-w-[440px] rounded-lg px-3 py-2.5 text-[13px] leading-5 shadow-[0_0_0_1px_var(--input)] transition-opacity duration-200", !writing && "text-muted-foreground")}>
+              {writing ? <Typed key={report.id} text={report.reply} phase={reduce ? "saved" : phase} /> : "Say what you decided, and why"}
             </div>
             <div className="mt-auto flex items-center gap-3 pt-6">
               <span ref={(node) => { targets.current.save = node; }} className={cn(tactileButtonBase, tactilePrimaryButton, "h-9 px-3.5 text-[13px]", !chosen && "opacity-50", pressed("save") && "scale-[0.96]")}>Close report</span>

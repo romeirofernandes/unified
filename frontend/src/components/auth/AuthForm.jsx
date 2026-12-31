@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 import { useAuth } from "@/hooks/use-auth";
 import FormField from "@/components/shared/FormField";
 import Brand from "@/components/shared/Brand";
 import ThemeToggle from "@/components/landing/ThemeToggle";
-import HeroChecker from "@/components/landing/HeroChecker";
+import Drawing from "@/components/shared/Drawing";
+import IconButton from "@/components/shared/IconButton";
+import { ErrorMessage } from "@/components/shared/PageState";
+import { Spinner } from "@/components/ui/spinner";
 import {
   tactileButtonBase,
   tactilePrimaryButton,
@@ -52,43 +54,24 @@ export default function AuthForm({ mode }) {
   }
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <header className="mx-auto flex min-h-20 w-full max-w-[1200px] items-center justify-between px-5 sm:px-8 lg:px-12">
-        <Brand />
-        <ThemeToggle />
-      </header>
-
-      <main className="relative isolate grid min-h-[calc(100svh-5rem)] place-items-center overflow-hidden px-5 pb-12 pt-6 sm:px-8 sm:pb-16">
-        <HeroChecker className="absolute inset-x-0 bottom-0 -z-10 h-3/4 opacity-30 [mask-image:linear-gradient(to_bottom,transparent,black_80%)] dark:opacity-20" />
-        <section
-          aria-labelledby="auth-title"
-          className="w-full max-w-[420px] rounded-2xl border border-[#c9c6bd] bg-linear-to-b from-[#fffefa] to-[#f1efe8] p-5 shadow-[0_3px_0_#e3e0d8,0_10px_24px_rgb(43_41_35_/_8%),inset_0_1px_0_rgb(255_255_255_/_90%),inset_0_-1px_0_rgb(217_214_205_/_70%)] sm:p-8 dark:border-[#393834] dark:from-[#242321] dark:to-[#1a1917] dark:shadow-[0_3px_0_#151514,0_10px_24px_rgb(0_0_0_/_24%),inset_0_1px_0_rgb(255_255_255_/_6%),inset_0_-1px_0_rgb(0_0_0_/_24%)]"
-        >
-          <div className="space-y-6">
-            <div className="space-y-2">
-              <h1
-                id="auth-title"
-                className="font-serif text-[32px] font-normal leading-tight tracking-[-0.025em] text-[#24231f] dark:text-[#f4f1e9]"
-              >
+    <div className="grid min-h-svh bg-background text-foreground lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col">
+        <header className="flex h-16 items-center justify-between px-5 sm:px-8">
+          <Brand />
+          <ThemeToggle compact />
+        </header>
+        <main className="grid flex-1 place-items-center px-5 pb-20 pt-6 sm:px-8">
+          <section aria-labelledby="auth-title" className="w-full max-w-[360px] space-y-6">
+            <div className="space-y-1.5">
+              <h1 id="auth-title" className="text-2xl leading-tight tracking-[-0.025em]">
                 {isSignup ? "Create your account" : "Welcome back"}
               </h1>
-              <p className="text-[14px] leading-relaxed text-[#5e5b54] dark:text-[#c6c2b9]">
-                {isSignup
-                  ? "Sign up to bring your customer feedback together."
-                  : "Sign in to continue to your workspace."}
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {isSignup ? "Your first form takes a few questions, then you can start answering." : "Sign in and see who’s waiting to hear back."}
               </p>
             </div>
 
-            {error && (
-              <p
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                className="rounded-lg border border-destructive/30 bg-destructive-light p-3 text-sm leading-relaxed text-destructive"
-              >
-                {error}
-              </p>
-            )}
+            <ErrorMessage>{error}</ErrorMessage>
 
             <form
               onSubmit={(event) => {
@@ -125,33 +108,29 @@ export default function AuthForm({ mode }) {
                   required
                   className="pr-14"
                 />
-                <button
-                  type="button"
-                  className="absolute bottom-0 right-0 inline-flex size-10 items-center justify-center rounded-md text-[#65625b] outline-none transition-colors hover:text-[#24231f] focus-visible:ring-2 focus-visible:ring-[#405783] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfaf7] disabled:pointer-events-none disabled:opacity-50 dark:text-[#aaa69e] dark:hover:text-[#f4f1e9] dark:focus-visible:ring-[#9bb3e3] dark:focus-visible:ring-offset-[#1d1c1a]"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  disabled={!!pending}
-                >
-                  <HugeiconsIcon
+                <span className="absolute bottom-1.5 right-1.5">
+                  <IconButton
                     icon={showPassword ? ViewOffSlashIcon : ViewIcon}
-                    size={22}
-                    aria-hidden="true"
+                    label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    disabled={!!pending}
+                    onClick={() => setShowPassword((visible) => !visible)}
                   />
-                </button>
+                </span>
               </div>
 
               {isSignup && (
-                <p className="-mt-2 text-sm leading-relaxed text-[#65625b] dark:text-[#aaa69e]">
+                <p className="-mt-2 text-sm leading-relaxed text-muted-foreground">
                   Use at least 6 characters for your password.
                 </p>
               )}
 
               <button
                 type="submit"
-                className={`${tactileButtonBase} ${tactilePrimaryButton} h-10 w-full px-5 text-[14px] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfaf7] dark:focus-visible:ring-offset-[#1d1c1a]`}
+                className={`${tactileButtonBase} ${tactilePrimaryButton} h-10 w-full px-5 text-[14px]`}
                 disabled={!!pending}
               >
+                {pending === "email" && <Spinner className="size-4" />}
                 {pending === "email"
                   ? isSignup
                     ? "Creating account…"
@@ -163,43 +142,41 @@ export default function AuthForm({ mode }) {
             </form>
 
             <div
-              className="flex items-center gap-4 text-[#716e67] dark:text-[#aaa69e]"
+              className="flex items-center gap-4 text-muted-foreground"
               aria-hidden="true"
             >
-              <span className="h-px flex-1 bg-[#d6d3ca] dark:bg-[#45433e]" />
+              <span className="h-px flex-1 bg-border" />
               <span className="text-xs">or</span>
-              <span className="h-px flex-1 bg-[#d6d3ca] dark:bg-[#45433e]" />
+              <span className="h-px flex-1 bg-border" />
             </div>
 
             <button
               type="button"
-              className={`${tactileButtonBase} ${tactileSecondaryButton} h-10 w-full px-5 text-[14px] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfaf7] dark:focus-visible:ring-offset-[#1d1c1a]`}
+              className={`${tactileButtonBase} ${tactileSecondaryButton} h-10 w-full px-5 text-[14px]`}
               onClick={() => authenticate("google")}
               disabled={!!pending}
             >
-              <img
-                className="size-5"
-                src="/google.svg"
-                alt=""
-                aria-hidden="true"
-              />
+              {pending === "google" ? <Spinner className="size-4" /> : <img className="size-5" src="/google.svg" alt="" aria-hidden="true" />}
               {pending === "google"
                 ? "Connecting to Google…"
                 : "Continue with Google"}
             </button>
 
-            <p className="text-center text-sm leading-relaxed text-[#65625b] dark:text-[#aaa69e]">
-              {isSignup ? "Already have an account? " : "New to Unified? "}
+            <p className="text-center text-sm leading-relaxed text-muted-foreground">
+              {isSignup ? "Already have an account? " : "New to unified? "}
               <Link
-                className="font-medium text-[#354972] underline decoration-[#9bb3e3] underline-offset-4 outline-none transition-colors hover:text-[#24231f] focus-visible:ring-2 focus-visible:ring-[#405783] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfaf7] dark:text-[#b9c9e8] dark:hover:text-white dark:focus-visible:ring-offset-[#1d1c1a]"
+                className="rounded-sm font-medium text-foreground underline decoration-ring/50 underline-offset-4 transition-colors hover:decoration-ring"
                 to={isSignup ? "/login" : "/signup"}
               >
                 {isSignup ? "Sign in" : "Create an account"}
               </Link>
             </p>
-          </div>
-        </section>
-      </main>
+          </section>
+        </main>
+      </div>
+      <aside className="hatch hidden place-items-center border-l border-border p-10 lg:grid" aria-hidden="true">
+        <Drawing figure="computer" prompt="Any news on my report?" answer={isSignup ? "Yes. Somebody finally wrote back." : "Yes. You have a reply."} brand="unified" className="w-full max-w-[520px]" />
+      </aside>
     </div>
   );
 }

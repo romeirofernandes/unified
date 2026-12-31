@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import Brand from "@/components/shared/Brand";
-import Drawing from "./Drawing";
+import Drawing from "@/components/shared/Drawing";
 import Reveal from "./Reveal";
 import { tactileButtonBase, tactilePrimaryButton } from "./buttonStyles";
 
