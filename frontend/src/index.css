@@ -7,10 +7,9 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --fluid-accent: #7C99D7;
+  --fluid-accent: #2563eb;
   --focus-ring: var(--fluid-accent);
-  --font-geist-serif-regular: "Geist Serif";
-  --chart-1: #5575b4;
+  --chart-1: #2563eb;
   --chart-2: #72866b;
   --chart-3: #aa7849;
   --chart-4: #9c6867;
@@ -47,17 +46,8 @@
   --chart-segment-line: oklch(0.5 0 0 / 0.25);
 }
 
-/* The serif has one weight. It is for page titles and people's own words. */
-h1,
-.font-serif {
-  font-family: var(--font-geist-serif-regular), "Times New Roman", serif;
-  font-variation-settings: normal !important;
-  font-weight: 400 !important;
-  font-synthesis-weight: none;
-}
-
 body {
-  font-family: "Geist Variable", "Inter Variable", sans-serif;
+  font-family: "Inter Variable", "Geist Variable", sans-serif;
   font-optical-sizing: auto;
   min-height: 100vh;
 }
@@ -67,8 +57,8 @@ button {
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', 'Inter Variable', sans-serif;
+  --font-heading: 'Geist Variable', 'Inter Variable', sans-serif;
+  --font-sans: 'Inter Variable', 'Geist Variable', sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -100,7 +90,7 @@ button {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  /* 6 small controls, 8 inputs and buttons, 12 cards, 16 dialogs. */
+  /* 6 tags, 8 small controls, 10 inputs and buttons, 14 cards, 18 dialogs. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -111,7 +101,6 @@ button {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --default-transition-duration: 150ms;
   --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
-  --font-serif: "Geist Serif", "Times New Roman", serif;
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -287,50 +276,50 @@ button {
 }
 
 :root {
-  /* Paper and ink with one blue. Dark mode mirrors the same roles. */
-  --button-primary-gradient: linear-gradient(#4f6eab, #4f6eab);
+  /* White, neutral grays and one blue. Dark mode mirrors the same roles. */
+  --button-primary-gradient: linear-gradient(#3478f6, #2563eb);
   --button-primary-border: transparent;
-  --button-secondary-gradient: linear-gradient(#fffefa, #fffefa);
-  --button-secondary-border: rgb(36 35 31 / 12%);
-  --button-destructive-gradient: linear-gradient(#a83f3b, #a83f3b);
+  --button-secondary-gradient: linear-gradient(#ffffff, #ffffff);
+  --button-secondary-border: rgb(0 0 0 / 10%);
+  --button-destructive-gradient: linear-gradient(#e5484d, #d13438);
   --button-destructive-border: transparent;
-  --destructive-border: rgb(168 63 59 / 30%);
-  --background: #f4f3ee;
-  --foreground: #24231f;
-  --card: #fbfaf7;
-  --card-foreground: #24231f;
-  --popover: #fbfaf7;
-  --popover-foreground: #24231f;
-  --primary: #5575b4;
+  --destructive-border: rgb(209 52 56 / 28%);
+  --background: #ffffff;
+  --foreground: #262626;
+  --card: #ffffff;
+  --card-foreground: #262626;
+  --popover: #ffffff;
+  --popover-foreground: #262626;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #e4e1d9;
-  --secondary-foreground: #383631;
-  --muted: #eeece5;
-  --muted-foreground: #65625b;
-  --accent: #e7eaf1;
-  --accent-foreground: #383631;
-  --destructive: #a83f3b;
-  --border: #d6d3ca;
-  --input: #d6d3ca;
-  --ring: #5575b4;
-  --radius: 0.5rem;
-  --sidebar: #eeece5;
-  --sidebar-foreground: #24231f;
-  --sidebar-primary: #5575b4;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #404040;
+  --muted: #f5f5f5;
+  --muted-foreground: #6f6f6f;
+  --accent: #f0f5ff;
+  --accent-foreground: #1d4fc4;
+  --destructive: #c62a2f;
+  --border: #e8e8e8;
+  --input: #dedede;
+  --ring: #2563eb;
+  --radius: 0.625rem;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #262626;
+  --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(36 35 31 / 6%);
-  --sidebar-accent-foreground: #383631;
-  --sidebar-border: #d6d3ca;
-  --sidebar-ring: #5575b4;
-  --surface-1: #f4f3ee;
-  --surface-2: #fbfaf7;
-  --surface-3: #fffefa;
-  --surface-4: #fffefa;
-  --surface-5: #fffefa;
-  --surface-6: #fffefa;
-  --surface-7: #fffefa;
-  --surface-8: #fffefa;
-  --shadow-color: rgb(36 35 31 / 0.06);
+  --sidebar-accent: rgb(0 0 0 / 5%);
+  --sidebar-accent-foreground: #262626;
+  --sidebar-border: #ebebeb;
+  --sidebar-ring: #2563eb;
+  --surface-1: #fafafa;
+  --surface-2: #ffffff;
+  --surface-3: #ffffff;
+  --surface-4: #ffffff;
+  --surface-5: #ffffff;
+  --surface-6: #ffffff;
+  --surface-7: #ffffff;
+  --surface-8: #ffffff;
+  --shadow-color: rgb(0 0 0 / 0.06);
   --shadow-1: 0 0 0 1px var(--shadow-color);
   --shadow-2: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color);
   --shadow-3: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color);
@@ -339,12 +328,12 @@ button {
   --shadow-6: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color), 0 6px 6px -3px var(--shadow-color), 0 12px 12px -6px var(--shadow-color), 0 24px 24px -12px var(--shadow-color);
   --shadow-7: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color), 0 6px 6px -3px var(--shadow-color), 0 12px 12px -6px var(--shadow-color), 0 24px 24px -12px var(--shadow-color), 0 48px 48px -24px var(--shadow-color);
   --shadow-8: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color), 0 6px 6px -3px var(--shadow-color), 0 12px 12px -6px var(--shadow-color), 0 24px 24px -12px var(--shadow-color), 0 48px 48px -24px var(--shadow-color), 0 96px 96px -48px var(--shadow-color);
-  --hover: rgb(36 35 31 / 0.04);
-  --active: rgb(36 35 31 / 0.07);
-  --selected: #dcd9d0;
-  --destructive-light: #f9ebe8;
+  --hover: rgb(0 0 0 / 0.04);
+  --active: rgb(0 0 0 / 0.07);
+  --selected: #ececec;
+  --destructive-light: #fff1f1;
   --overlay: 0 0 0;
-  --fluid-accent: #5575b4;
+  --fluid-accent: #2563eb;
   --focus-ring: var(--fluid-accent);
   --tint: rgb(0 0 0 / 0.08);
   --tint-hover: rgb(0 0 0 / 0.065);
@@ -372,56 +361,64 @@ button {
   --lh-micro: 14px;
   --fs-micro-compact: 10px;
   --lh-micro-compact: 12px;
-  --info: #4a68a3;
-  --success: #566b4f;
-  --warning: #87581f;
+  --info: #1d4fc4;
+  --success: #187a3d;
+  --warning: #9a5b00;
   --checker-a: #bbbbbb;
   --checker-b: #ffffff;
+  --rail: #bdbdbd;
+  --hatch: rgb(0 0 0 / 4.5%);
+  --panel: #fafafa;
+  --shadow-primary: inset 0 0 0 1px #1f5be0, inset 0 0 0 2px rgb(255 255 255 / 0.2), inset 0 0 10px rgb(255 255 255 / 0.18);
+  --shadow-primary-hover: inset 0 0 0 1px #1f5be0, inset 0 0 0 2px rgb(255 255 255 / 0.28), inset 0 0 18px rgb(255 255 255 / 0.32);
+  --shadow-danger: inset 0 0 0 1px #b8282c, inset 0 0 0 2px rgb(255 255 255 / 0.18);
+  --shadow-control: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 28px -14px rgb(0 0 0 / 0.18);
 }
 
 .dark {
-  --fluid-accent: #7c99d7;
-  --button-primary-gradient: linear-gradient(#4f6eab, #4f6eab);
+  --fluid-accent: #5b93ff;
+  --button-primary-gradient: linear-gradient(#3478f6, #2563eb);
   --button-primary-border: transparent;
-  --button-secondary-gradient: linear-gradient(#242320, #242320);
+  --button-secondary-gradient: linear-gradient(#1c1c1c, #1c1c1c);
   --button-secondary-border: rgb(255 255 255 / 12%);
-  --button-destructive-gradient: linear-gradient(#a83f3b, #a83f3b);
+  --button-destructive-gradient: linear-gradient(#e5484d, #d13438);
   --button-destructive-border: transparent;
-  --destructive-border: rgb(229 138 132 / 30%);
-  --background: #141413;
-  --foreground: #f4f1e9;
-  --card: #1d1c1a;
-  --card-foreground: #f4f1e9;
-  --popover: #242320;
-  --popover-foreground: #f4f1e9;
-  --primary: #5575b4;
+  --destructive-border: rgb(255 145 145 / 28%);
+  --background: #0d0d0d;
+  --foreground: #ededed;
+  --card: #141414;
+  --card-foreground: #ededed;
+  --popover: #1a1a1a;
+  --popover-foreground: #ededed;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #2a2926;
-  --secondary-foreground: #f4f1e9;
-  --muted: #2a2926;
-  --muted-foreground: #aaa69e;
-  --accent: #262b36;
-  --accent-foreground: #f4f1e9;
-  --destructive: #e58a84;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #ededed;
+  --muted: #1f1f1f;
+  --muted-foreground: #a0a0a0;
+  --accent: #152038;
+  --accent-foreground: #a9c5ff;
+  --destructive: #ff8f8f;
   --border: rgb(255 255 255 / 10%);
   --input: rgb(255 255 255 / 15%);
-  --ring: #7c99d7;
-  --sidebar: #1a1917;
-  --sidebar-foreground: #f4f1e9;
-  --sidebar-primary: #5575b4;
+  --ring: #5b93ff;
+  --sidebar: #111111;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: rgb(255 255 255 / 7%);
-  --sidebar-accent-foreground: #f4f1e9;
+  --sidebar-accent-foreground: #ededed;
   --sidebar-border: rgb(255 255 255 / 10%);
-  --sidebar-ring: #7c99d7;
-  --surface-1: #171614;
-  --surface-2: #1d1c1a;
-  --surface-3: #242320;
-  --surface-4: #2a2926;
-  --surface-5: #302f2b;
-  --surface-6: #363531;
-  --surface-7: #3c3b36;
-  --surface-8: #42413b;
+  --sidebar-ring: #5b93ff;
+  --surface-1: #111111;
+  --surface-2: #141414;
+  --surface-3: #1a1a1a;
+  --surface-4: #1f1f1f;
+  --surface-5: #242424;
+  --surface-6: #292929;
+  --surface-7: #2e2e2e;
+  --surface-8: #333333;
   --dm-hi-base: rgba(255,255,255,0.01);
   --dm-hi-mid: rgba(255,255,255,0.02);
   --dm-hi-high: rgba(255,255,255,0.04);
@@ -440,16 +437,21 @@ button {
   --shadow-8: inset 0 1px 0 0 var(--dm-hi-peak), inset 0 0 0 1px var(--dm-ring-high), 0 0 0 1px rgba(0,0,0,0.22), 0 1px 1px -0.5px var(--dm-drop), 0 3px 3px -1.5px var(--dm-drop), 0 6px 6px -3px var(--dm-drop), 0 12px 12px -6px var(--dm-drop), 0 24px 24px -12px var(--dm-drop), 0 48px 48px -24px var(--dm-drop), 0 96px 96px -48px var(--dm-drop);
   --hover: rgb(255 255 255 / 0.06);
   --active: rgb(255 255 255 / 0.1);
-  --selected: #45433e;
-  --destructive-light: #351b19;
+  --selected: #2e2e2e;
+  --destructive-light: #2c1516;
   --overlay: 255 255 255;
   --tint: rgb(255 255 255 / 0.25);
   --tint-hover: rgb(255 255 255 / 0.2);
-  --info: #9bb3e3;
-  --success: #a3b89b;
-  --warning: #dcb27a;
+  --info: #a9c5ff;
+  --success: #7fd39b;
+  --warning: #f0b860;
   --checker-a: #1f1f1f;
   --checker-b: #2a2a2a;
+  --rail: #3d3d3d;
+  --hatch: rgb(255 255 255 / 4%);
+  --panel: #111111;
+  --shadow-control: 0 0 0 1px rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 28px -14px rgb(0 0 0 / 0.7);
   --chart-positive: oklch(0.765 0.177 163.223);
   --chart-negative: oklch(0.704 0.191 22.216);
   --chart-background: oklch(0.145 0 0);
@@ -493,8 +495,10 @@ button {
   .dark ::selection {
     background-color: color-mix(in oklab, var(--fluid-accent, #6B97FF) 40%, transparent);
   }
-  h2, h3 {
-    font-weight: 500;
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
   :focus-visible {
     outline: 2px solid var(--focus-ring, #6B97FF);
@@ -612,8 +616,8 @@ button {
 
 /* Loading: hold back for 200ms so quick loads never flash a skeleton. */
 :root {
-  --skullet-base: rgb(36 35 31 / 0.07);
-  --skullet-highlight: rgb(255 254 250 / 0.7);
+  --skullet-base: rgb(0 0 0 / 0.06);
+  --skullet-highlight: rgb(255 255 255 / 0.75);
   --skullet-speed: fast;
 }
 
@@ -638,4 +642,19 @@ button {
 
 @media (max-width: 767px) {
   [data-slot="sidebar"] { display: none !important; width: 0 !important; transition: none !important; }
+}
+
+/* The page frame: dotted rails, dotted rules, and a fine hatch behind the drawings. */
+.rails {
+  --dot: radial-gradient(circle, var(--rail) 0.8px, transparent 1px);
+  background: var(--dot) 0 0 / 2px 8px repeat-y, var(--dot) 100% 0 / 2px 8px repeat-y;
+}
+
+.rule {
+  height: 2px;
+  background: radial-gradient(circle, var(--rail) 0.8px, transparent 1px) 0 0 / 8px 2px repeat-x;
+}
+
+.hatch {
+  background: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 4px) var(--panel);
 }
