@@ -47,9 +47,9 @@
   --chart-segment-line: oklch(0.5 0 0 / 0.25);
 }
 
+/* The serif has one weight. It is for page titles and people's own words. */
 h1,
-h2,
-h3 {
+.font-serif {
   font-family: var(--font-geist-serif-regular), "Times New Roman", serif;
   font-variation-settings: normal !important;
   font-weight: 400 !important;
@@ -100,13 +100,18 @@ button {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* 6 small controls, 8 inputs and buttons, 12 cards, 16 dialogs. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-serif: "Geist Serif", "Times New Roman", serif;
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -282,14 +287,14 @@ button {
 }
 
 :root {
-  /* Shared brand surfaces used by the landing page and shadcn controls. */
-  --button-primary-gradient: linear-gradient(to bottom, #5674ad, #4b699f);
-  --button-primary-border: rgb(48 69 109 / 50%);
-  --button-secondary-gradient: linear-gradient(to bottom, rgb(255 254 250 / 85%), #e4e1d9);
-  --button-secondary-border: #b9b6ad;
-  --button-destructive-gradient: linear-gradient(to bottom, #bf4b46, #a83f3b);
-  --button-destructive-border: #963b38;
-  --destructive-border: #c76b66;
+  /* Paper and ink with one blue. Dark mode mirrors the same roles. */
+  --button-primary-gradient: linear-gradient(#4f6eab, #4f6eab);
+  --button-primary-border: transparent;
+  --button-secondary-gradient: linear-gradient(#fffefa, #fffefa);
+  --button-secondary-border: rgb(36 35 31 / 12%);
+  --button-destructive-gradient: linear-gradient(#a83f3b, #a83f3b);
+  --button-destructive-border: transparent;
+  --destructive-border: rgb(168 63 59 / 30%);
   --background: #f4f3ee;
   --foreground: #24231f;
   --card: #fbfaf7;
@@ -307,21 +312,16 @@ button {
   --destructive: #a83f3b;
   --border: #d6d3ca;
   --input: #d6d3ca;
-  --ring: #7c99d7;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --ring: #5575b4;
+  --radius: 0.5rem;
   --sidebar: #eeece5;
   --sidebar-foreground: #24231f;
   --sidebar-primary: #5575b4;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e7eaf1;
+  --sidebar-accent: rgb(36 35 31 / 6%);
   --sidebar-accent-foreground: #383631;
   --sidebar-border: #d6d3ca;
-  --sidebar-ring: #7c99d7;
+  --sidebar-ring: #5575b4;
   --surface-1: #f4f3ee;
   --surface-2: #fbfaf7;
   --surface-3: #fffefa;
@@ -330,7 +330,7 @@ button {
   --surface-6: #fffefa;
   --surface-7: #fffefa;
   --surface-8: #fffefa;
-  --shadow-color: rgb(0 0 0 / 0.06);
+  --shadow-color: rgb(36 35 31 / 0.06);
   --shadow-1: 0 0 0 1px var(--shadow-color);
   --shadow-2: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color);
   --shadow-3: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color);
@@ -339,12 +339,12 @@ button {
   --shadow-6: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color), 0 6px 6px -3px var(--shadow-color), 0 12px 12px -6px var(--shadow-color), 0 24px 24px -12px var(--shadow-color);
   --shadow-7: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color), 0 6px 6px -3px var(--shadow-color), 0 12px 12px -6px var(--shadow-color), 0 24px 24px -12px var(--shadow-color), 0 48px 48px -24px var(--shadow-color);
   --shadow-8: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color), 0 3px 3px -1.5px var(--shadow-color), 0 6px 6px -3px var(--shadow-color), 0 12px 12px -6px var(--shadow-color), 0 24px 24px -12px var(--shadow-color), 0 48px 48px -24px var(--shadow-color), 0 96px 96px -48px var(--shadow-color);
-  --hover: rgb(0 0 0 / 0.04);
-  --active: rgb(0 0 0 / 0.07);
-  --selected: #D4D4D4;
-  --destructive-light: #FEF2F2;
+  --hover: rgb(36 35 31 / 0.04);
+  --active: rgb(36 35 31 / 0.07);
+  --selected: #dcd9d0;
+  --destructive-light: #f9ebe8;
   --overlay: 0 0 0;
-  --fluid-accent: #7C99D7;
+  --fluid-accent: #5575b4;
   --focus-ring: var(--fluid-accent);
   --tint: rgb(0 0 0 / 0.08);
   --tint-hover: rgb(0 0 0 / 0.065);
@@ -372,60 +372,56 @@ button {
   --lh-micro: 14px;
   --fs-micro-compact: 10px;
   --lh-micro-compact: 12px;
-  --info: #3B82F6;
-  --success: #22C55E;
-  --warning: #F59E0B;
+  --info: #4a68a3;
+  --success: #566b4f;
+  --warning: #87581f;
   --checker-a: #bbbbbb;
   --checker-b: #ffffff;
 }
 
 .dark {
-  --button-primary-gradient: linear-gradient(to top, #4b699f, #5674ad);
-  --button-primary-border: rgb(48 69 109 / 60%);
-  --button-secondary-gradient: linear-gradient(to top, #303030, #484848);
-  --button-secondary-border: rgb(255 255 255 / 10%);
-  --button-destructive-gradient: linear-gradient(to top, #a83f3b, #bf4b46);
-  --button-destructive-border: #7e302d;
-  --destructive-border: #c65b56;
+  --fluid-accent: #7c99d7;
+  --button-primary-gradient: linear-gradient(#4f6eab, #4f6eab);
+  --button-primary-border: transparent;
+  --button-secondary-gradient: linear-gradient(#242320, #242320);
+  --button-secondary-border: rgb(255 255 255 / 12%);
+  --button-destructive-gradient: linear-gradient(#a83f3b, #a83f3b);
+  --button-destructive-border: transparent;
+  --destructive-border: rgb(229 138 132 / 30%);
   --background: #141413;
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-  --surface-1: #171717;
-  --surface-2: #1E1E1E;
-  --surface-3: #252525;
-  --surface-4: #2C2C2C;
-  --surface-5: #333333;
-  --surface-6: #3A3A3A;
-  --surface-7: #414141;
-  --surface-8: #484848;
+  --foreground: #f4f1e9;
+  --card: #1d1c1a;
+  --card-foreground: #f4f1e9;
+  --popover: #242320;
+  --popover-foreground: #f4f1e9;
+  --primary: #5575b4;
+  --primary-foreground: #ffffff;
+  --secondary: #2a2926;
+  --secondary-foreground: #f4f1e9;
+  --muted: #2a2926;
+  --muted-foreground: #aaa69e;
+  --accent: #262b36;
+  --accent-foreground: #f4f1e9;
+  --destructive: #e58a84;
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 15%);
+  --ring: #7c99d7;
+  --sidebar: #1a1917;
+  --sidebar-foreground: #f4f1e9;
+  --sidebar-primary: #5575b4;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 7%);
+  --sidebar-accent-foreground: #f4f1e9;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #7c99d7;
+  --surface-1: #171614;
+  --surface-2: #1d1c1a;
+  --surface-3: #242320;
+  --surface-4: #2a2926;
+  --surface-5: #302f2b;
+  --surface-6: #363531;
+  --surface-7: #3c3b36;
+  --surface-8: #42413b;
   --dm-hi-base: rgba(255,255,255,0.01);
   --dm-hi-mid: rgba(255,255,255,0.02);
   --dm-hi-high: rgba(255,255,255,0.04);
@@ -444,14 +440,14 @@ button {
   --shadow-8: inset 0 1px 0 0 var(--dm-hi-peak), inset 0 0 0 1px var(--dm-ring-high), 0 0 0 1px rgba(0,0,0,0.22), 0 1px 1px -0.5px var(--dm-drop), 0 3px 3px -1.5px var(--dm-drop), 0 6px 6px -3px var(--dm-drop), 0 12px 12px -6px var(--dm-drop), 0 24px 24px -12px var(--dm-drop), 0 48px 48px -24px var(--dm-drop), 0 96px 96px -48px var(--dm-drop);
   --hover: rgb(255 255 255 / 0.06);
   --active: rgb(255 255 255 / 0.1);
-  --selected: #525252;
-  --destructive-light: #450A0A;
+  --selected: #45433e;
+  --destructive-light: #351b19;
   --overlay: 255 255 255;
   --tint: rgb(255 255 255 / 0.25);
   --tint-hover: rgb(255 255 255 / 0.2);
-  --info: #93C5FD;
-  --success: #86EFAC;
-  --warning: #FCD34D;
+  --info: #9bb3e3;
+  --success: #a3b89b;
+  --warning: #dcb27a;
   --checker-a: #1f1f1f;
   --checker-b: #2a2a2a;
   --chart-positive: oklch(0.765 0.177 163.223);
@@ -497,8 +493,11 @@ button {
   .dark ::selection {
     background-color: color-mix(in oklab, var(--fluid-accent, #6B97FF) 40%, transparent);
   }
+  h2, h3 {
+    font-weight: 500;
+  }
   :focus-visible {
-    outline: 1px solid var(--focus-ring, #6B97FF);
+    outline: 2px solid var(--focus-ring, #6B97FF);
     outline-offset: 2px;
     border-radius: var(--shape-input-radius, 8px);
   }
@@ -584,7 +583,7 @@ button {
 
   .shimmer-text {
     color: transparent;
-    background: linear-gradient(90deg, #a3a3a3 0%, #a3a3a3 35%, #525252 50%, #a3a3a3 65%, #a3a3a3 100%);
+    background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%);
     background-size: 300% 100%;
     background-clip: text;
     -webkit-background-clip: text;
@@ -598,59 +597,44 @@ button {
     display: none;
 }
 
-/* Reveal the incoming theme like anatomycn, keyed to next-themes' html class. */
+/* Cross-fade the whole page once instead of animating every colour. */
 ::view-transition-old(root) {
   animation: none;
-  z-index: -1;
 }
 
-html.dark::view-transition-new(root) {
-  will-change: clip-path, filter;
-  animation: theme-reveal-bottom-up 850ms cubic-bezier(0.45, 0, 0.55, 1) both;
+::view-transition-new(root) {
+  animation: theme-fade 160ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
-html:not(.dark)::view-transition-new(root) {
-  will-change: clip-path, filter;
-  animation: theme-reveal-top-down 850ms cubic-bezier(0.45, 0, 0.55, 1) both;
-}
-
-@keyframes theme-reveal-bottom-up {
-  from {
-    clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
-    filter: blur(8px);
-  }
-  50% { filter: blur(4px); }
-  to {
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-    filter: blur(0);
-  }
-}
-
-@keyframes theme-reveal-top-down {
-  from {
-    clip-path: polygon(0 0, 100% 0, 100% 0, 0 0);
-    filter: blur(8px);
-  }
-  50% { filter: blur(4px); }
-  to {
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-    filter: blur(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root) { animation: none; }
-  ::view-transition-new(root) {
-    animation: theme-reveal-fade 150ms ease-out;
-    filter: none;
-  }
-}
-
-@keyframes theme-reveal-fade {
+@keyframes theme-fade {
   from { opacity: 0; }
 }
 
-.response-card, .response-card h3 { font-family: "Inter Variable", sans-serif; }
+/* Loading: hold back for 200ms so quick loads never flash a skeleton. */
+:root {
+  --skullet-base: rgb(36 35 31 / 0.07);
+  --skullet-highlight: rgb(255 254 250 / 0.7);
+  --skullet-speed: fast;
+}
+
+.dark {
+  --skullet-base: rgb(255 255 255 / 0.07);
+  --skullet-highlight: rgb(255 255 255 / 0.08);
+}
+
+.loading-hold {
+  animation: theme-fade 120ms cubic-bezier(0.23, 1, 0.32, 1) 200ms both;
+}
+
+.shimmer-block {
+  background: linear-gradient(90deg, transparent 35%, var(--skullet-highlight) 50%, transparent 65%) 0 0 / 300% 100% var(--skullet-base);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shimmer-block {
+    animation: shimmer 1.6s linear infinite reverse;
+  }
+}
 
 @media (max-width: 767px) {
   [data-slot="sidebar"] { display: none !important; width: 0 !important; transition: none !important; }

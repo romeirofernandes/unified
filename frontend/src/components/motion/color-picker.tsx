@@ -460,7 +460,7 @@ export interface ColorPickerAreaProps extends Omit<ComponentPropsWithRef<"div">,
 }
 
 // One surface: the trigger chip grows into the area and shrinks back into it.
-const MORPH: Transition = { type: "spring", duration: 0.5, bounce: 0.2 };
+const MORPH: Transition = { type: "spring", duration: 0.22, bounce: 0 };
 const AREA_RADIUS = 12;
 const CHIP_RADIUS = 6;
 
@@ -514,7 +514,7 @@ export function ColorPickerArea({ label = "Saturation and brightness", className
           style={{ backgroundColor: hex }}
           initial={{ opacity: 1 }}
           animate={{ opacity: 0 }}
-          transition={{ duration: 0.4, ease: EASE_OUT, delay: 0.06 }}
+          transition={{ duration: 0.2, ease: EASE_OUT }}
         />
       )}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-black/10 ring-inset" />

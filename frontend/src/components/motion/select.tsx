@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 const UNFOLD_SPRING = {
   type: "spring",
   visualDuration: 0.2,
-  bounce: 0.12,
+  bounce: 0,
 } as const;
 // Exits are faster than entrances: the panel folds back on a short ease.
 const UNFOLD_EXIT = { duration: 0.2, ease: EASE_OUT } as const;
