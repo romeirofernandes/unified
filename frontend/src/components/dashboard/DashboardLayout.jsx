@@ -223,7 +223,7 @@ export default function DashboardLayout({ children }) {
                 </li>
               </ol>
             </nav>
-            <ThemeToggle />
+            <ThemeToggle compact />
           </SidebarInsetTopbar>
           <div
             id="workspace-content"

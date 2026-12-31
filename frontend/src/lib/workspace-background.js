@@ -6,7 +6,7 @@ export const backgroundOptions = [
 
 const storageKey = "unified:workspace-background";
 const changeEvent = "workspace-background-change";
-let current = "glyph";
+let current = "plain";
 
 function valid(value) {
   return backgroundOptions.some((option) => option.value === value);
@@ -15,7 +15,7 @@ function valid(value) {
 export function getWorkspaceBackground() {
   try {
     const saved = window.localStorage.getItem(storageKey);
-    if (saved !== null) return valid(saved) ? saved : "glyph";
+    if (saved !== null) return valid(saved) ? saved : "plain";
   } catch {
     // Keep the preference usable when browser storage is unavailable.
   }
@@ -43,7 +43,7 @@ export function cycleWorkspaceBackground() {
 export function subscribeWorkspaceBackground(listener) {
   const onStorage = (event) => {
     if (event.key === storageKey || event.key === null) {
-      current = "glyph";
+      current = "plain";
       listener();
     }
   };

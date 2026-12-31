@@ -35,7 +35,7 @@ const buttonVariants = cva(
         tertiary: "text-foreground",
         ghost: "text-muted-foreground hover:text-foreground",
         destructive: "bg-[#a83f3b] text-white inset-shadow-2xs inset-shadow-white/20 hover:bg-[#963834]",
-        "destructive-ghost": "text-destructive hover:text-destructive",
+        "destructive-ghost": "text-muted-foreground hover:text-destructive",
       },
       // The two-step size ladder shared by every control — see /docs/sizes.
       // default = 36px control height, compact = 28px for dense surfaces.
@@ -127,7 +127,7 @@ const bgVariants: Record<string, string> = {
   ghost:
     "bg-transparent shadow-[0_0_0_1px_transparent] group-hover:bg-hover group-hover:shadow-[0_0_0_1px_var(--hover)] group-active:bg-active group-active:shadow-[0_0_0_0px_var(--active)]",
   "destructive-ghost":
-    "bg-transparent shadow-[0_0_0_1px_transparent] group-hover:bg-destructive/10 group-hover:shadow-[0_0_0_1px_var(--destructive-border)] group-active:bg-destructive/15 group-active:shadow-[0_0_0_0px_var(--destructive-border)]",
+    "bg-transparent shadow-[0_0_0_1px_transparent] group-hover:bg-destructive/10 group-active:bg-destructive/15",
 };
 
 /* Forced-active (`active` prop): pressed colors at full size; the
@@ -138,7 +138,7 @@ const activeBgVariants: Record<string, string> = {
   ghost:
     "bg-active shadow-[0_0_0_1px_var(--active)] group-active:shadow-[0_0_0_0px_var(--active)]",
   "destructive-ghost":
-    "bg-destructive/10 shadow-[0_0_0_1px_var(--destructive-border)] group-active:bg-destructive/15 group-active:shadow-[0_0_0_0px_var(--destructive-border)]",
+    "bg-destructive/10 shadow-[0_0_0_1px_transparent] group-active:bg-destructive/15",
 };
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
