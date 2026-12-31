@@ -68,13 +68,15 @@ function itemFor(project, row) {
     .map(({ _id, title, status }) => ({ _id, title: redact(title), status }));
   const privateFields = new Set(project.fields.filter(field => field.type === "email").map(field => String(field._id)));
   const formAnswers = Object.fromEntries(Object.entries(row.formAnswers || {})
-    .filter(([id]) => !privateFields.has(id))
+    // Current form fields accept scalar answers only. Legacy mixed values can
+    // contain addresses in nested keys as well as values.
+    .filter(([id, value]) => !privateFields.has(id) && !id.includes("@") && ["string", "number", "boolean"].includes(typeof value))
     .map(([id, value]) => [id, redact(value)]));
   const outcome = row.outcome && {
     state: row.outcome.state, note: redact(row.outcome.note), owner: redact(row.outcome.owner),
     decidedAt: row.outcome.decidedAt, notifiedAt: row.outcome.notifiedAt ?? null,
   };
-  return { _id: row._id, createdAt: row.timestamp, formAnswers, issues, outcome: outcome ?? null, canReply: canReply(row) };
+  return { _id: row._id, createdAt: row.timestamp, formAnswers, issues, outcome: outcome ?? null, canReply: canReply(project, row) };
 }
 
 function change({ state, note = "", owner = "" }) {
@@ -88,7 +90,7 @@ function change({ state, note = "", owner = "" }) {
 router.use("/:projectId", async (req, res, next) => {
   if (!validId(req.params.projectId)) return res.status(400).json({ message: "Invalid project." });
   req.project = await Project.findOne({ _id: req.params.projectId, userId: req.user.id })
-    .select("name fields +workbenchIssues").lean();
+    .select("name fields shippingUpdatesEnabled +workbenchIssues").lean();
   if (!req.project) return res.status(404).json({ message: "Project not found." });
   next();
 });

@@ -209,3 +209,79 @@ test("open orders by creation, decisions order by decision time, and a bulk edit
   assert.equal(result.updated, 100);
   assert.deepEqual(result.counts, { open: 0, fixed: 0, declined: 0, planned: 100 });
 });
+
+test("a fixed reply excludes shipping even if reconciliation links a done issue during the patch", async t => {
+  const row = await create({ subscriptionEmail: recipient });
+  const original = Feedback.findOneAndUpdate;
+  t.mock.method(Feedback, "findOneAndUpdate", function (...args) {
+    const query = original.apply(this, args);
+    query.pre(async () => {
+      project.workbenchIssues = [{ title: "Search", status: "done", responseIds: [row._id] }];
+      await project.save();
+      await Feedback.updateOne({ _id: row._id }, { $set: { issueIds: [project.workbenchIssues[0]._id] } });
+    });
+    return query;
+  });
+  assert.equal((await request("/" + row._id, fixed)).notification, "sent");
+  await processShippedUpdates(project);
+  assert.equal(mail.length, 1);
+  assert.deepEqual((await Feedback.findById(row._id)).shippedIssueIds.map(String), [String(project.workbenchIssues[0]._id)]);
+});
+
+test("a delivery ledger failure before sending releases claims for a retry", async t => {
+  const row = await create({ subscriptionEmail: recipient });
+  t.mock.method(require("../models/DigestDelivery"), "create", async () => { throw new Error("Database unavailable"); }, { times: 1 });
+  assert.equal((await request("/" + row._id, fixed)).notification, "failed");
+  assert.equal(mail.length, 0);
+  assert.equal((await request("/" + row._id, fixed)).notification, "sent");
+  assert.equal(mail.length, 1);
+});
+
+test("legacy mixed answers cannot expose subscription addresses", async () => {
+  const row = await create({ subscriptionEmail: recipient, formAnswers: {
+    list: [recipient, { address: recipient }], object: { [recipient]: true }, text: "Search", score: 4,
+  } });
+  for (const item of [(await request()).items[0], (await request("/" + row._id, { state: "planned" })).item]) {
+    assert.deepEqual(item.formAnswers, { text: "Search", score: 4 });
+  }
+});
+
+test("worker rechecks a planned or declined outcome at reservation time", async t => {
+  const original = Feedback.updateOne;
+  for (const state of ["planned", "declined"]) {
+    const row = await create({ subscriptionEmail: recipient });
+    project.workbenchIssues = [{ title: "Search", status: "done", responseIds: [row._id] }];
+    const hook = t.mock.method(Feedback, "updateOne", async function (...args) {
+      await original.call(this, { _id: row._id }, { $set: { outcome: { state, decidedAt: new Date() } } });
+      return original.apply(this, args);
+    });
+    await processShippedUpdates(project);
+    hook.mock.restore();
+    assert.equal(mail.length, 0);
+    assert.equal(hook.mock.callCount(), 1);
+    await processShippedUpdates(project);
+  }
+  assert.equal(mail.length, 0);
+});
+
+test("disabling project shipping disables manual replies for existing subscribers", async () => {
+  const row = await create({ subscriptionEmail: recipient });
+  await Project.updateOne({ _id: project._id }, { $set: { shippingUpdatesEnabled: false } });
+  const result = await request("/" + row._id, fixed);
+  assert.equal(result.item.canReply, false);
+  assert.equal(result.notification, "skipped");
+  assert.equal((await request("?state=fixed")).items[0].canReply, false);
+  assert.equal(mail.length, 0);
+});
+
+test("a late send cannot mark a newer fixed decision as notified", async () => {
+  const row = await create({ subscriptionEmail: recipient });
+  send = async () => {
+    await Feedback.updateOne({ _id: row._id }, { $set: { outcome: { state: "fixed", decidedAt: new Date(Date.now() + 1000), note: "New decision" } } });
+    return { ok: true };
+  };
+  assert.equal((await request("/" + row._id, fixed)).notification, "sent");
+  const latest = await Feedback.findById(row._id);
+  assert.equal(latest.outcome.note, "New decision");
+  assert.equal(latest.outcome.notifiedAt, null);
+});

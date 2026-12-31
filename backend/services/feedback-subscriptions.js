@@ -20,50 +20,69 @@ async function sendUpdate({ recipient, project, issue, note, batchId }, request 
   const response = await request("https://api.resend.com/emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Idempotency-Key": createHash("sha256").update(batchId).digest("hex") }, body: JSON.stringify({ from: emailFrom(), to: [recipient], subject, text }), signal: AbortSignal.timeout(20000), redirect: "error" });
   if (!response.ok) throw Object.assign(new Error("Shipping update delivery failed."), { deliveryRejected: response.status < 500 });
 }
-function canReply(response) {
+function canReply(project, response) {
+  if (!project.shippingUpdatesEnabled) return false;
   try { return emailReady() && !!validateSubscription(response.subscriptionEmail); }
   catch { return false; }
 }
 
-// An outcome can cover several issues. Reserve all of them atomically against
-// the worker before sending. Only a definite rejection releases the reservation.
+// A fixed reply covers the entire response, including links added by a
+// concurrent summary. Automatic deliveries still reserve individual issues.
+function workerEligibility(issueId) {
+  return {
+    "outcome.state": { $in: [null, "fixed"] },
+    shippingClaims: { $nin: ["fixed", String(issueId)] },
+    shippedIssueIds: { $ne: issueId },
+  };
+}
+
 async function ship(project, response, issues, send, manual) {
   const filter = { _id: response._id, projectId: project._id };
   const ids = issues.map(issue => issue._id);
+  // Reconciliation can update feedback links after the project snapshot.
+  if (manual) ids.push(...(response.issueIds || []));
   const workerBatch = id => `shipped:${project._id}:${id}:${response._id}`;
   // Older workers could record an uncertain delivery without setting shippedIssueIds.
   if (manual && ids.length && await hasDeliveryAttempt(ids.map(workerBatch))) return "skipped";
-  const claims = ids.map(String);
-  if (manual) claims.push("fixed");
-  const reserved = await Feedback.updateOne({
-    ...filter, shippingClaims: { $nin: claims }, shippedIssueIds: { $nin: ids },
-    ...(manual && { "outcome.state": "fixed", "outcome.decidedAt": response.outcome.decidedAt }),
-  }, { $addToSet: { shippingClaims: { $each: claims } } });
+  const claim = manual ? "fixed" : String(ids[0]);
+  const eligible = manual ? {
+    "outcome.state": "fixed", "outcome.decidedAt": response.outcome.decidedAt,
+    "shippingClaims.0": { $exists: false }, "shippedIssueIds.0": { $exists: false },
+  } : workerEligibility(ids[0]);
+  const reserved = await Feedback.updateOne({ ...filter, ...eligible }, { $addToSet: { shippingClaims: claim } });
   if (!reserved.modifiedCount) return "skipped";
   const batchId = manual ? `fixed:${project._id}:${response._id}` : workerBatch(ids[0]);
+  let attempted = false;
   try {
     await deliverOnce({
       recipient: response.subscriptionEmail, project, batchId,
       ...(manual ? { note: response.outcome.note } : { issue: issues[0] }),
-    }, send);
+    }, input => {
+      attempted = true;
+      return send(input);
+    });
   } catch (error) {
-    if (error.deliveryRejected) await Feedback.updateOne(filter, { $pull: { shippingClaims: { $in: claims } } });
+    // A ledger write can fail before the provider is reached. Keep claims
+    // for ambiguous sends, including a prior attempt reported by deliverOnce.
+    if (error.deliveryRejected || (!attempted && !error.deliveryUncertain)) {
+      await Feedback.updateOne(filter, { $pull: { shippingClaims: claim } });
+    }
     throw error;
   }
   if (ids.length) await Feedback.updateOne(filter, {
     $addToSet: { shippedIssueIds: { $each: ids } },
-    $pull: { shippingClaims: { $in: ids.map(String) } },
+    ...(!manual && { $pull: { shippingClaims: claim } }),
   });
   if (manual) {
     response.outcome.notifiedAt = new Date();
-    await Feedback.updateOne({ ...filter, "outcome.state": "fixed" },
+    await Feedback.updateOne({ ...filter, "outcome.state": "fixed", "outcome.decidedAt": response.outcome.decidedAt },
       { $set: { "outcome.notifiedAt": response.outcome.notifiedAt } });
   }
   return "sent";
 }
 
 async function notifyFixed(project, response, issues, send = sendUpdate) {
-  if (response.outcome?.state !== "fixed" || !canReply(response)) return "skipped";
+  if (response.outcome?.state !== "fixed" || !canReply(project, response)) return "skipped";
   try { return await ship(project, response, issues, send, true); }
   catch { return "failed"; }
 }
@@ -72,7 +91,7 @@ async function processShippedUpdates(project, send = sendUpdate) {
   if (!project.shippingUpdatesEnabled) return;
   for (const issue of project.workbenchIssues || []) {
     if (issue.deleted || issue.status !== "done" || !issue.responseIds?.length) continue;
-    const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, shippedIssueIds: { $ne: issue._id }, shippingClaims: { $ne: String(issue._id) } }).select("_id +subscriptionEmail");
+    const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, ...workerEligibility(issue._id) }).select("_id +subscriptionEmail");
     for (const response of responses) {
       try {
         if (validateSubscription(response.subscriptionEmail)) await ship(project, response, [issue], send, false);
