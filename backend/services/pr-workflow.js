@@ -8,6 +8,7 @@ const github = require("./pr-github");
 const { groqJson } = require("./groq-client");
 const { system, selectContext, sourceFile } = require("./pr-context");
 const { fail, fingerprint, validateAssessment, applyPatch } = require("./pr-policy");
+const { scrub } = require("./pr-checks");
 const schemas = require("./pr-ai-schemas");
 const working = ["assessing", "generating", "publishing"];
 const watched = ["awaiting_checks", "checks_passed", "ready_for_review", "needs_attention"];
@@ -141,14 +142,15 @@ async function processRun(id, overrides = {}) {
 }
 function checkState(run, checkRuns, statuses) {
   const checks = [...checkRuns.map(item => ({ name: item.name, status: item.status, conclusion: item.conclusion })), ...statuses.map(item => ({ name: item.context, status: item.state === "pending" ? "in_progress" : "completed", conclusion: item.state }))];
+  const safeChecks = checks.map(item => ({ name: scrub(item.name), status: scrub(item.status, 32), conclusion: item.conclusion && scrub(item.conclusion, 32) }));
   const matching = run.requiredCheck ? checks.filter(item => item.name === run.requiredCheck) : checks;
   if (!matching.length) return run.requiredCheck
-    ? { checks, status: "awaiting_checks", message: `Waiting for “${run.requiredCheck}” to appear on this commit.` }
-    : { checks, status: "ready_for_review", message: "No automated checks were reported. Review the draft on GitHub before merging." };
+    ? { checks: safeChecks, status: "awaiting_checks", message: `Waiting for “${scrub(run.requiredCheck)}” to appear on this commit.` }
+    : { checks: safeChecks, status: "ready_for_review", message: "No automated checks were reported. Review the draft on GitHub before merging." };
   const failed = matching.filter(item => item.status === "completed" && item.conclusion !== "success");
-  if (failed.length) return { checks, status: "needs_attention", message: `GitHub check ${failed.map(item => `“${item.name}” (${item.conclusion || "unknown"})`).join(", ")} needs attention.`, failedStage: "review" };
-  if (matching.every(item => item.status === "completed" && item.conclusion === "success")) return { checks, status: "checks_passed", message: "Reported GitHub checks passed. Review and merge the draft on GitHub." };
-  return { checks, status: "awaiting_checks", message: "GitHub checks are running." };
+  if (failed.length) return { checks: safeChecks, status: "needs_attention", message: `GitHub check ${failed.slice(0, 3).map(item => `“${scrub(item.name)}” (${scrub(item.conclusion, 32) || "unknown"})`).join(", ")} needs attention.`, failedStage: "review" };
+  if (matching.every(item => item.status === "completed" && item.conclusion === "success")) return { checks: safeChecks, status: "checks_passed", message: "Reported GitHub checks passed. Review and merge the draft on GitHub." };
+  return { checks: safeChecks, status: "awaiting_checks", message: "GitHub checks are running." };
 }
 async function syncRun(id, overrides = {}) {
   const d = deps(overrides);
