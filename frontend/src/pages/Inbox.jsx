@@ -32,6 +32,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
   const [notice, setNotice] = useState({ id: 0, message: "" });
   const detail = useRef(null);
   const handleKey = useRef(null);
+  const moving = useRef(null);
   const dismiss = useCallback(() => setNotice((value) => ({ ...value, message: "" })), []);
   const announce = (message, action) => setNotice((value) => ({ id: value.id + 1, message, action }));
 
@@ -41,7 +42,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
     for (const [key, value] of Object.entries(changes)) if (value) next.set(key, value); else next.delete(key);
     return next;
   }, { replace });
-  const select = (id, replace) => go({ response: id }, replace);
+  const select = (id, replace) => { moving.current = id || null; go({ response: id }, replace); };
   const showFilter = (state) => { setMarked(new Set()); go({ state: state === "open" ? "" : state, response: "" }, false); };
   const move = (step) => { const next = items[index + step]; if (next) select(next._id); };
 
@@ -93,6 +94,8 @@ function ProjectInbox({ project, uid, params, setParams }) {
       // On small screens the list can be showing without its response. Don’t answer something unseen.
       if (action.state && !checked.size && !detail.current?.getClientRects().length) return;
       event.preventDefault();
+      // The next response may not be on screen yet. Never answer the one being left.
+      if (moving.current && moving.current !== selected._id && items.some((item) => item._id === moving.current)) return;
       if (action.move) move(action.move); else choose(action.state);
     };
   });
