@@ -1,4 +1,5 @@
 import FallbackAvatar from "@/components/fallback-avatar";
+import { Tooltip } from "@/components/ui/tooltip";
 import IssueTags from "./IssueTags";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -12,7 +13,7 @@ export default function EvidenceResponse({ response }) {
     <header className="mb-5 flex min-w-0 flex-wrap items-center gap-3">
       <FallbackAvatar name={sender === "Anonymous response" ? String(feedback._id) : sender.trim().toLowerCase()} size={24} className="shrink-0" />
       <h3 className="min-w-0 flex-1 break-words text-sm font-medium">{sender}</h3>
-      <time dateTime={date?.toISOString()} title={date?.toLocaleString()} className="shrink-0 text-xs tabular-nums text-muted-foreground">{date ? dateFormat.format(date) : "Date unavailable"}</time>
+      {date ? <Tooltip content={date.toLocaleString()}><time dateTime={date.toISOString()} className="shrink-0 text-xs tabular-nums text-muted-foreground">{dateFormat.format(date)}</time></Tooltip> : <span className="shrink-0 text-xs text-muted-foreground">Date unavailable</span>}
     </header>
     {primary && <div className="space-y-3"><p className="text-xs text-muted-foreground">{primary.label}</p><blockquote className="whitespace-pre-wrap break-words text-sm leading-7">{primary.value}</blockquote></div>}
     <div className={feedback.issues?.length ? "mt-4" : ""}><IssueTags issues={feedback.issues} projectId={feedback.projectId} /></div>

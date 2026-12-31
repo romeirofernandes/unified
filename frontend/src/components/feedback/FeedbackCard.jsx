@@ -14,7 +14,7 @@ export default function FeedbackCard({ response }) {
     <Collapsible className="group min-w-0 ">
       <CollapsibleTrigger className="rounded-none hover:bg-transparent focus-visible:bg-transparent w-full text-left grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_16px] items-center gap-3 px-4 py-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 lg:grid-cols-[minmax(160px,0.9fr)_minmax(0,1.5fr)_120px_16px] lg:gap-5 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 space-y-1">
-          <span className="block truncate text-sm font-medium" title={sender}>
+          <span className="block truncate text-sm font-medium">
             {sender}
           </span>
           <span className="block text-xs text-muted-foreground lg:hidden">
@@ -30,7 +30,6 @@ export default function FeedbackCard({ response }) {
         <time
           className="hidden text-xs tabular-nums text-muted-foreground lg:block"
           dateTime={date?.toISOString()}
-          title={date?.toLocaleString()}
         >
           {date ? dateFormat.format(date) : "Date unavailable"}
         </time>

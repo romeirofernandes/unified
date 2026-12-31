@@ -32,6 +32,7 @@ export default function FeedbackList({ responses, fields, issues = [] }) {
   if (!responses.length)
     return (
       <EmptyState
+        drawing={{ figure: "mailbox", name: "unified", message: "Hello", note: "Your first response" }}
         title="No responses yet"
         description="Add the widget to your app to collect your first response. Answers will appear here."
       />
@@ -49,7 +50,7 @@ export default function FeedbackList({ responses, fields, issues = [] }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search people or answers…"
-            className="h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+            className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 [&::-webkit-search-cancel-button]:appearance-none text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
           />
         </div>
         <div className="flex items-center justify-between gap-4">
@@ -67,7 +68,7 @@ export default function FeedbackList({ responses, fields, issues = [] }) {
       </div>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-7 lg:grid-cols-[230px_minmax(0,1fr)] xl:gap-8">
         <aside className="responses-issue-rail min-w-0" aria-label="Filter responses by issue">
-          <h2 className="mb-4 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Follow the issue</h2>
+          <h2 className="mb-3 text-[13px] font-medium tracking-normal text-muted-foreground">Follow the issue</h2>
           <SharedLayoutBg inset={0} pillClassName="rounded-md bg-muted" className="responses-issue-options gap-1">
             {issueOptions.map(issue => <button type="button" key={issue._id} aria-pressed={selected === String(issue._id)} onClick={() => setSelectedIssue(selected === String(issue._id) ? "all" : String(issue._id))} className={`w-full rounded-md px-3 py-3 text-left text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected === String(issue._id) ? "bg-muted" : ""}`}>
               <span className="flex items-start gap-3"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: issueColor(issue._id), opacity: issue.status === "done" ? 0.5 : 1 }} />

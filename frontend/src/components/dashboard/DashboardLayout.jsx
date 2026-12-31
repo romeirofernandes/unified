@@ -64,7 +64,7 @@ function NavigationLink({ path, label, icon, collapsed }) {
       aria-current={active ? "page" : undefined}
       aria-label={collapsed ? label : undefined}
       onClick={() => setOpenMobile(false)}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground active:bg-active"}`}
+      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-popover font-medium text-foreground shadow-(--shadow-control)" : "text-muted-foreground hover:bg-hover hover:text-foreground active:bg-active"}`}
     >
       <HugeiconsIcon icon={icon} size={18} strokeWidth={1.6} aria-hidden="true" className={`shrink-0 ${active ? "text-fluid-accent" : ""}`} />
       {!collapsed && <span className="truncate">{label}</span>}
@@ -184,7 +184,7 @@ export default function DashboardLayout({ children }) {
         <Background
           className="relative isolate flex min-h-0 w-full flex-1 flex-col [&>canvas]:-z-10 [&>canvas]:opacity-45 dark:[&>canvas]:opacity-40"
           style={{ overflow: "visible" }}
-          {...(background === "glyph" ? { viewport: true, fontSize: 12, glowColor: "#7c99d7", shapeColor: "#7c99d7" } : {})}
+          {...(background === "glyph" ? { viewport: true, fontSize: 12, glowColor: "#5b93ff", shapeColor: "#5b93ff" } : {})}
         >
           {background === "cursor" && reducedMotion === false && (
             <PixelTrail

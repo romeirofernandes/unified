@@ -21,11 +21,11 @@ export default function SummaryCard({ summary, copyAction, issues = [], projectI
       </div>
       <div className={`grid gap-6 p-5 sm:p-6 ${!compact || expanded ? "xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] xl:gap-10" : ""}`}>
         <div className="space-y-3">
-          {(!compact || expanded) && <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Overview</h3>}
+          {(!compact || expanded) && <h3 className="text-[13px] font-medium tracking-normal text-muted-foreground">Overview</h3>}
           <p className={`${compact && !expanded ? "max-w-[95ch] leading-6" : "max-w-prose leading-7"} whitespace-pre-wrap text-sm`}>{summary.tldr}</p>
         </div>
         <div id={issuesId} hidden={!expanded} className="space-y-3">
-          <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What to address</h3>
+          <h3 className="text-[13px] font-medium tracking-normal text-muted-foreground">What to address</h3>
           <ol className="space-y-3">
             {summary.features.map((feature, index) => {
               const evidence = summary.evidence?.find(item => item.title === feature);
