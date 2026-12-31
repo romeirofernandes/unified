@@ -68,16 +68,16 @@ export default function VoiceFormBuilder({ active, onApply }) {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="rounded-md border border-fluid-accent/30 bg-fluid-accent/5"
+      className="rounded-xl border border-border bg-card"
     >
-      <CollapsibleTrigger className="rounded-md px-4 py-3 hover:bg-transparent">
+      <CollapsibleTrigger className="rounded-xl px-4 hover:bg-transparent">
         <HugeiconsIcon icon={Mic01Icon} size={18} aria-hidden="true" />
-        <span className="flex-1 text-left">Describe your form </span>
+        <span className="flex-1 text-left">Describe your form <span className="font-normal text-muted-foreground">and get a draft</span></span>
         <CollapsibleIndicator />
       </CollapsibleTrigger>
-      <CollapsibleContent contentClassName="space-y-4 border-t border-border p-4">
+      <CollapsibleContent contentClassName="space-y-3 px-4 pb-4 pt-1">
         <div className="space-y-2">
-          <div className="relative flex flex-col gap-3 rounded-md border border-input bg-background p-3 shadow-sm transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+          <div className="relative flex flex-col gap-3 rounded-lg border border-input bg-background p-3 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
             <Textarea
               id="form-description"
               aria-label="Describe your form"
@@ -106,9 +106,10 @@ export default function VoiceFormBuilder({ active, onApply }) {
             )}
             <div className="flex min-h-9 items-center justify-end gap-3">
               <Button
+                type="button"
                 size="icon"
                 variant={speech.listening ? "destructive" : "secondary"}
-                className="ml-auto size-9 min-h-9 shrink-0 rounded-md p-0"
+                className="ml-auto size-9 shrink-0 rounded-lg pointer-coarse:size-10"
                 aria-label={
                   speech.listening ? "Stop recording" : "Record description"
                 }
@@ -133,7 +134,7 @@ export default function VoiceFormBuilder({ active, onApply }) {
             </div>
           </div>
         </div>
-        <p role="status" className="text-xs leading-5 text-muted-foreground">
+        <p role="status" className="text-xs leading-5 text-muted-foreground empty:hidden">
           {speech.listening
             ? `Recording ${Math.floor(speech.seconds / 60)}:${String(speech.seconds % 60).padStart(2, "0")}. Stop when you are finished.`
             : speech.transcribing
@@ -159,10 +160,10 @@ export default function VoiceFormBuilder({ active, onApply }) {
           </Button>
         </div>
         {draft && (
-          <div className="space-y-3 rounded-md border border-border bg-background p-3">
+          <div className="space-y-3 border-t border-border pt-4">
             <p className="text-sm font-medium">
               {draft.fields.length
-                ? `${draft.fields.length} questions ready to review`
+                ? `${draft.fields.length} ${draft.fields.length === 1 ? "question" : "questions"} ready to add`
                 : "No questions found"}
             </p>
             <ul className="space-y-2 text-sm text-muted-foreground">
@@ -174,10 +175,6 @@ export default function VoiceFormBuilder({ active, onApply }) {
             </ul>
             {draft.fields.length > 0 && (
               <>
-                <p className="text-xs text-muted-foreground">
-                  Adds these questions to your form. Your existing questions
-                  stay in place.
-                </p>
                 <Button
                   onClick={() => {
                     onApply(draft);

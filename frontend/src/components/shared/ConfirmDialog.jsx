@@ -7,6 +7,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useRef } from "react";
 import { ErrorMessage } from "./PageState";
 
 export default function ConfirmDialog({
@@ -21,6 +22,9 @@ export default function ConfirmDialog({
   confirmLabel = "Delete",
   confirmVariant = "destructive",
 }) {
+  // Callers clear their selection to close. Keep the words until the dialog has gone.
+  const copy = useRef({ title, description });
+  if (open) copy.current = { title, description };
   return (
     <Dialog
       open={open}
@@ -29,12 +33,12 @@ export default function ConfirmDialog({
       }}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain border border-border bg-background text-foreground"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain text-foreground"
         showCloseButton={!pending}
       >
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>{copy.current.title}</DialogTitle>
+          <DialogDescription>{copy.current.description}</DialogDescription>
         </DialogHeader>
         {children}
         <ErrorMessage>{error}</ErrorMessage>

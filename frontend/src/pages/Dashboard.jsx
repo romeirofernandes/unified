@@ -6,7 +6,7 @@ import ProjectCard from "@/components/dashboard/ProjectCard";
 import PageHeader from "@/components/shared/PageHeader";
 import {
   EmptyState,
-  ErrorMessage,
+  LoadError,
   LoadingState,
 } from "@/components/shared/PageState";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -89,27 +89,19 @@ export default function Dashboard() {
     <>
       <PageHeader
         title="Your projects"
-        description="Collect feedback, follow the conversation, and make the next release clearer."
         action={
           <Button onClick={openCreate} disabled={loading}>
             Create project
           </Button>
         }
       />
-      {error && (
-        <div className="space-y-3">
-          <ErrorMessage>{error}</ErrorMessage>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </div>
-      )}
+      <LoadError onRetry={reload}>{error}</LoadError>
       {loading ? (
         <LoadingState variant="projects" />
       ) : (
-        !error &&
+        data &&
         (projects.length ? (
-          <div className="grid items-stretch gap-5 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
               <ProjectCard
                 key={project._id}
@@ -129,9 +121,9 @@ export default function Dashboard() {
           </div>
         ) : (
           <EmptyState
-            title="Make room for your first conversation."
-            description="Create a project, choose your questions, and add the feedback widget to your app."
-            action="Create your first project"
+            title="No projects yet"
+            description="Create one, choose your questions and add the widget to your app."
+            action="Create project"
             onAction={openCreate}
           />
         ))

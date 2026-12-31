@@ -14,7 +14,8 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import FormField from "@/components/shared/FormField";
+import IconButton from "@/components/shared/IconButton";
+import FormField, { controlClass } from "@/components/shared/FormField";
 import { fieldTypes } from "@/lib/project-fields";
 
 export default function FieldEditor({
@@ -29,11 +30,10 @@ export default function FieldEditor({
     <Collapsible
       open={open}
       onOpenChange={onOpenChange}
-      className="rounded-md border border-border bg-background"
     >
       <div className="flex items-center gap-2 pe-3">
-        <CollapsibleTrigger className="min-w-0 flex-1 rounded-md px-4 py-3 hover:bg-transparent">
-          <span className="grid size-7 shrink-0 place-items-center rounded border border-border bg-card font-mono text-xs text-muted-foreground">
+        <CollapsibleTrigger className="min-w-0 flex-1 rounded-xl py-3 pe-2 ps-4 hover:bg-transparent">
+          <span className="w-4 shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
             {index + 1}
           </span>
           <span className="min-w-0 flex-1 text-left">
@@ -47,23 +47,19 @@ export default function FieldEditor({
           </span>
           <CollapsibleIndicator />
         </CollapsibleTrigger>
-        {(
-          <Button
-            variant="destructive"
-            size="icon-compact"
-            onClick={onRemove}
-            aria-label={`Delete question ${index + 1}`}
-            title="Delete question"
-          >
-            <HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" />
-          </Button>
-        )}
+        <IconButton
+          icon={Delete01Icon}
+          variant="destructive-ghost"
+          label={`Delete question ${index + 1}`}
+          tooltip="Delete question"
+          onClick={onRemove}
+        />
       </div>
-      <CollapsibleContent contentClassName="space-y-4 border-t border-border p-4">
-        <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
-          <div className="space-y-2">
+      <CollapsibleContent contentClassName="space-y-4 px-4 pb-5 pt-1">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+          <div className="space-y-1.5 sm:order-last">
             <p
-              className="text-xs text-muted-foreground"
+              className="text-[13px] leading-5"
               id={`type-${field.id}`}
             >
               Answer type
@@ -74,7 +70,7 @@ export default function FieldEditor({
             >
               <SelectTrigger
                 aria-labelledby={`type-${field.id}`}
-                className="h-10 w-full rounded-md"
+                className="h-10 w-full rounded-lg bg-card"
               />
               <SelectContent>
                 {fieldTypes.map(({ value, label }) => (
@@ -92,6 +88,7 @@ export default function FieldEditor({
             maxLength={240}
             onChange={(event) => onChange({ label: event.target.value })}
             placeholder="What could we improve?"
+            autoFocus={open && !field.label}
           />
         </div>
         <Checkbox
@@ -100,11 +97,12 @@ export default function FieldEditor({
           onCheckedChange={(required) => onChange({ required })}
         />
         {field.type === "mcq" && (
-          <div className="space-y-3 border-t border-border pt-4">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium">Answer options</p>
+              <p className="text-[13px]">Answer options</p>
               <Button
-                variant="secondary"
+                variant="ghost"
+                size="compact"
                 onClick={() =>
                   onChange({
                     options: [
@@ -115,8 +113,10 @@ export default function FieldEditor({
                 }
                 disabled={field.options.length >= 20}
               >
-                <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />{" "}
-                Add option
+                <span className="inline-flex items-center gap-1.5">
+                  <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+                  Add option
+                </span>
               </Button>
             </div>
             {field.options.map((option, optionIndex) => (
@@ -126,7 +126,7 @@ export default function FieldEditor({
                 </span>
                 <input
                   aria-label={`Option ${optionIndex + 1}`}
-                  className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+                  className={`${controlClass} flex-1`}
                   required
                   maxLength={160}
                   value={option.label}
@@ -145,10 +145,11 @@ export default function FieldEditor({
                     })
                   }
                 />
-                <Button
-                  variant="destructive"
-                  size="icon-compact"
-                  aria-label={`Delete option ${optionIndex + 1}`}
+                <IconButton
+                  icon={Delete01Icon}
+                  variant="destructive-ghost"
+                  label={`Delete option ${optionIndex + 1}`}
+                  tooltip="Delete option"
                   onClick={() =>
                     onChange({
                       options: field.options.filter(
@@ -156,13 +157,7 @@ export default function FieldEditor({
                       ),
                     })
                   }
-                >
-                  <HugeiconsIcon
-                    icon={Delete01Icon}
-                    size={15}
-                    aria-hidden="true"
-                  />
-                </Button>
+                />
               </div>
             ))}
           </div>

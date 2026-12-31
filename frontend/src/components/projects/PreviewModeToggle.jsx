@@ -10,15 +10,14 @@ export default function PreviewModeToggle({ value, onChange, disabled }) {
     >
       <TabsList
         aria-label="Form color mode"
-        className="border border-border bg-background"
+        className="rounded-lg border border-border bg-card p-0.5"
       >
         {["light", "dark"].map((mode) => (
           <TabsTrigger
             key={mode}
             value={mode}
             disabled={disabled}
-            className="min-h-8 px-3 text-xs capitalize"
-            indicatorClassName="bg-fluid-accent"
+            className="min-h-7 px-3 pointer-coarse:min-h-10 text-xs capitalize"
           >
             {mode}
           </TabsTrigger>

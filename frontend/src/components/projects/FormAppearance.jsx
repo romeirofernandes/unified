@@ -7,6 +7,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { useState } from "react";
+import OptionTiles from "@/components/shared/OptionTiles";
 import { Button } from "@/components/ui/button";
 import AppearanceColorPicker from "./AppearanceColorPicker";
 import {
@@ -29,20 +30,16 @@ export default function FormAppearance({ appearance, onChange, mode }) {
   const [token, setToken] = useState("accent");
   const palette = resolveFormTheme(appearance, mode);
   return (
-    <div className="space-y-6">
-      <p className="text-xs leading-5 text-muted-foreground">
-        Each preset has light and dark colors. Switch modes beside the live
-        preview. You are editing {mode} mode.
-      </p>
+    <div className="space-y-7">
       <div className="space-y-2">
-        <label id="form-font-label" className="text-sm font-medium">
+        <p id="form-font-label" className="text-sm font-medium">
           Font
-        </label>
+        </p>
         <Select
           value={appearance.font || "Inter"}
           onValueChange={(font) => onChange({ ...appearance, font })}
         >
-          <SelectTrigger aria-labelledby="form-font-label" className="w-full" />
+          <SelectTrigger aria-labelledby="form-font-label" className="h-10 w-full bg-card" />
           <SelectContent>
             {fonts.map((font) => (
               <SelectItem key={font} value={font}>
@@ -52,51 +49,35 @@ export default function FormAppearance({ appearance, onChange, mode }) {
           </SelectContent>
         </Select>
       </div>
-      <fieldset className="space-y-5">
-        <legend className="text-sm font-medium">Theme preset</legend>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {formPresets.map((preset) => (
-            <label key={preset.id} className="cursor-pointer">
-              <input
-                type="radio"
-                name="form-preset"
-                checked={appearance.preset === preset.id}
-                onChange={() =>
-                  onChange({ ...appearance, preset: preset.id, colors: {} })
-                }
-                className="peer sr-only"
-              />
-              <span className="block rounded-md border border-border p-3 peer-checked:border-fluid-accent peer-checked:ring-1 peer-checked:ring-fluid-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
-                <span
-                  aria-hidden="true"
-                  className="mb-3 flex overflow-hidden rounded border border-black/10"
-                >
-                  {["light", "dark"].map((theme) => (
-                    <span
-                      key={theme}
-                      className="flex h-10 flex-1 items-center justify-center"
-                      style={{ background: preset[theme].background }}
-                    >
-                      <span
-                        className="h-2 w-7 rounded-sm"
-                        style={{ background: preset[theme].accent }}
-                      />
-                    </span>
-                  ))}
-                </span>
-                <span className="text-sm">{preset.label}</span>
-              </span>
-            </label>
+      <div className="space-y-3">
+        <p id="form-preset-label" className="text-sm font-medium">Theme</p>
+        <OptionTiles
+          labelledBy="form-preset-label"
+          className="grid-cols-2 sm:grid-cols-3"
+          options={formPresets.map((preset) => ({ value: preset.id, label: preset.label, preset }))}
+          value={appearance.preset}
+          onChange={(preset) => onChange({ ...appearance, preset, colors: {} })}
+          renderPreview={({ preset }) => ["light", "dark"].map((theme) => (
+            <span
+              key={theme}
+              className="flex h-11 flex-1 items-center justify-center"
+              style={{ background: preset[theme].background }}
+            >
+              <span className="h-2 w-7 rounded-sm" style={{ background: preset[theme].accent }} />
+            </span>
           ))}
-        </div>
-        <div className="space-y-4 border-t border-border pt-5">
+        />
+      </div>
+      <div className="space-y-4 border-t border-border pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-medium">Your colors</h3>
+            <h3 className="text-sm font-medium">Colors for {mode} mode</h3>
             <Button
               variant="secondary"
+              size="compact"
+              aria-expanded={customize}
               onClick={() => setCustomize((value) => !value)}
             >
-              {customize ? "Hide controls" : "Customize colors"}
+              {customize ? "Done" : "Customize"}
             </Button>
           </div>
           {customize && (
@@ -112,7 +93,7 @@ export default function FormAppearance({ appearance, onChange, mode }) {
                     type="button"
                     aria-pressed={key === token}
                     onClick={() => setToken(key)}
-                    className={`flex min-h-10 items-center gap-2 rounded-md border px-3 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${key === token ? "border-fluid-accent bg-fluid-accent/10" : "border-border"}`}
+                    className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${key === token ? "border-fluid-accent bg-fluid-accent/10" : "border-border hover:border-foreground/25"}`}
                   >
                     <span
                       aria-hidden="true"
@@ -146,6 +127,7 @@ export default function FormAppearance({ appearance, onChange, mode }) {
               )}
               <Button
                 variant="ghost"
+                size="compact"
                 onClick={() =>
                   onChange({
                     ...appearance,
@@ -158,8 +140,7 @@ export default function FormAppearance({ appearance, onChange, mode }) {
             </>
           )}
         </div>
-        <LauncherAppearance appearance={appearance} onChange={onChange} mode={mode} />
-      </fieldset>
+      <LauncherAppearance appearance={appearance} onChange={onChange} mode={mode} />
     </div>
   );
 }

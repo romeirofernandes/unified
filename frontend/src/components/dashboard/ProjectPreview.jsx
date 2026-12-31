@@ -1,4 +1,3 @@
-import { motion as Motion, useReducedMotion } from "motion/react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/motion/tabs";
 import PackageCommands from "@/components/shared/PackageCommands";
 import ProjectApi from "./ProjectApi";
@@ -20,14 +19,6 @@ import PreviewField from "@/components/projects/PreviewField";
 import CodeBlock from "@/components/shared/CodeBlock";
 import { integrationCode, sdkVersion } from "@/lib/integration-code";
 import { Button } from "@/components/ui/button";
-import { typeClass } from "@/lib/type-scale";
-
-function PreviewTabPanel({ value, active, children }) {
-  const reduced = useReducedMotion();
-  return <TabsContent value={value} className="m-0">
-    <Motion.div initial={false} animate={{ opacity: active ? 1 : 0, y: active ? 0 : 6 }} transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}>{children}</Motion.div>
-  </TabsContent>;
-}
 
 export function ProjectPreviewContent({ project, onEdit, isOpen = true }) {
   const { user } = useAuth();
@@ -39,10 +30,10 @@ export function ProjectPreviewContent({ project, onEdit, isOpen = true }) {
         <FormFont appearance={project.appearance} />
         <Tabs value={tab} onValueChange={setTab} variant="underline" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="shrink-0">
-          <DialogHeader className="mb-0 px-5 pb-0 pt-5 sm:px-6">
+          <DialogHeader className="mb-0 gap-0 px-5 pt-5 sm:px-6">
             <div className="flex items-center justify-between gap-3 pe-8"><DialogTitle>{project.name}</DialogTitle>{onEdit && <Button variant="secondary" size="compact" autoFocus onClick={onEdit}>Back to editor</Button>}</div>
-            <DialogDescription>Try your questions, then copy the integration into your React app.</DialogDescription>
-          <TabsList aria-label="Project preview and setup" className="mt-4 w-full gap-0 border-b border-border [&>button]:min-h-11 [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2 [&>button]:pb-3 [&>button]:pt-2">
+            <DialogDescription className="sr-only">Try the form, then add it to your app.</DialogDescription>
+          <TabsList aria-label="Project preview and setup" className="mt-2 w-full gap-5 border-b border-border [&>button]:px-0">
             <TabsTrigger value="preview">Preview</TabsTrigger>
             <TabsTrigger value="sdk">React SDK</TabsTrigger>
             <TabsTrigger value="api">Custom form</TabsTrigger>
@@ -50,15 +41,15 @@ export function ProjectPreviewContent({ project, onEdit, isOpen = true }) {
           </DialogHeader>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
-          <PreviewTabPanel value="preview" active={tab === "preview"}>
+          <TabsContent value="preview" className="m-0">
           <section className="mx-auto w-full max-w-2xl min-w-0 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className={typeClass("title")}>Widget preview</h3>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[13px] text-muted-foreground">Nothing you enter here is sent.</p>
               <PreviewModeToggle value={mode} onChange={setMode} />
             </div>
             <div
               style={previewThemeStyle(project.appearance, mode)}
-              className="space-y-5 rounded-md border border-[var(--uf-border)] bg-[var(--uf-background)] [&_h3]:font-[inherit] p-5 text-[var(--uf-text)]"
+              className="space-y-5 rounded-xl border border-[var(--uf-border)] bg-[var(--uf-background)] [&_h3]:font-[inherit] p-5 text-[var(--uf-text)]"
             >
               <h3 style={{ fontFamily: "var(--uf-font)" }} className="text-xl">
                 {project.name}
@@ -69,27 +60,24 @@ export function ProjectPreviewContent({ project, onEdit, isOpen = true }) {
               <button
                 type="button"
                 disabled
-                className="h-10 w-full rounded-md bg-[var(--uf-accent)] px-4 text-sm font-medium text-[var(--uf-accentText)]"
+                className="h-10 w-full rounded-lg bg-[var(--uf-accent)] px-4 text-sm font-medium text-[var(--uf-accentText)]"
               >
                 Submit feedback
               </button>
             </div>
-            <p className={`${typeClass("caption")} text-muted-foreground`}>
-              This preview doesn’t submit feedback.
-            </p>
           </section>
-          </PreviewTabPanel>
-          <PreviewTabPanel value="sdk" active={tab === "sdk"}>
+          </TabsContent>
+          <TabsContent value="sdk" className="m-0">
           <section className="min-w-0 space-y-4">
-            <h3 className={typeClass("title")}>Integration</h3>
-            <p className="text-sm text-muted-foreground">
-              Install SDK {sdkVersion} for the latest widget. This backend requires SDK 2.2.0 or newer.
-              It installs the SDK and mounts the widget for you.
-            </p>
+            <div className="space-y-1">
+              <h3 className="text-sm">Automatic setup</h3>
+              <p className="text-pretty text-[13px] leading-5 text-muted-foreground">Installs SDK {sdkVersion} and mounts the widget. SDK 2.2.0 or newer is required.</p>
+            </div>
             <PackageCommands automatic projectId={project._id} />
-            <p className="text-sm text-muted-foreground">
-              For manual setup, install unified-sdk and add this component once.
-            </p>
+            <div className="space-y-1 border-t border-border pt-6">
+              <h3 className="text-sm">Manual setup</h3>
+              <p className="text-pretty text-[13px] leading-5 text-muted-foreground">Install the package, then add the component once.</p>
+            </div>
             <PackageCommands />
             <CodeBlock
               code={integrationCode({
@@ -99,15 +87,12 @@ export function ProjectPreviewContent({ project, onEdit, isOpen = true }) {
               label="React component"
             />
             <InputCopy
-              className="rounded-md border border-border bg-muted/40 p-3"
               label="Project ID"
               value={project._id}
             />
-
-
           </section>
-          </PreviewTabPanel>
-          <PreviewTabPanel value="api" active={tab === "api"}><ProjectApi project={project} uid={user?.uid} /></PreviewTabPanel>
+          </TabsContent>
+          <TabsContent value="api" className="m-0"><ProjectApi project={project} uid={user?.uid} /></TabsContent>
           </div>
         </Tabs>
     </>
@@ -116,7 +101,7 @@ export function ProjectPreviewContent({ project, onEdit, isOpen = true }) {
 
 export default function ProjectPreview({ isOpen, onClose, project }) {
   return <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="flex h-[min(900px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-md border border-border bg-background p-0 text-foreground sm:max-w-[1060px]" size="xl">
+    <DialogContent className="flex h-[min(900px,calc(100dvh-2rem))] flex-col overflow-hidden bg-background p-0 text-foreground" size="xl">
       <ProjectPreviewContent project={project} isOpen={isOpen} />
     </DialogContent>
   </Dialog>;

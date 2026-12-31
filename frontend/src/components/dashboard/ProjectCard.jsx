@@ -2,61 +2,44 @@ import { useAuth } from "@/hooks/use-auth";
 import { prefetchResource } from "@/lib/resource-cache";
 import { preloadPage } from "@/lib/preload-page";
 import { Link } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { raisedCardSurface } from "@/components/ui/cardStyles";
+import IconButton from "@/components/shared/IconButton";
 
 export default function ProjectCard({ project, onEdit, onDelete, onPreview }) {
   const { user } = useAuth();
-  const prepare = () => { preloadPage(`/project/${project._id}/feedbacks`); void prefetchResource(`/feedback/project/${project._id}`, user?.uid).catch(() => {}); };
+  const prepare = () => {
+    preloadPage(`/project/${project._id}/feedbacks`);
+    void prefetchResource(`/feedback/project/${project._id}`, user?.uid).catch(() => {});
+  };
   const count = project.feedbackCount ?? 0;
   return (
-    <Card
-      className={`${raisedCardSurface} relative flex h-full min-h-36 min-w-0 flex-col p-4 transition-colors hover:border-fluid-accent/50`}
-    >
-      <div className="absolute end-3 top-3 z-10 flex gap-2">
-        <Button
-          variant="secondary"
-          size="icon-compact"
-          onClick={() => onEdit(project)}
-          aria-label={`Edit ${project.name}`}
-          title="Edit project"
-        >
-          <HugeiconsIcon icon={PencilEdit01Icon} size={15} aria-hidden="true" />
-        </Button>
-        <Button
-          variant="destructive"
-          size="icon-compact"
-          onClick={() => onDelete(project)}
-          aria-label={`Delete ${project.name}`}
-          title="Delete project"
-        >
-          <HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" />
-        </Button>
-      </div>
-      <h2 className="pe-20 text-lg leading-7">
+    <article className="relative flex min-h-36 min-w-0 flex-col rounded-xl border border-border bg-card p-4 transition-colors has-[a:hover]:border-foreground/25">
+      <h2 className="text-[15px] leading-6">
         <Link
           to={`/project/${project._id}/feedbacks`}
-          onMouseEnter={prepare}
+          onPointerEnter={prepare}
           onFocus={prepare}
-          className="break-words outline-none focus-visible:underline after:absolute after:inset-0 after:rounded-md"
+          className="break-words outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           {project.name}
         </Link>
       </h2>
       {project.description && (
-        <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+        <p className="mt-1 line-clamp-2 text-pretty text-[13px] leading-5 text-muted-foreground">
           {project.description}
         </p>
       )}
-      <div className="relative z-10 mt-auto flex items-center justify-between gap-3 pt-3">
-        <button type="button" className="h-8 rounded-md border border-dashed border-border bg-transparent px-3 text-xs text-foreground transition-colors duration-200 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none" onClick={() => onPreview(project)}>Preview</button>
-        <span className="rounded-full border border-[#30456d]/40 bg-[#5575b4] px-2.5 py-1 text-xs font-medium tabular-nums text-white">
+      <div className="mt-auto flex min-h-11 items-end justify-between gap-3 pt-3">
+        <p className="pb-1 text-xs tabular-nums text-muted-foreground">
           {count} {count === 1 ? "response" : "responses"}
-        </span>
+        </p>
+        <div className="relative z-10 -mb-1 -me-1 flex items-center gap-0.5">
+          <Button variant="ghost" size="compact" className="h-7 px-2" aria-label={`Preview ${project.name}`} onClick={() => onPreview(project)}>Preview</Button>
+          <IconButton icon={PencilEdit01Icon} label={`Edit ${project.name}`} tooltip="Edit" onClick={() => onEdit(project)} />
+          <IconButton icon={Delete01Icon} variant="destructive-ghost" label={`Delete ${project.name}`} tooltip="Delete" onClick={() => onDelete(project)} />
+        </div>
       </div>
-    </Card>
+    </article>
   );
 }
