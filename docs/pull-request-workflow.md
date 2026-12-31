@@ -12,6 +12,7 @@ workbench issue + acceptance criteria
   -> deterministic patch validation
   -> new branch + draft PR
   -> GitHub review + reported checks
+  -> up to two repairs on the same draft if checks fail
   -> human review + merge
   -> owner marks shipped
   -> existing shipping notifications
@@ -26,7 +27,7 @@ workbench issue + acceptance criteria
 - no file creation, deletion, rename, binary edits or test edits in this first version
 - at most 8 context files, 48 KiB per file, 160 KiB combined, 3 edited files and 120 changed lines
 - a changed base branch or issue requires a fresh assessment
-- a failed GitHub check leaves the draft for human attention. no checks means manual review, never a claim that tests passed
+- a failed GitHub check can trigger one repair per head commit, twice at most per run. no checks means manual review, never a claim that tests passed
 
 ## saved context
 
@@ -45,12 +46,12 @@ you need a GitHub App. repositories can use their existing CI, with no check-nam
 
 1. register a GitHub App with the callback URL `https://YOUR_BACKEND/api/github/callback`. for local work, the callback can use `http://localhost:8000/api/github/callback`.
 2. grant repository permissions: Contents read/write, Pull requests read/write, Checks read-only, Commit statuses read-only, and Metadata read-only. do not request Actions, Administration or Workflows write access.
-3. leave webhooks disabled, this implementation polls GitHub. leave “request user authorization during installation” off, authorization happens separately through our single-use state flow. an optional setup URL can point back to `/dashboard/pull-requests` on the frontend.
+3. polling works with webhooks disabled. optional signed webhooks just schedule an earlier refresh. the worker reads the PR and checks from GitHub before taking action. leave “request user authorization during installation” off, authorization happens separately through our single-use state flow. an optional setup URL can point back to `/dashboard/pull-requests` on the frontend.
 4. generate the app's private key and set `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_APP_CALLBACK_URL` in the backend environment. the PEM key accepts literal `\n` line separators. set `FRONTEND_URL` to the dashboard origin and share `INTEGRATION_ENCRYPTION_KEY` across backend replicas.
 5. keep the existing Groq configuration. new jobs save the configured model so later changes to `GROQ_MODEL` do not silently change a queued run's model.
 6. use a MongoDB replica set, already required by feedback/account deletion. creating a run shares a transactional project lock with deletion. the queue worker starts with the backend, scans every 15 seconds and claims jobs atomically. expired 10-minute leases stop for recovery, they never replay publication automatically.
 7. open **Pull requests** and select a project. install the app using **Install GitHub App**, then choose **Connect GitHub**. choose **All repositories** in GitHub for future projects, or keep existing selections when adding a new repository. after authorization, choose a repository and press **Use repository**. other project connections remain unchanged. **Refresh repositories** updates the available list after GitHub access changes.
-8. existing CI can run on `pull_request` or matching `push` events for `unified/fix-*` branches. Unified observes the checks automatically. failed, skipped or cancelled checks need human attention. a repository without checks goes to manual review, and the UI makes the lack of automated verification explicit.
+8. existing CI can run on `pull_request` or matching `push` events for `unified/fix-*` branches. Unified observes the checks automatically. failed checks can trigger a repair. skipped, cancelled and timed out checks still need human attention. a repository without checks goes to manual review, and the UI makes the lack of automated verification explicit.
 
 OAuth user tokens are used only to prove repository access during connection and are never saved. workers mint short-lived installation tokens scoped to one repository. disconnect removes the connection and cached blobs, and stops status access. it leaves branches, drafts and historical run records intact. uninstall the app in GitHub to revoke its GitHub-side grant as well.
 
@@ -60,7 +61,17 @@ installation callbacks do not consume OAuth state. expired links return to the s
 
 open an issue in the workbench and choose **Assess for a PR**, or pick an issue from the new page. describe the exact behavior you want and how you expect a reviewer to verify the result. assessment selects files at an immutable source commit and explains whether the change fits our limits. successful assessments automatically queue the fix. you can inspect the file paths, hashes and execution trace while it runs. if an unpublished step fails, open its node and choose **Retry this run** to reassess the latest source. publication failures use **Recover publication** to avoid duplicate branches or PRs.
 
-the worker generates one exact patch, checks its scope mechanically, and asks for a separate model preflight review. that review is not a test result. GitHub executes any existing CI after publication. inspect the proposed patch and actual CI output on GitHub before merging - this first version does not repair a failed CI run automatically.
+the worker generates an exact patch, checks its scope mechanically, and asks for a separate model preflight review. that review is not a test result. GitHub executes any existing CI after publication. inspect the proposed patch and actual CI output on GitHub before merging.
+
+## when checks fail
+
+the worker looks at completed failures on the current draft commit. it reads up to three failed checks, including their output titles, summaries, text and up to five annotations each. a failing commit status can supply a description. the worker strips obvious credentials and sends at most 2,400 characters of diagnostics to the model as untrusted data. it never downloads Actions logs or runs customer code. check names are redacted before saving. raw diagnostics stay out of the run history.
+
+the worker replays the saved replacements against the original blobs to reconstruct the current draft. it validates the repair against those files, then checks the whole sequence against the original base and asks for another scope review. the original limits of 3 files, 12 replacements and 120 lines apply across all commits. each repair adds a commit to the same branch with the failed commit as its parent. the worker never force-pushes.
+
+the run list and detail include `repairs`. each entry records the attempt number, failed head, check names, reason, status, proposed commit and creation time. a queued attempt can survive a restart. once work starts, the worker never retries that head. if a push times out, it checks whether the saved commit reached GitHub before reporting a successful push.
+
+a changed issue, base or branch, a PR marked ready for review, a closed or merged PR, missing diagnostics, a rejected patch or an expired repair lease stops automatic repairs. if checks still fail after two repairs, the draft stays open for a person. read the reason in the run history and inspect the latest commit on GitHub.
 
 **Recover publication** reconciles a stopped publication against its deterministic branch name. it reuses a PR that GitHub already created, creates a missing draft only when the branch still points to the exact generated commit, or closes the run when no branch exists. it never force-pushes or deletes a branch. a changed recovery branch needs a human.
 
