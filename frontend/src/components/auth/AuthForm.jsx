@@ -108,11 +108,10 @@ export default function AuthForm({ mode }) {
                   required
                   className="pr-14"
                 />
-                <span className="absolute bottom-1.5 right-1.5">
+                <span className="absolute bottom-1.5 right-1.5 pointer-coarse:bottom-0 pointer-coarse:right-0">
                   <IconButton
                     icon={showPassword ? ViewOffSlashIcon : ViewIcon}
                     label={showPassword ? "Hide password" : "Show password"}
-                    aria-pressed={showPassword}
                     disabled={!!pending}
                     onClick={() => setShowPassword((visible) => !visible)}
                   />
