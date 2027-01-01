@@ -4,8 +4,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, BubbleChatIcon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import Stepper, { Step } from "./Stepper";
 import Field from "./Field";
+import DetailsField from "./DetailsField";
+import ScreenshotField from "./ScreenshotField";
 
-const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, theme, answers, onSubmit, onChange, pending = false, error, subscribed = false, onSubscribedChange, subscriptionEmail = "", onSubscriptionChange }) {
+const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, theme, answers, onSubmit, onChange, pending = false, error, subscribed = false, onSubscribedChange, subscriptionEmail = "", onSubscriptionChange, details, screenshot }) {
   const [fieldError, setFieldError] = useState("");
   const [currentStep, setCurrentStep] = useState(0);
   const instanceId = useId();
@@ -16,7 +18,7 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
   const hasEmailAnswer = formData.fields.some(field => field.type === "email" && typeof answers[field._id] === "string" && answers[field._id].trim());
   function submit(event) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || screenshot?.busy) return;
     if (current.type === "date" && current.required && !answers[current._id]) {
       setFieldError("Choose a date to continue.");
       form.current.getRootNode().getElementById(`${instanceId}-field-${current._id}`)?.focus();
@@ -34,7 +36,7 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
   return <div className="uf-form-content">
     <div className="uf-heading-row">
       <div className="uf-eyebrow"><HugeiconsIcon icon={BubbleChatIcon} size={17} aria-hidden="true" /><span>Feedback</span></div>
-      <button type="button" className="uf-icon-button" onClick={onClose} disabled={pending} aria-label="Close feedback"><HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" /></button>
+      <button type="button" className="uf-icon-button" onClick={onClose} disabled={pending || screenshot?.busy} aria-label="Close feedback"><HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" /></button>
     </div>
     <header className="uf-heading"><h2>{formData.name}</h2><p>Share an idea or report a problem.</p></header>
     <form ref={form} onSubmit={submit}>
@@ -57,10 +59,12 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
           <input className="uf-input" id={`${instanceId}-subscription`} type="email" autoComplete="email" required maxLength={254} value={subscriptionEmail} onChange={event => onSubscriptionChange(event.target.value)} disabled={pending} />
         </div>}
       </div>}
+      {currentStep === total - 1 && screenshot?.enabled && <ScreenshotField screenshot={screenshot} disabled={pending} />}
+      {currentStep === total - 1 && details?.details && <DetailsField details={details.details} included={details.included} onIncludedChange={details.setIncluded} disabled={pending} />}
       {(error || fieldError) && <p role="alert" className="uf-error">{fieldError || error}</p>}
       <footer className="uf-form-footer">
         <button type="button" className="uf-button uf-button-back" disabled={pending} style={{ visibility: currentStep === 0 ? "hidden" : undefined }} onClick={() => { setFieldError(""); setCurrentStep(value => Math.max(0, value - 1)); }}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />Back</button>
-        <button type="submit" disabled={pending} className="uf-button uf-button-primary">
+        <button type="submit" disabled={pending || screenshot?.busy} className="uf-button uf-button-primary">
           {pending ? <><span className="uf-spinner" aria-hidden="true" />Sending…</> : <>{currentStep === total - 1 ? "Send feedback" : "Continue"}<HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" /></>}
         </button>
       </footer>
