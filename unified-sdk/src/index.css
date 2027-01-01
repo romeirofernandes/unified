@@ -33,6 +33,8 @@
 .uf-launcher-surface { background: var(--uf-launcher-bg, var(--uf-accent)); color: var(--uf-launcher-text, var(--uf-accentText)); box-shadow: 0 6px 18px -4px rgb(0 0 0 / .18); }
 .uf-launcher-content { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .unified-feedback-root { --primary: var(--uf-accent); --primary-foreground: var(--uf-accentText); --foreground: var(--uf-text); --background: var(--uf-background); --muted-foreground: var(--uf-muted); --ring: var(--uf-accent); --color-primary: var(--uf-accent); --color-primary-foreground: var(--uf-accentText); --color-foreground: var(--uf-text); --color-background: var(--uf-background); --color-muted-foreground: var(--uf-muted); --color-ring: var(--uf-accent); }
+/* @property defaults do not reach a shadow root, and without this one borders have no style. */
+@layer base { :where(.unified-feedback-root) * { --tw-border-style: solid; } }
 .uf-form-content { padding: 24px; }
 .uf-heading-row, .uf-eyebrow, .uf-question-meta, .uf-form-footer { display: flex; align-items: center; justify-content: space-between; }
 .uf-eyebrow { justify-content: flex-start; gap: 8px; color: var(--uf-muted); font-size: 12px; font-weight: 500; line-height: 20px; }

@@ -29,6 +29,13 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
       form.current.querySelector('[role="radio"]')?.focus();
       return;
     }
+    // Say it in the form's own words and style instead of the browser's bubble.
+    const invalid = [...form.current.querySelectorAll("input, textarea")].find(input => !input.validity.valid);
+    if (invalid) {
+      setFieldError(invalid.validity.valueMissing ? "Add an answer to continue." : invalid.type === "email" ? "Enter a full email address." : "Check this answer.");
+      invalid.focus();
+      return;
+    }
     setFieldError("");
     if (currentStep === total - 1) onSubmit(event);
     else setCurrentStep(value => value + 1);
@@ -39,7 +46,7 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
       <button type="button" className="uf-icon-button" onClick={onClose} disabled={pending || screenshot?.busy} aria-label="Close feedback"><HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" /></button>
     </div>
     <header className="uf-heading"><h2>{formData.name}</h2><p>Share an idea or report a problem.</p></header>
-    <form ref={form} onSubmit={submit}>
+    <form ref={form} noValidate onSubmit={submit}>
       <div className="uf-question-meta"><span>Question {currentStep + 1} of {total}</span><span>{current.required ? "Required" : "Optional"}</span></div>
       <Stepper step={currentStep + 1} indicator="bars" disableStepIndicators showFooter={false} frame={false} theme={theme} width="100%" radius={10}
         style={{ "--stepper-ink": "var(--uf-text)", "--stepper-muted": "var(--uf-muted)", "--stepper-solid": "var(--uf-accent)", "--stepper-solid-ink": "var(--uf-accentText)", "--stepper-track": "var(--uf-border)" }}>
@@ -52,11 +59,11 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
           </div>
         </Step>)}
       </Stepper>
-      {currentStep === total - 1 && formData.shippingUpdatesEnabled && onSubscribedChange && <div className="uf-question">
+      {currentStep === total - 1 && formData.shippingUpdatesEnabled && onSubscribedChange && <div className="uf-question uf-extra">
         <Checkbox formTheme checked={subscribed} onCheckedChange={onSubscribedChange} disabled={pending} label="Email me when my request ships" />
         {subscribed && !hasEmailAnswer && <div>
           <label className="uf-question-label" htmlFor={`${instanceId}-subscription`}>Email for updates</label>
-          <input className="uf-input" id={`${instanceId}-subscription`} type="email" autoComplete="email" required maxLength={254} value={subscriptionEmail} onChange={event => onSubscriptionChange(event.target.value)} disabled={pending} />
+          <input className="uf-input" id={`${instanceId}-subscription`} type="email" autoComplete="email" required maxLength={254} value={subscriptionEmail} onChange={event => { setFieldError(""); onSubscriptionChange(event.target.value); }} disabled={pending} />
         </div>}
       </div>}
       {currentStep === total - 1 && screenshot?.enabled && <ScreenshotField screenshot={screenshot} disabled={pending} />}
