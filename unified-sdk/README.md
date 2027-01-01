@@ -106,7 +106,7 @@ page details, pins and screenshots are off by default. turn each one on separate
 
 **page details** adds the page address (no query string or hash), browser, system, window size, language, your `appVersion` and the last 5 errors. errors come from the window `error` and `unhandledrejection` events only - your console and `fetch` are never patched. emails, tokens and query strings are removed first, and a checkbox leaves all of it out.
 
-**pins** appear on the last step when the project has `capture.pins` enabled. choose "Point at something", then click an element. on touch screens, tap to highlight and tap again or choose Done. use left and right to browse, up and down for parent and child, Enter to pick and Escape to cancel.
+**pins** appear on the last step when the project has `capture.pins` enabled. choose "Point at something", then click an element. on touch screens, tap to highlight and tap again or choose "Pick this". use left and right to browse, up and down for parent and child, Enter to pick and Escape to cancel.
 
 add up to 10 comments of 500 characters each. "What gets sent" shows the element, selector, page without query or hash, location, dimensions and window size. the widget also includes up to three React component names when available and up to 80 characters of public text. it omits text from form controls, editable content, private areas and containers that include them. use `data-unified-private` or `privateSelector` for sensitive content. keep private data out of element IDs, test IDs and page paths.
 

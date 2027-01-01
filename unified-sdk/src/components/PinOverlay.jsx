@@ -163,15 +163,15 @@ export default function PinOverlay({ pins }) {
   const { box, markers, position } = usePositions(pins.entries, target, tools, !!pins.draft);
   return <div className="uf-pin-layer" data-picking={pins.busy || undefined}>
     {box && target && <div className="uf-pin-outline" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
-      {!pins.draft && <span role="status" style={{ top: box.top >= 32 ? -28 : box.height + 4, left: Math.max(0, Math.min(innerWidth - 172, box.left)) - box.left }}>{componentFor(target) || target.localName}</span>}
+      {!pins.draft && <span role="status" style={{ top: box.top >= 32 ? -28 : box.height + 4, left: Math.max(0, Math.min(innerWidth - 172, box.left)) - box.left }}>{componentFor(target).split(" > ").pop() || target.localName}</span>}
     </div>}
     {markers.map((style, i) => style && <span className="uf-pin-number" aria-hidden="true" key={i} style={style}>{i + 1}</span>)}
     {pins.busy && <div ref={tools} role="dialog" aria-label={pins.draft ? "Comment on this element" : "Choose an element"} tabIndex={-1}
       className={`uf-pin-tools ${pins.draft ? "uf-pin-comment" : "uf-pin-bar"}`} style={position}>
       {pins.draft ? <Comment pins={pins} /> : <>
-        <p>Click once or tap twice<span>← → Browse · ↑ ↓ Parent or child · Enter to pick</span></p>
+        <p>{matchMedia("(hover: none)").matches ? "Tap a part, then tap it again" : "Click the part you mean"}<span>Or use the arrow keys, then Enter</span></p>
         <button type="button" className="uf-button uf-button-plain" onClick={pins.cancel}>Cancel</button>
-        <button type="button" className="uf-button uf-button-primary" disabled={!target} onClick={() => pins.pick(target)}>Done</button>
+        <button type="button" className="uf-button uf-button-primary" disabled={!target} onClick={() => pins.pick(target)}>Pick this</button>
       </>}
     </div>}
   </div>;

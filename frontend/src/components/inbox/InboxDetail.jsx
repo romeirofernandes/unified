@@ -11,6 +11,7 @@ import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/u
 import { DatePicker } from "@/components/ui/date-picker";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { daysUntil, dueText, fromDay, toDay } from "@/lib/duration";
+import Pins from "./Pins";
 import Proposal from "./Proposal";
 import ReportContext from "./ReportContext";
 import SimilarAnswers from "./SimilarAnswers";
@@ -84,6 +85,7 @@ export default function InboxDetail({ item, fields, projectId, uid, canEdit = tr
             <blockquote className="max-w-2xl whitespace-pre-wrap break-words font-heading text-xl leading-[1.4] font-semibold tracking-[-0.022em] text-pretty">{primary.value}</blockquote>
           </div> : <p className="text-sm text-muted-foreground">This response has no answers.</p>}
           <div className="max-w-2xl space-y-5">
+            <Pins pins={item.pins} title={primary?.value} />
             <VerdictNote item={item} />
             {item.proposal && <Proposal proposal={item.proposal} onUse={canEdit ? () => onEdit({ note: item.proposal.note }) : undefined} onDismiss={onDismiss} />}
             {state !== "open" && <div className="flex flex-wrap items-center gap-2 text-sm">

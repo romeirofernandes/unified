@@ -161,7 +161,8 @@
 .uf-pin-comment { flex-direction: column; width: 320px; overflow: auto; overscroll-behavior: contain; padding: 14px; overflow-wrap: anywhere; }
 .uf-pin-title { display: flex; gap: 8px; align-items: center; }
 .uf-pin-comment .uf-input { flex: none; height: 88px; resize: vertical; }
-.uf-pin-comment summary { cursor: pointer; padding: 3px 0; }
+.uf-pin-comment summary { width: max-content; cursor: pointer; padding: 3px 0; list-style: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--uf-border); }
+.uf-pin-comment summary::-webkit-details-marker { display: none; }
 @media (max-width: 500px) {
   .uf-pin-bar span { display: none; }
   .uf-pin-comment .uf-input { font-size: 16px; }

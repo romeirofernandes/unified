@@ -382,7 +382,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await start();
     await button("Point at something").tap();
     await page.touchscreen.tap(60, 40);
-    await expect(button("Done")).toBeEnabled();
+    await expect(button("Pick this")).toBeEnabled();
     await shot("pins-phone-" + name);
     await page.touchscreen.tap(60, 40);
     await page.getByRole("textbox", { name: "Pin comment" }).fill("Phone feedback");

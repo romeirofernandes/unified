@@ -34,6 +34,7 @@ export default function FormSection({ project, uid, onSaved }) {
         </div>
         {[
           ["Email when it’s fixed", project.shippingUpdatesEnabled],
+          ["Point at the page", project.capture?.pins],
           ["Page and browser details", project.capture?.details],
           ["Screenshots", project.capture?.screenshot],
         ].map(([label, on]) => <div key={label} className="flex items-center justify-between gap-4 py-3.5 text-sm"><dt>{label}</dt><dd className={on ? "" : "text-muted-foreground"}>{on ? "On" : "Off"}</dd></div>)}
