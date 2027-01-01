@@ -1,3 +1,4 @@
+const { roleOf } = require("./project-access");
 const { canReply } = require("./feedback-subscriptions");
 
 // Removed questions and issue titles derived from free text can contain email too.
@@ -21,8 +22,10 @@ function itemFor(project, row) {
     state: row.outcome.state, note: redact(row.outcome.note), owner: redact(row.outcome.owner),
     decidedAt: row.outcome.decidedAt, notifiedAt: row.outcome.notifiedAt ?? null,
   };
+  // Someone who left keeps their name on old answers, but can no longer be assigned.
+  const owned = row.outcome?.ownerId && roleOf(project, row.outcome.ownerId);
   return { _id: row._id, createdAt: row.timestamp, formAnswers, issues, outcome: outcome ?? null, canReply: canReply(project, row),
-    dueAt: row.outcome?.dueAt ?? null, ownerId: row.outcome?.ownerId ?? null,
+    dueAt: row.outcome?.dueAt ?? null, ownerId: owned ? row.outcome.ownerId : null,
     verdict: row.verdict ? { answer: row.verdict.answer, note: redact(row.verdict.note), at: row.verdict.at } : null,
     proposal: row.proposal ? { state: row.proposal.state, note: redact(row.proposal.note), by: redact(row.proposal.by), at: row.proposal.at } : null,
     context: row.context ?? null, hasScreenshot: row.hasScreenshot === true };

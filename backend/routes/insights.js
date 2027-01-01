@@ -21,7 +21,7 @@ router.use("/:projectId", async (req, res, next) => {
   if (!validId(req.params.projectId)) return res.status(400).json({ message: "Invalid project." });
   const access = accessFilter(req.user.id, req.params.projectId, req.method === "POST" ? "edit" : "view");
   req.project = await Project.findOne(access)
-    .select(req.path === "/health" ? "_id" : "fields shippingUpdatesEnabled +workbenchIssues").lean();
+    .select(req.path === "/health" ? "_id" : "userId members fields shippingUpdatesEnabled +workbenchIssues").lean();
   if (!req.project) return res.status(404).json({ message: "Project not found." });
   next();
 });

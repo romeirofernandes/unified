@@ -228,3 +228,15 @@ test("concurrent acceptances cannot fill the last seat twice", async () => {
   assert.equal(result.members.length, Invite.maxMembers);
   assert.equal(result.invites.length, 1);
 });
+
+test("answers owned by someone who left keep their name and can still be edited", async () => {
+  const Feedback = require("../models/Feedback");
+  const row = await Feedback.create({ projectId: project._id, formAnswers: { [project.fields[0].id]: "Search is slow" } });
+  const path = "/outcomes/" + project.id, body = { state: "planned", note: "Soon", owner: "editor", ownerId: users.editor.id };
+  await call("owner", "PATCH", path + "/" + row.id, 200, body);
+  await call("owner", "DELETE", "/members/" + project.id + "/" + users.editor.id, 200);
+  const [item] = (await call("owner", "GET", path + "?state=planned", 200)).items;
+  assert.equal(item.ownerId, null);
+  assert.equal(item.outcome.owner, "editor");
+  await call("owner", "PATCH", path + "/" + row.id, 200, { ...body, note: "Next week", ownerId: item.ownerId });
+});

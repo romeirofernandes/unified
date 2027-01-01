@@ -34,7 +34,7 @@ async function authenticate(req, res, next) {
   const [user, project] = await Promise.all([
     User.exists({ _id: token.createdBy, deleting: { $ne: true } }),
     Project.findOne(accessFilter(token.createdBy, token.projectId, "edit"))
-      .select("fields shippingUpdatesEnabled workbenchIssues").lean(),
+      .select("userId members fields shippingUpdatesEnabled workbenchIssues").lean(),
   ]);
   if (!user || !project) return reject();
   const now = new Date();
