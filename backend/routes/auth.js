@@ -75,6 +75,20 @@ router.post("/login", async (req, res) => {
   }
 });
 
+// The name teammates see. Sign-in details stay with the identity provider.
+router.patch("/user", async (req, res) => {
+  const value = req.body?.displayName;
+  const displayName = typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}]/gu, "").trim() : null;
+  if (displayName === null || displayName.length > 80) return res.status(400).json({ message: "Use a name of up to 80 characters." });
+  try {
+    const user = await User.findOneAndUpdate({ firebaseUid: req.auth.uid, deleting: { $ne: true } }, { $set: { displayName: displayName || null } }, { new: true });
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json({ displayName: user.displayName });
+  } catch {
+    res.status(500).json({ message: "Could not save your name. Please try again." });
+  }
+});
+
 // Delete user endpoint
 router.delete("/user", async (req, res) => {
   try {

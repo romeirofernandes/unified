@@ -35,7 +35,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ...session, signup, login, loginWithGoogle, logout }),
+    () => ({ ...session, signup, login, loginWithGoogle, logout,
+      updateUser: (change) => setSession((previous) => previous.user ? { ...previous, user: { ...previous.user, ...change } } : previous) }),
     [session],
   );
   return (

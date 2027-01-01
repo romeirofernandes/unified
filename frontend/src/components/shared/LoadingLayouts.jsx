@@ -25,7 +25,7 @@ const routePages = {
   workbench: ["Workbench", "Turn feedback into action. Track your project’s issues through to completion."],
   run: ["Fix pipeline"],
   "pull-requests": ["Pull requests", "Turn a small feedback issue into a draft you can review."],
-  settings: ["Settings", "Manage your account and make the workspace feel like yours."],
+  settings: ["Settings", ""],
   docs: ["Documentation", "Set up the widget, connect your own form, and bring feedback into your workflow."],
 };
 const pickerPages = ["inbox", "answers", "workbench", "integrations", "pull-requests"];
