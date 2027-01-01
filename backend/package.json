@@ -22,7 +22,7 @@
     "nodemon": "^3.1.10"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=20.19 <25"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.3.0"
