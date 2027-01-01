@@ -11,7 +11,7 @@ import ProjectPicker from "@/components/shared/ProjectPicker";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useAuth } from "@/hooks/use-auth";
-import { groupRuns } from "@/lib/pull-request-status";
+import { groupRuns, isReplaced } from "@/lib/pull-request-status";
 
 const panel = "flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card";
 
@@ -52,7 +52,7 @@ function ProjectPullRequests({ project, uid, params, setParams }) {
     </section>
     <section aria-label={composing ? "New fix" : "Selected fix"} className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
       {composing ? <NewFix projectId={project._id} uid={uid} board={board} configured={data.configured} busy={busy} issueId={params.get("issue") || ""} onIssue={(issue) => go({ issue }, { replace: true })} onStarted={(run) => { go({ run: run._id }); reload(); }} onBack={() => go({})} />
-        : selectedId ? <RunDetail key={selectedId} runId={selectedId} projectId={project._id} uid={uid} canEdit={canEdit} refreshList={refreshAll} onBack={() => go({})} />
+        : selectedId ? <RunDetail key={selectedId} runId={selectedId} projectId={project._id} uid={uid} canEdit={canEdit} replaced={isReplaced(runs.find((run) => run._id === selectedId) || {}, runs)} refreshList={refreshAll} onBack={() => go({})} />
           : <div className="flex flex-1 items-center justify-center"><EmptyState title="No fixes yet" description="When someone on the team starts one, you can follow it here." /></div>}
     </section>
     <Dialog open={settings && isOwner} onOpenChange={(open) => { setSettings(open); if (!open && result) setParams((previous) => { const next = new URLSearchParams(previous); next.delete("github"); return next; }, { replace: true }); }}>

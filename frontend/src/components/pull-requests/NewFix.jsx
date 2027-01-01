@@ -29,7 +29,7 @@ export default function NewFix({ projectId, uid, board, configured, busy, issueI
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto max-w-lg px-5 py-8 lg:py-14">
         <h2 className="font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance">What should we fix?</h2>
-        <p className="mt-1.5 text-sm leading-6 text-pretty text-muted-foreground">Pick an issue and say what fixed looks like. We’ll read your code and come back with a plan. Nothing changes on GitHub until you start the fix.</p>
+        <p className="mt-1.5 text-sm leading-6 text-pretty text-muted-foreground">Pick an issue and say what fixed looks like. We’ll read your code, split bigger changes into steps, and open a draft pull request if it’s a good fit. Nothing is merged without you.</p>
         {board.error ? <div className="mt-8"><LoadError onRetry={board.reload}>{board.error}</LoadError></div> : <form onSubmit={assess} className="mt-8 space-y-5">
           <div className="space-y-1.5">
             <p id={selectId} className="text-[13px] leading-5">Issue</p>

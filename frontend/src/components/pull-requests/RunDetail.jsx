@@ -10,7 +10,7 @@ import { useApiResource } from "@/hooks/use-api-resource";
 import { useRunLive } from "@/hooks/use-run-live";
 import { apiRequest } from "@/lib/api";
 import { currentStage, pipelineStates, stageEvents } from "@/lib/fix-pipeline";
-import { activeStatuses, cancellableStatuses, runLabels, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
+import { activeStatuses, cancellableStatuses, replacedLabel, runLabels, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
 import { forgetResourcePrefix } from "@/lib/resource-cache";
 import { traceTools } from "@/lib/trace-tools";
 import RunActivity from "./RunActivity";
@@ -19,7 +19,7 @@ import RunOverview from "./RunOverview";
 import StageTrack from "./StageTrack";
 
 const fallback = {
-  eligible: "It looks small enough to fix. Nothing changes on GitHub until you start.",
+  eligible: "It looks like a good fit. Nothing changes on GitHub until you start.",
   merged: "Once it’s live for your users, mark it shipped and we’ll tell the people who asked.",
 };
 
@@ -30,7 +30,7 @@ function pollEvery(run, live) {
   return ["pending", "failed"].includes(run.notification?.status) ? 15000 : run.evidence?.verdicts?.waiting ? 30000 : 0;
 }
 
-export default function RunDetail({ runId, projectId, uid, canEdit, refreshList, onBack }) {
+export default function RunDetail({ runId, projectId, uid, canEdit, replaced = false, refreshList, onBack }) {
   const path = `/pull-requests/${projectId}/runs/${runId}`;
   const { data: run, loading, error: loadError, reload, setData } = useApiResource(path, uid);
   const [tab, setTab] = useState("overview");
@@ -63,6 +63,7 @@ export default function RunDetail({ runId, projectId, uid, canEdit, refreshList,
   const doing = activeStatuses.includes(status) && traceTools(stageEvents(run, current.id), current.state).findLast((row) => row.state === "running");
   const explanation = doing ? doing.messages.at(-1) : status === "eligible" ? run.assessment?.reason || fallback.eligible : status === "merged" ? fallback.merged : status === "shipped" && run.notification?.message || run.message || current.detail;
   const files = new Set((run.patch || []).map((edit) => edit.path)).size;
+  const label = replaced ? replacedLabel : runLabels[status] || status;
   const yourReview = ["checks_passed", "ready_for_review", "needs_attention"].includes(status);
 
   return <>
@@ -78,8 +79,8 @@ export default function RunDetail({ runId, projectId, uid, canEdit, refreshList,
         <div className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
           <div role="status" className="min-w-0 max-w-xl flex-1 basis-72">
             <AnimatePresence mode="wait" initial={false}>
-              <Motion.div key={runLabels[status]} initial={reduced ? false : { opacity: 0, y: 6, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduced ? undefined : { opacity: 0, y: -6, filter: "blur(4px)" }} transition={{ duration: 0.18 }}>
-                <h2 className={`font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance ${["failed", "needs_attention"].includes(status) ? "text-destructive" : ""}`}>{runLabels[status] || status}</h2>
+              <Motion.div key={label} initial={reduced ? false : { opacity: 0, y: 6, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduced ? undefined : { opacity: 0, y: -6, filter: "blur(4px)" }} transition={{ duration: 0.18 }}>
+                <h2 className={`font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance ${!replaced && ["failed", "needs_attention"].includes(status) ? "text-destructive" : ""}`}>{label}</h2>
               </Motion.div>
             </AnimatePresence>
             <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-pretty text-muted-foreground">{explanation}</p>
@@ -88,7 +89,7 @@ export default function RunDetail({ runId, projectId, uid, canEdit, refreshList,
             {run.prUrl && yourReview && <Button asChild><a href={run.prUrl} target="_blank" rel="noreferrer"><span className="inline-flex items-center gap-1.5">Open PR #{run.prNumber}<HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={1.8} aria-hidden="true" /></span></a></Button>}
             {canEdit && status === "eligible" && <Button loading={pending} onClick={() => act("attempt")}>Start fix</Button>}
             {canEdit && status === "merged" && <Button disabled={pending} onClick={() => setConfirm("shipped")}>Mark shipped</Button>}
-            {canEdit && status === "failed" && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
+            {canEdit && status === "failed" && !replaced && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
           </div>
         </div>
         {error && !confirm && <div className="mt-4"><ErrorMessage>{error}</ErrorMessage></div>}
