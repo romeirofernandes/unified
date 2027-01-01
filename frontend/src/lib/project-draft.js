@@ -18,6 +18,7 @@ export function projectDraftKey({
   theme,
   appearance,
   shippingUpdatesEnabled = false,
+  capture,
   fields,
 }) {
   return JSON.stringify(
@@ -27,6 +28,7 @@ export function projectDraftKey({
       theme,
       appearance,
       shippingUpdatesEnabled,
+      capture,
       fields: serializeFields(fields),
     }),
   );

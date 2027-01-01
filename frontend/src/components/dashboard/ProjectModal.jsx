@@ -34,6 +34,14 @@ const loadVoice = () => import("@/components/projects/VoiceFormBuilder");
 const FormAppearance = lazy(loadAppearance);
 const VoiceFormBuilder = lazy(loadVoice);
 
+function Extra({ label, checked, onChange, disabled, children }) {
+  const helpId = useId();
+  return <div className="space-y-1.5">
+    <Checkbox label={label} checked={checked} onCheckedChange={onChange} disabled={disabled} aria-describedby={helpId} />
+    <p id={helpId} className="text-pretty text-[13px] leading-5 text-muted-foreground">{children}</p>
+  </div>;
+}
+
 export default function ProjectModal({
   isOpen,
   onClose,
@@ -43,9 +51,11 @@ export default function ProjectModal({
   const { resolvedTheme } = useTheme();
   const [previewTheme, setPreviewTheme] = usePreviewTheme(isOpen);
   const formId = useId();
+  const isOwner = !project?.role || project.role === "owner";
   const [step, setStep] = useState(1);
   const [name, setName] = useState(project?.name || "");
   const [shippingUpdatesEnabled, setShippingUpdatesEnabled] = useState(project?.shippingUpdatesEnabled === true);
+  const [capture, setCapture] = useState({ details: project?.capture?.details === true, screenshot: project?.capture?.screenshot === true });
   const [description, setDescription] = useState(project?.description || "");
   const [theme, setTheme] = useState(() =>
     project?.theme || (resolvedTheme === "dark" ? "dark" : "light"),
@@ -73,6 +83,7 @@ export default function ProjectModal({
     theme,
     appearance,
     shippingUpdatesEnabled,
+    capture,
     fields,
   });
   const [initialDraftKey] = useState(() => draftKey);
@@ -120,6 +131,7 @@ export default function ProjectModal({
         theme,
         appearance,
         shippingUpdatesEnabled,
+        capture,
         fields: serializeFields(fields),
       });
       onClose();
@@ -270,10 +282,12 @@ export default function ProjectModal({
                     Add question
                   </span>
                 </Button>
-                <div className="space-y-1.5 border-t border-border pt-5">
-                  <Checkbox label="Offer email updates when requests ship" checked={shippingUpdatesEnabled} onCheckedChange={setShippingUpdatesEnabled} aria-describedby={`${formId}-shipping-help`} />
-                  <p id={`${formId}-shipping-help`} className="text-pretty text-[13px] leading-5 text-muted-foreground">People can opt in when they respond, and get an email when a linked issue is done. Turning this off pauses those emails.</p>
-                </div>
+                <fieldset className="space-y-4 border-t border-border pt-5">
+                  <legend className="sr-only">Extras</legend>
+                  <Extra label="Offer email updates when requests ship" checked={shippingUpdatesEnabled} onChange={setShippingUpdatesEnabled} disabled={!isOwner}>People can opt in when they respond, and get an email when a linked issue is done. Turning this off pauses those emails.</Extra>
+                  <Extra label="Include page and browser details" checked={capture.details} onChange={(details) => setCapture((value) => ({ ...value, details }))}>Adds the page, browser, screen size and recent errors, so you don’t have to ask. People see what is sent.</Extra>
+                  <Extra label="Let people attach a screenshot" checked={capture.screenshot} onChange={(screenshot) => setCapture((value) => ({ ...value, screenshot }))}>Typed text is hidden before the picture leaves their browser. Pictures are deleted after 90 days.</Extra>
+                </fieldset>
               </TabsContent>
               <TabsContent value="3" className="mt-0">
                 {step === 3 && (
