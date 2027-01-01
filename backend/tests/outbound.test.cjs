@@ -242,3 +242,18 @@ test("recap settings and preview belong to owners, test delivery leaves the sche
   assert.deepEqual((await call("")).recap, recap);
   assert.equal((await call("discord", "PUT", { ...discord, disconnect: true })).recap.enabled, false);
 });
+
+test("an expired webhook lease can be reclaimed and a late result cannot overwrite success", async t => {
+  await connect(t);
+  await submit();
+  const now = new Date();
+  let started, finish;
+  const ready = new Promise(resolve => { started = resolve; });
+  const first = processWebhook(now, async () => new Promise(resolve => { finish = resolve; started(); }));
+  await ready;
+  assert.equal(await processWebhook(new Date(+now + 60001), async () => 204), true);
+  finish(500);
+  await first;
+  assert.equal((await call("")).webhook.lastStatus, 204);
+  assert.equal(await processWebhook(new Date(+now + 180000), async () => 500), false);
+});

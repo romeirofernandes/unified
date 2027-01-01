@@ -199,3 +199,15 @@ test("weekly recap mail includes escaped HTML and plain text for the owner", asy
     });
   } finally { delete process.env.RESEND_API_KEY; delete process.env.DIGEST_EMAIL_FROM; }
 });
+
+test("digest preparation omits private fields and never saves raw provider errors", async () => {
+  const fixture = workerFixture({ feedback: [{ _id: "response", formAnswers: { removed: "help hidden@example.com" }, context: { page: "private" } }] });
+  let records;
+  fixture.dependencies.summarizeFeedback = async (_, rows) => {
+    records = rows;
+    throw new Error("delivery failed for hidden@example.com");
+  };
+  await processDigest("project", "slack", fixture.dependencies);
+  assert.deepEqual(records, [{ _id: "response", formAnswers: { removed: "help [email]" } }]);
+  assert.doesNotMatch(JSON.stringify(fixture.writes), /hidden|private/);
+});
