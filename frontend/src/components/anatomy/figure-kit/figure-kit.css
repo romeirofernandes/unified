@@ -270,6 +270,13 @@
   --print: var(--line);
 }
 
+/* the accent is the one part in color, so the eye follows it from drawing to drawing */
+.figure[data-outline] [data-paint="accent"] {
+  --line: var(--ring);
+  --print: var(--ring);
+  --ground: color-mix(in oklab, var(--ring) 18%, var(--background));
+}
+
 /* a figure sets some of its paint inline, so these have to win */
 .figure[data-outline] .figure-svg :is(path, rect, circle, ellipse, line, polygon, polyline):not([data-tube]) {
   stroke: var(--line) !important;
