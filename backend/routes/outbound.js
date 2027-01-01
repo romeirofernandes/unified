@@ -7,6 +7,10 @@ const { encrypt } = require("../services/secret-storage");
 const { destination } = require("../services/webhook-http");
 const { events, enqueue } = require("../services/webhook-worker");
 
+const { weeklyRecap, nextRecap } = require("../services/weekly-recap");
+const { sendRecap } = require("../services/recap-worker");
+const { emailReady } = require("../services/email-transport");
+
 const secret = () => randomBytes(32).toString("base64url");
 const missing = res => res.status(404).json({ message: "Project not found." });
 const invalid = (res, message) => res.status(400).json({ message });
@@ -34,6 +38,37 @@ function claimTest(filter, channel, session) {
 }
 
 module.exports = function outbound(router, publicSettings) {
+  router.get("/:id/recap/preview", own(async (req, res, filter, project) => {
+    res.json(await weeklyRecap(project));
+  }));
+
+  router.put("/:id/recap", own(async (req, res, filter, project) => {
+    const { enabled, day, channels } = req.body || {};
+    if (typeof enabled !== "boolean" || !Number.isInteger(day) || day < 0 || day > 6 ||
+      !unique(channels, ["email", "slack", "discord"]) || (enabled && !channels.length)) {
+      return invalid(res, "Choose a weekday and delivery channels.");
+    }
+    if (enabled && channels.includes("email") && !emailReady()) return res.status(503).json({ message: "Email delivery is not configured." });
+    if (enabled && channels.includes("discord") && !project.discordWebhookEncrypted) return invalid(res, "Connect Discord first.");
+    if (enabled && channels.includes("slack") && !project.slackWebhookEncrypted && !project.slackBotTokenEncrypted) return invalid(res, "Connect Slack first.");
+    const updated = await Project.findOneAndUpdate(filter, {
+      $set: { "notifications.recap.enabled": enabled, "notifications.recap.day": day, "notifications.recap.channels": channels,
+        "notifications.recap.error": "", "notifications.recap.nextRunAt": enabled ? nextRecap(day) : null },
+      $unset: { "notifications.recap.lockToken": 1, "notifications.recap.lockUntil": 1, "notifications.recap.pending": 1 },
+    }, { new: true }).select(connections).lean();
+    if (!updated) return missing(res);
+    res.json(publicSettings(updated, req.user.email));
+  }));
+
+  router.post("/:id/recap/test", own(async (req, res, filter) => {
+    const project = await claimTest(filter, "recap");
+    if (!project) return limited(res);
+    if (!project.notifications?.recap?.channels?.length) return invalid(res, "Save your recap channels first.");
+    const failed = await sendRecap(project, await weeklyRecap(project));
+    if (failed.length) return res.status(502).json({ message: `Could not confirm delivery to ${failed.join(", ")}.` });
+    res.json({ message: "Test recap sent." });
+  }));
+
   router.put("/:id/webhook", own(async (req, res, filter, project) => {
     const { enabled, url, events: selected, disconnect = false } = req.body || {};
     if (typeof disconnect !== "boolean" || (!disconnect && (typeof enabled !== "boolean" || !unique(selected, events) || (enabled && !selected.length)))) {

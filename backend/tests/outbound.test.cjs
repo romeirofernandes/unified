@@ -147,3 +147,98 @@ test("Discord accepts owner connections only and forgets the URL on disconnect",
   assert.equal((await call("discord", "PUT", { ...body, disconnect: true })).discordConnected, false);
   assert.equal(await Project.exists({ _id: project._id, discordWebhookEncrypted: { $exists: true } }), null);
 });
+
+const Feedback = require("../models/Feedback");
+const { weeklyRecap, nextRecap, week } = require("../services/weekly-recap");
+const { processRecap } = require("../services/recap-worker");
+const monday = new Date("2026-11-02T09:00:00Z");
+const ago = days => new Date(+monday - days * 86400000);
+const feedback = (timestamp, extra) => Feedback.create({ projectId: project._id, timestamp, formAnswers: answers, ...extra });
+
+test("recaps use UTC boundaries, preserve reopened history and count old waiting reports", async () => {
+  assert.deepEqual(nextRecap(1, new Date(+monday - 1)), monday);
+  assert.equal(+nextRecap(1, monday), +monday + week);
+  assert.equal(nextRecap(0, monday).toISOString(), "2026-11-08T09:00:00.000Z");
+  await feedback(ago(14));
+  await feedback(ago(7), { outcome: { state: "planned", decidedAt: ago(7), dueAt: ago(1) } });
+  await feedback(ago(4), { history: [{ event: "fixed", at: ago(3) }, { event: "denied", at: ago(2) }], verdict: { answer: "no", at: ago(2) } });
+  await feedback(ago(2), { outcome: { state: "fixed", decidedAt: ago(1) }, verdict: { answer: "yes", at: monday } });
+  await feedback(ago(1), { outcome: { state: "planned", decidedAt: monday, dueAt: new Date("2026-11-02") } });
+  await feedback(monday, { outcome: { state: "declined", decidedAt: monday } });
+  await feedback(new Date(+monday + 1));
+  const { highlights, ...counts } = await weeklyRecap(project, monday);
+  assert.deepEqual(counts, { from: ago(7), to: monday, received: 4, answered: { fixed: 2, planned: 1, declined: 1 },
+    waiting: 2, oldestWaitingDays: 14, confirmed: 1, denied: 1, overdue: 1 });
+  assert.equal(highlights.length, 3);
+  assert.ok(highlights.every(item => item.text === "Search [email]"));
+});
+
+async function schedule(channels) {
+  await Project.updateOne({ _id: project._id }, { $set: { "notifications.recap": { enabled: true, day: 1, channels, nextRunAt: monday } } });
+}
+
+test("empty weeks advance without a send and old waiting feedback alone triggers a recap", async () => {
+  await schedule(["email"]);
+  let sends = 0;
+  const send = async () => { sends++; };
+  await processRecap(project._id, monday, send);
+  assert.equal(sends, 0);
+  const { recap } = await call("");
+  assert.equal(Date.parse(recap.nextRunAt), +monday + week);
+  assert.equal(recap.lastSentAt, null);
+  await feedback(ago(30));
+  await processRecap(project._id, new Date(+monday + week), send);
+  assert.equal(sends, 1);
+});
+
+test("competing workers retry only rejected channels with frozen totals", async () => {
+  await schedule(["email", "discord", "slack"]);
+  await feedback(monday);
+  const sent = [];
+  const send = async input => {
+    sent.push(input);
+    if (input.channel === "discord" && sent.filter(item => item.channel === "discord").length === 1) {
+      throw Object.assign(new Error("private@example.invalid"), { deliveryRejected: true });
+    }
+  };
+  await Promise.all([processRecap(project._id, monday, send), processRecap(project._id, monday, send)]);
+  const { recap } = await call("");
+  assert.equal(recap.error, "Could not confirm delivery to discord.");
+  assert.equal(sent.length, 3);
+  assert.equal(sent.find(item => item.channel === "email").recipient, user.email);
+  await feedback(ago(1));
+  await processRecap(project._id, new Date(recap.nextRunAt), send);
+  assert.deepEqual(sent.map(item => item.channel).sort(), ["discord", "discord", "email", "slack"]);
+  assert.ok(sent.every(item => item.count === 1));
+  assert.equal((await call("")).recap.error, "");
+  await schedule(["email", "discord", "slack"]);
+  await processRecap(project._id, monday, send);
+  assert.equal(sent.length, 4);
+});
+
+test("recap settings and preview belong to owners, test delivery leaves the schedule alone", async t => {
+  const settings = { enabled: true, day: 0, channels: ["discord"] };
+  assert.equal((await call("")).recap.enabled, false);
+  for (const [path, method] of [["recap", "PUT"], ["recap/preview", "GET"], ["recap/test", "POST"]]) {
+    await call(path, method, method === "GET" ? undefined : settings, true, 404);
+  }
+  await call("recap", "PUT", settings, false, 400);
+  await call("recap", "PUT", { ...settings, day: 7 }, false, 400);
+  const discord = { enabled: false, cadence: "daily", webhook: "https://discord.com/api/webhooks/123/private-token" };
+  await call("discord", "PUT", discord);
+  const { recap } = await call("recap", "PUT", settings);
+  await submit();
+  assert.equal((await call("recap/preview")).highlights[0].text, "Search [email]");
+  const local = global.fetch;
+  const sent = [];
+  t.mock.method(global, "fetch", async (url, options) => {
+    if (url.startsWith(base)) return local(url, options);
+    sent.push(JSON.parse(options.body));
+    return { ok: true };
+  });
+  await call("recap/test", "POST");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content, /Test weekly recap/);
+  assert.deepEqual((await call("")).recap, recap);
+  assert.equal((await call("discord", "PUT", { ...discord, disconnect: true })).recap.enabled, false);
+});

@@ -182,3 +182,20 @@ test("Discord rejects lookalikes, disables mentions and bounds escaped content",
     return { ok: true };
   });
 });
+
+test("weekly recap mail includes escaped HTML and plain text for the owner", async () => {
+  process.env.RESEND_API_KEY = "test-key";
+  process.env.DIGEST_EMAIL_FROM = "feedback@example.com";
+  try {
+    await deliverDigest({ project, channel: "email", recipient: "owner@example.invalid", batchId: "week", recap: true,
+      count: 2, summary: { tldr: "Waiting: 2.", features: ["<unsafe>"] } }, async (_, options) => {
+      const body = JSON.parse(options.body);
+      assert.deepEqual(body.to, ["owner@example.invalid"]);
+      assert.match(body.text, /Weekly recap/);
+      assert.match(body.html, /Weekly recap/);
+      assert.match(body.html, /&lt;unsafe&gt;/);
+      assert.doesNotMatch(body.html, /<unsafe>/);
+      return { ok: true };
+    });
+  } finally { delete process.env.RESEND_API_KEY; delete process.env.DIGEST_EMAIL_FROM; }
+});

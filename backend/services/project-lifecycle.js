@@ -87,7 +87,7 @@ async function resetFeedback(filter) {
     await WebhookDelivery.deleteMany({ projectId: project._id }, { session });
     await Screenshot.deleteMany({ projectId: project._id }, { session });
     await Project.updateOne({ _id: project._id, "workbenchIssues.0": { $exists: true } }, { $set: { "workbenchIssues.$[].responseIds": [] } }, { session });
-    const set = {}, unset = {};
+    const set = {}, unset = { "notifications.recap.pending": 1, "notifications.recap.lockToken": 1, "notifications.recap.lockUntil": 1 };
     for (const channel of ["slack", "email", "discord"]) {
       const prefix = `notifications.${channel}`;
       set[`${prefix}.since`] = now;

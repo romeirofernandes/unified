@@ -17,12 +17,17 @@ function publicSettings(project, email) {
   }
   channels.discord = { enabled: false, cadence: "daily", nextRunAt: null, lastSentAt: null, lastCheckedAt: null, lastCount: 0, error: "",
     ...Object.fromEntries(Object.entries(channels.discord).filter(([, value]) => value !== undefined)) };
+  const weekly = project.notifications?.recap || {};
+  const recap = {
+    enabled: !!weekly.enabled, day: weekly.day ?? 1, channels: weekly.channels ?? ["email"],
+    nextRunAt: weekly.nextRunAt || null, lastSentAt: weekly.lastSentAt || null, error: weekly.error || "",
+  };
   const hook = project.notifications?.webhook || {};
   const webhook = {
     enabled: !!hook.enabled, host: hook.host || "", events: hook.events || [],
     lastDeliveredAt: hook.lastDeliveredAt || null, lastStatus: hook.lastStatus ?? null, error: hook.error || "",
   };
-  return { ...channels, discordConnected: !!project.discordWebhookEncrypted, webhook, webhookConnected: !!hook.connection, slackConnected: !!(project.slackWebhookEncrypted || project.slackBotTokenEncrypted), slackCanChooseChannel: !!project.slackBotTokenEncrypted, slackChannelId: project.slackChannelId, slackInstallReady: slackOAuth.configured(), slackWorkspace: project.slackWorkspace, slackChannel: project.slackChannel, emailReady: emailReady(), emailAddress: email };
+  return { ...channels, recap, discordConnected: !!project.discordWebhookEncrypted, webhook, webhookConnected: !!hook.connection, slackConnected: !!(project.slackWebhookEncrypted || project.slackBotTokenEncrypted), slackCanChooseChannel: !!project.slackBotTokenEncrypted, slackChannelId: project.slackChannelId, slackInstallReady: slackOAuth.configured(), slackWorkspace: project.slackWorkspace, slackChannel: project.slackChannel, emailReady: emailReady(), emailAddress: email };
 }
 router.get("/:id", async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -96,7 +101,16 @@ router.put("/:id/:channel", async (req, res) => {
       if (!previous.enabled || !previous.since) set[`${prefix}.since`] = new Date();
       set[`${prefix}.nextRunAt`] = new Date(Date.now() + intervalMs(cadence));
     }
-    const updated = await Project.findOneAndUpdate(owner, { $set: set, $unset: unset }, { new: true, runValidators: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
+    const update = { $set: set, $unset: unset };
+    if (disconnect && channel !== "email") {
+      update.$pull = { "notifications.recap.channels": channel };
+      unset["notifications.recap.lockToken"] = unset["notifications.recap.lockUntil"] = 1;
+      if (project.notifications?.recap?.channels?.every(item => item === channel)) {
+        set["notifications.recap.enabled"] = false;
+        unset["notifications.recap.nextRunAt"] = unset["notifications.recap.pending"] = 1;
+      }
+    }
+    const updated = await Project.findOneAndUpdate(owner, update, { new: true, runValidators: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
     res.json(publicSettings(updated, req.user.email));
   } catch (error) { res.status(error.status || 500).json({ message: error.status ? error.message : "Could not save integration." }); }
 });
