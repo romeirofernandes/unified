@@ -126,6 +126,7 @@ const projectSchema = new mongoose.Schema({
   slackChannelId: String,
   slackBotTokenEncrypted: { type: String, select: false },
   slackWebhookEncrypted: { type: String, select: false },
+  discordWebhookEncrypted: { type: String, select: false },
   webhookUrlEncrypted: { type: String, select: false },
   webhookSecretEncrypted: { type: String, select: false },
   notifications: {
@@ -133,7 +134,10 @@ const projectSchema = new mongoose.Schema({
       enabled: Boolean, host: String, events: [String], connection: String,
       lastDeliveredAt: Date, lastStatus: Number, error: String, testAfter: Date,
     },
-    slack: { type: digestChannelSchema, default: () => ({}) }, email: { type: digestChannelSchema, default: () => ({}) } },
+    discord: { type: digestChannelSchema, default: () => ({}) },
+    slack: { type: digestChannelSchema, default: () => ({}) },
+    email: { type: digestChannelSchema, default: () => ({}) },
+  },
   submissionKeyEncrypted: { type: String, select: false },
   submissionKeyHash: { type: String, select: false },
   fields: { type: [fieldSchema], validate: { validator: (fields) => fields.length > 0, message: "Add at least one question before saving." } },
@@ -152,6 +156,7 @@ projectSchema.index({ userId: 1 });
 projectSchema.index({ "members.userId": 1 });
 projectSchema.index({ slackOAuthStateHash: 1 }, { sparse: true });
 projectSchema.index({ "notifications.slack.enabled": 1, "notifications.slack.nextRunAt": 1 });
+projectSchema.index({ "notifications.discord.enabled": 1, "notifications.discord.nextRunAt": 1 });
 projectSchema.index({ "notifications.email.enabled": 1, "notifications.email.nextRunAt": 1 });
 
 module.exports = mongoose.model("Project", projectSchema);

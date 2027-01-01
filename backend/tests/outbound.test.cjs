@@ -133,3 +133,17 @@ test("two workers share one lease and stop after six attempts with the same even
   assert.equal((await call("")).webhook.lastStatus, 204);
   assert.equal(await processWebhook(now, send), false);
 });
+
+test("Discord accepts owner connections only and forgets the URL on disconnect", async () => {
+  const webhook = "https://discord.com/api/webhooks/123/private-token";
+  const body = { webhook, enabled: true, cadence: "hourly" };
+  await call("discord", "PUT", body, true, 404);
+  await call("discord/test", "POST", {}, true, 404);
+  const saved = await call("discord", "PUT", body);
+  assert.equal(saved.discordConnected, true);
+  assert.equal(saved.discord.cadence, "hourly");
+  assert.doesNotMatch(JSON.stringify(saved), /private-token|Encrypted/);
+  assert.equal(decrypt((await Project.findById(project._id).select("+discordWebhookEncrypted")).discordWebhookEncrypted), webhook);
+  assert.equal((await call("discord", "PUT", { ...body, disconnect: true })).discordConnected, false);
+  assert.equal(await Project.exists({ _id: project._id, discordWebhookEncrypted: { $exists: true } }), null);
+});

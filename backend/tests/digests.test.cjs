@@ -160,3 +160,25 @@ test("transient email rejection retries with the same idempotency key", async ()
     assert.equal(keys[0], keys[1]);
   } finally { delete process.env.RESEND_API_KEY; delete process.env.DIGEST_EMAIL_FROM; }
 });
+
+test("Discord rejects lookalikes, disables mentions and bounds escaped content", async () => {
+  const { validateDiscordWebhook } = require("../services/discord");
+  const url = "https://discord.com/api/webhooks/123/token-ABC_1";
+  assert.equal(validateDiscordWebhook(url), url);
+  assert.ok(validateDiscordWebhook(url.replace("discord.", "discordapp.")));
+  for (const bad of [url + "?x", url + "/extra", url.replace("https", "http"), url.replace("123", "abc"),
+    url.replace("discord.com", "discord.com.example.com"), url.replace("discord.com", "x@discord.com")]) {
+    assert.throws(() => validateDiscordWebhook(bad), { status: 400 });
+  }
+  await deliverDigest({ project: { ...project, discordWebhookEncrypted: encrypt(url) }, channel: "discord", count: 1,
+    summary: { tldr: "**hi** @everyone <@123> hidden@example.com", features: ["x".repeat(3000)] } }, async (target, options) => {
+    assert.equal(target, url);
+    assert.equal(options.redirect, "error");
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body.allowed_mentions, { parse: [] });
+    assert.equal(body.content.length, 2000);
+    assert.ok(body.content.includes("\\*\\*hi\\*\\*"));
+    assert.doesNotMatch(body.content, /hidden/);
+    return { ok: true };
+  });
+});

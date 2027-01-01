@@ -1,3 +1,4 @@
+const { validateDiscordWebhook, discordPayload } = require("./discord");
 const { slackApi } = require("./slack-client");
 const { digestHtml, slackDigest } = require("./digest-format");
 const { emailFrom, emailTransport, emailReady, sendSmtp } = require("./email-transport");
@@ -18,7 +19,10 @@ function digestText({ project, summary, count, test = false }) {
 async function deliverDigest({ project, channel, summary, count, recipient, batchId, test = false }, request = fetch) {
   const text = digestText({ project, summary, count, test });
   let url, body, headers = { "Content-Type": "application/json" };
-  if (channel === "slack") {
+  if (channel === "discord") {
+    url = validateDiscordWebhook(decrypt(project.discordWebhookEncrypted));
+    body = discordPayload(text);
+  } else if (channel === "slack") {
     body = slackDigest({ project, summary, count, test });
     if (project.slackBotTokenEncrypted && project.slackChannelId) {
       const digestId = createHash("sha256").update(batchId || text).digest("hex");
@@ -45,7 +49,7 @@ async function deliverDigest({ project, channel, summary, count, recipient, batc
       await new Promise(resolve => setTimeout(resolve, Math.min(5, Math.max(1, Number.isFinite(seconds) ? seconds : 1)) * 1000));
       continue;
     }
-    throw Object.assign(new Error(`${channel === "slack" ? "Slack" : "Email"} delivery failed (${response.status}). Check the connection and try again.`), { deliveryRejected: response.status < 500 });
+    throw Object.assign(new Error(`${channel === "slack" ? "Slack" : channel === "discord" ? "Discord" : "Email"} delivery failed (${response.status}). Check the connection and try again.`), { deliveryRejected: response.status < 500 });
   }
 }
-module.exports = { validateSlackWebhook, digestText, deliverDigest };
+module.exports = { validateSlackWebhook, validateDiscordWebhook, digestText, deliverDigest };

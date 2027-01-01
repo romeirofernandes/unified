@@ -88,7 +88,7 @@ async function resetFeedback(filter) {
     await Screenshot.deleteMany({ projectId: project._id }, { session });
     await Project.updateOne({ _id: project._id, "workbenchIssues.0": { $exists: true } }, { $set: { "workbenchIssues.$[].responseIds": [] } }, { session });
     const set = {}, unset = {};
-    for (const channel of ["slack", "email"]) {
+    for (const channel of ["slack", "email", "discord"]) {
       const prefix = `notifications.${channel}`;
       set[`${prefix}.since`] = now;
       set[`${prefix}.nextRunAt`] = new Date(now.getTime() + (project.notifications?.[channel]?.cadence === "hourly" ? 3600000 : 86400000));
