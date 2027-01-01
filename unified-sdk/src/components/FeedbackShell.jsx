@@ -6,12 +6,13 @@ import { Delete02Icon } from "@hugeicons/core-free-icons";
 import Checkmark from "../../../shared/controls/checkmark";
 import FeedbackLauncher from "../../../shared/FeedbackLauncher";
 import ReportActions from "./ReportActions";
+import PinOverlay from "./PinOverlay";
 import WidgetPortal from "./WidgetPortal";
 import Disintegrate from "./Disintegrate";
 import { morphTransitions } from "./feedback-motion.mjs";
 
 const spring = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 };
-export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, pending, locked = false, reportUrl, style, children, success, theme, position = "bottom-right", launcher = {}, storageKey }) {
+export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, pending, pins, locked = false, reportUrl, style, children, success, theme, position = "bottom-right", launcher = {}, storageKey }) {
   const reduced = useReducedMotion();
   const dragX = useMotionValue(0), dragY = useMotionValue(0);
   const root = useRef(null), trigger = useRef(null), trash = useRef(null);
@@ -55,7 +56,8 @@ export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, 
   if (phase === "dismissed") return null;
   return <WidgetPortal>
     <div className="unified-feedback-root" data-theme={theme} style={style}>
-      {phase === "visible" && <div ref={root} className={`uf-position ${left ? "uf-position-left" : ""}`}>
+      {open && !success && pins?.enabled && (pins.busy || pins.entries.length > 0) && <PinOverlay pins={pins} />}
+      {phase === "visible" && <div style={pins?.busy ? { visibility: "hidden" } : undefined} ref={root} className={`uf-position ${left ? "uf-position-left" : ""}`}>
         <Motion.div layout initial={false} drag={!open && !pending} dragMomentum={false}
           onDragStart={() => { dragged.current = true; setDragging(true); }}
           onDrag={(_, info) => setOverTrash(isOver(info.point))}

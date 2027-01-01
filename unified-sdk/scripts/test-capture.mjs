@@ -293,6 +293,110 @@ scenarios["unsafe link and cleanup"] = async () => {
     await close();
   };
 
+for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
+  scenarios[`pins, ${name}`] = async () => {
+    const { page, sent, errors, button, start, shot, close } = await open({ engine, theme: engine === chromium ? "light" : "dark", capture: { ...both, pins: true } });
+    await page.evaluate(() => {
+      window.fired = [];
+      for (const type of ["pointerdown", "mousedown", "click", "submit"]) {
+        document.addEventListener(type, event => {
+          if (!event.composedPath().some(node => node.classList?.contains("uf-pin-tools") || node.classList?.contains("uf-position"))) window.fired.push(type);
+        }, true);
+      }
+      document.querySelector("#plain").dataset.testid = "headline";
+      document.querySelector("main").style.minHeight = "650px";
+      document.querySelector("#custom").id = "radix-12345";
+      document.querySelector("#root").append(document.createElement("form"));
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: value => { window.copied = value; } } });
+    });
+    await start();
+    const point = button("Point at something");
+    const comment = page.getByRole("textbox", { name: "Pin comment" });
+    await point.click();
+    assert.equal(await page.evaluate(() => document.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))), false);
+    await page.mouse.move(60, 40);
+    await expect(page.locator(".uf-pin-outline")).toHaveText("App");
+    await shot("pins-" + name + "-hover");
+    await page.mouse.click(60, 40);
+    await comment.fill("Move the heading");
+    await page.locator(".uf-pin-comment summary").click();
+    await shot("pins-" + name + "-comment");
+    await button("Add pin").click();
+    await expect(point).toBeFocused();
+    const marker = page.locator(".uf-pin-layer > .uf-pin-number");
+    await expect(marker).toBeVisible();
+    await page.evaluate(() => window.scrollBy(0, 100));
+    await expect.poll(async () => (await marker.boundingBox()).y).toBe(-88);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await point.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(point).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    const outline = page.locator(".uf-pin-outline");
+    await expect(outline).toHaveCSS("width", "160px");
+    await page.keyboard.press("ArrowUp");
+    await expect(outline).toHaveCSS("width", "1280px");
+    await page.keyboard.press("ArrowDown");
+    await expect(outline).toHaveCSS("width", "160px");
+    await page.keyboard.press("Enter");
+    await expect(comment).toBeFocused();
+    await page.keyboard.type("Second comment");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await button("Edit pin 2").click();
+    await comment.fill("Edited");
+    await button("Save changes").click();
+    await button("Copy").click();
+    assert.match(await page.evaluate(() => window.copied), /Edited/);
+    const positions = await marker.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
+    assert.equal(new Set(positions).size, 2);
+    await shot("pins-" + name + "-list");
+    await button("Remove pin 2").click();
+    for (const y of [100, 160, 220, 280, 340, 400, 460, 520, 580]) {
+      await point.click();
+      await page.mouse.click(60, y);
+      await comment.fill("Check this");
+      await button("Add pin").click();
+    }
+    assert.deepEqual(await page.evaluate(() => window.fired), []);
+    await button("Send feedback").click();
+    await expect(button("Done")).toBeVisible();
+    const [first, ...rest] = sent[0].pins;
+    assert.equal(first.note, "Move the heading");
+    assert.equal(first.text, "Visible page");
+    assert.equal(first.selector, '[data-testid="headline"]');
+    assert.equal(first.page, "http://127.0.0.1:4180/host/deep");
+    assert.equal(rest.length, 9);
+    assert.ok(!rest[5].selector.includes("radix"));
+    assert.equal(await page.evaluate(selector => document.querySelectorAll(selector).length, rest[5].selector), 1);
+    assert.ok(rest.every(pin => pin.text === ""));
+    assert.ok(!JSON.stringify(sent[0]).includes("secret"));
+    assert.deepEqual(errors, []);
+    await close();
+  };
+  scenarios[`pins phone, ${name}`] = async () => {
+    const { page, button, start, shot, close } = await open({ engine, capture: { pins: true }, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await start();
+    await button("Point at something").tap();
+    await page.touchscreen.tap(60, 40);
+    await expect(button("Done")).toBeEnabled();
+    await shot("pins-phone-" + name);
+    await page.touchscreen.tap(60, 40);
+    await page.getByRole("textbox", { name: "Pin comment" }).fill("Phone feedback");
+    await shot("pins-phone-" + name + "-comment");
+    await button("Add pin").tap();
+    await button("Point at something").tap();
+    await page.evaluate(() => window.unmountWidget());
+    await expect(page.locator(".uf-pin-layer")).toHaveCount(0);
+    await page.locator("#input").tap();
+    await expect(page.locator("#input")).toBeFocused();
+    await close();
+  };
+}
+
 const only = process.argv[2];
 const queue = Object.entries(scenarios).filter(([name]) => !only || name.includes(only));
 const failed = [];
