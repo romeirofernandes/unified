@@ -81,7 +81,7 @@ router.patch("/user", async (req, res) => {
   const displayName = typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}]/gu, "").trim() : null;
   if (displayName === null || displayName.length > 80) return res.status(400).json({ message: "Use a name of up to 80 characters." });
   try {
-    const user = await User.findOneAndUpdate({ firebaseUid: req.auth.uid, deleting: { $ne: true } }, { $set: { displayName: displayName || null } }, { new: true });
+    const user = await User.findOneAndUpdate({ firebaseUid: req.auth.uid, deleting: { $ne: true } }, { $set: { displayName: displayName || null } }, { returnDocument: "after" });
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json({ displayName: user.displayName });
   } catch {

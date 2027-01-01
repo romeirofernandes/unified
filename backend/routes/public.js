@@ -76,7 +76,7 @@ router.post("/:slug/items/:id/vote", async (req, res) => {
     if (Boolean(await Vote.exists(key).session(session)) === voted) return { votes: item.votes, voted };
     // Write the item first. Concurrent changes conflict here and retry before
     // reaching the unique vote index, including two votes by the same visitor.
-    const updated = await Item.findByIdAndUpdate(id, { $inc: { votes: voted ? 1 : -1 } }, { session, new: true });
+    const updated = await Item.findByIdAndUpdate(id, { $inc: { votes: voted ? 1 : -1 } }, { session, returnDocument: "after" });
     if (voted) await Vote.create([{ ...key, projectId }], { session });
     else await Vote.deleteOne(key, { session });
     return { votes: updated.votes, voted };

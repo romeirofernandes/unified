@@ -59,7 +59,7 @@ router.post("/:token/verdict", async (req, res) => {
     $set: { verdict: { answer: fixed ? "yes" : "no", note: entry.note, at }, outcomeNotify: false },
     ...(!fixed && { $unset: { outcome: 1 } }),
     $push: { history: { $each: [entry], $slice: -50 } },
-  }, { new: true, runValidators: true, session }).lean());
+  }, { returnDocument: "after", runValidators: true, session }).lean());
   if (!row) return await Feedback.exists({ _id, projectId }) ? conflict(res) : missing(res);
   res.json(report(req.project, row));
 });

@@ -30,7 +30,7 @@ function createRouter(overrides = {}) {
         if (!pending) return back("expired");
         return res.redirect(d.github.authorization(req.query.state).url);
       }
-      connection = await d.Connection.findOneAndUpdate({ stateHash: hash, stateUntil: { $gt: new Date() } }, { $unset: { stateHash: 1, stateUntil: 1 }, $set: { returnStateHash: hash, returnStateUntil: new Date(Date.now() + 10 * 60000), returnStateResult: "pending" } }, { new: false }).select("+pendingRepository +pendingCheck").lean();
+      connection = await d.Connection.findOneAndUpdate({ stateHash: hash, stateUntil: { $gt: new Date() } }, { $unset: { stateHash: 1, stateUntil: 1 }, $set: { returnStateHash: hash, returnStateUntil: new Date(Date.now() + 10 * 60000), returnStateResult: "pending" } }, { returnDocument: "before" }).select("+pendingRepository +pendingCheck").lean();
       if (!connection) {
         const previous = await d.Connection.findOne({ returnStateHash: hash, returnStateUntil: { $gt: new Date() } }).select("+returnStateResult").lean();
         const expired = previous || await d.Connection.findOne({ stateHash: hash }).lean();

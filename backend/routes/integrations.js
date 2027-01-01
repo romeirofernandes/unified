@@ -110,7 +110,7 @@ router.put("/:id/:channel", async (req, res) => {
         unset["notifications.recap.nextRunAt"] = unset["notifications.recap.pending"] = 1;
       }
     }
-    const updated = await Project.findOneAndUpdate(owner, update, { new: true, runValidators: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
+    const updated = await Project.findOneAndUpdate(owner, update, { returnDocument: "after", runValidators: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
     res.json(publicSettings(updated, req.user.email));
   } catch (error) { res.status(error.status || 500).json({ message: error.status ? error.message : "Could not save integration." }); }
 });
@@ -125,7 +125,7 @@ router.post("/:id/:channel/test", async (req, res) => {
     if (channel === "discord" && !existing.discordWebhookEncrypted) return res.status(400).json({ message: "Save a Discord connection first." });
     if (channel === "slack" && !existing.slackWebhookEncrypted && !existing.slackBotTokenEncrypted) return res.status(400).json({ message: "Save a Slack connection first." });
     if (channel === "email" && !emailReady()) return res.status(503).json({ message: "Email delivery is not configured on the server." });
-    const project = await Project.findOneAndUpdate({ ...owner, $or: [{ [`${prefix}.testAfter`]: null }, { [`${prefix}.testAfter`]: { $lte: new Date() } }] }, { $set: { [`${prefix}.testAfter`]: new Date(Date.now() + 60000) } }, { new: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
+    const project = await Project.findOneAndUpdate({ ...owner, $or: [{ [`${prefix}.testAfter`]: null }, { [`${prefix}.testAfter`]: { $lte: new Date() } }] }, { $set: { [`${prefix}.testAfter`]: new Date(Date.now() + 60000) } }, { returnDocument: "after" }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
     if (!project) return res.status(429).json({ message: "Wait a minute before sending another test." });
     await deliverDigest({ project, channel, count: 3, recipient: req.user.email, test: true, batchId: randomUUID(), summary: { tldr: "This is a sample digest. Your real digests will summarize new feedback for this project.", features: ["Review recurring requests", "Identify issues worth addressing"] } });
     res.json({ message: "Test digest sent. Check your destination." });

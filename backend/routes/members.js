@@ -58,7 +58,7 @@ router.post("/:projectId/invites", async (req, res) => {
     const expiresAt = new Date(createdAt.getTime() + 7 * 86400000);
     return Invite.findOneAndUpdate({ projectId: project._id, email }, {
       $set: { invitedBy: project.userId, tokenHash, role, createdAt, expiresAt },
-    }, { session, upsert: true, new: true }).select(inviteFields).lean();
+    }, { session, upsert: true, returnDocument: "after" }).select(inviteFields).lean();
   });
   if (!invite) return missing(res);
   const url = `${(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "")}/invite/${token}`;

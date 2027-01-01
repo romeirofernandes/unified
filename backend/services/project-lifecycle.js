@@ -33,7 +33,7 @@ async function submitFeedback(filter, answers, subscriptionEmail, report) {
   subscriptionEmail = require("./feedback-subscriptions").validateSubscription(subscriptionEmail);
   const save = queue => mongoose.connection.transaction(async (session) => {
     // Both submission and deletion write this document, forcing one to retry.
-    const project = await Project.findOneAndUpdate(filter, { $inc: { writeVersion: 1 } }, { new: true, session });
+    const project = await Project.findOneAndUpdate(filter, { $inc: { writeVersion: 1 } }, { returnDocument: "after", session });
     if (!project) throw unavailable();
     await lockOwner(project.userId, session);
     const formAnswers = validateAnswers(project.fields, answers);
@@ -83,7 +83,7 @@ async function resetFeedback(filter) {
       $inc: { writeVersion: 1, feedbackGeneration: 1 },
       $set: { feedbackSummary: null },
       $unset: { summaryLock: 1, summaryLockUntil: 1 },
-    }, { new: true, session });
+    }, { returnDocument: "after", session });
     if (!project) throw unavailable();
     await lockOwner(project.userId, session);
     await require("./public-page").clearQuotes(project._id, session);
@@ -105,7 +105,7 @@ async function resetFeedback(filter) {
   });
 }
 async function deleteAccount(uid, idToken, removeIdentity = require("./firebase-identity").deleteIdentity) {
-  const user = await User.findOneAndUpdate({ firebaseUid: uid }, { $set: { deleting: true } }, { new: true });
+  const user = await User.findOneAndUpdate({ firebaseUid: uid }, { $set: { deleting: true } }, { returnDocument: "after" });
   if (user) {
     const projects = await Project.find({ userId: user._id }).select("_id").lean();
     for (const project of projects) await deleteProject({ _id: project._id, userId: user._id });

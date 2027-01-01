@@ -12,7 +12,7 @@ router.get("/callback", async (req, res) => {
   let project;
   try {
     // Consume a short-lived, single-use state bound to the authorized project.
-    project = await Project.findOneAndUpdate({ slackOAuthStateHash: stateHash(req.query.state), slackOAuthStateUntil: { $gt: new Date() } }, { $unset: { slackOAuthStateHash: 1, slackOAuthStateUntil: 1 } }, { new: true }).lean();
+    project = await Project.findOneAndUpdate({ slackOAuthStateHash: stateHash(req.query.state), slackOAuthStateUntil: { $gt: new Date() } }, { $unset: { slackOAuthStateHash: 1, slackOAuthStateUntil: 1 } }, { returnDocument: "after" }).lean();
     if (!project) return res.status(400).send("This Slack installation link is invalid or expired. Please start again in Integrations.");
     const destination = new URL("/dashboard/integrations", process.env.FRONTEND_URL || "http://localhost:5173");
     destination.searchParams.set("project", String(project._id));

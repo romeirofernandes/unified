@@ -61,7 +61,7 @@ function createRouter(overrides = {}) {
     const connection = await mongoose.connection.transaction(async session => {
       const project = await d.Project.findOneAndUpdate(accessFilter(req.user.id, req.project._id, "own"), { $inc: { writeVersion: 1 } }, { session });
       if (!project) throw fail("Project not found.", 404);
-      return d.Connection.findOneAndUpdate(owner(req), { $set: value }, { new: true, upsert: true, session });
+      return d.Connection.findOneAndUpdate(owner(req), { $set: value }, { returnDocument: "after", upsert: true, session });
     });
     res.json({ repository: connection.repository });
   }));

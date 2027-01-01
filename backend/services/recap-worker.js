@@ -33,7 +33,7 @@ async function processRecap(id, now = new Date(), send = deliverDigest) {
     _id: id, "notifications.recap.enabled": true, "notifications.recap.nextRunAt": { $lte: now },
     $or: [{ "notifications.recap.lockUntil": null }, { "notifications.recap.lockUntil": { $lte: now } }],
   }, { $set: { "notifications.recap.lockToken": token, "notifications.recap.lockUntil": new Date(+now + 120000) } },
-  { new: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
+  { returnDocument: "after" }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
   if (!project) return;
   const lease = { _id: id, "notifications.recap.lockToken": token };
   const state = project.notifications.recap;

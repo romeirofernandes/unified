@@ -44,7 +44,7 @@ async function processWebhook(now = new Date(), send = postWebhook) {
   const row = await Delivery.findOneAndUpdate({
     nextRunAt: { $lte: now }, attempts: { $lt: 6 }, expiresAt: { $gt: now },
   }, { $set: { lockToken, nextRunAt: new Date(+now + 60000) }, $inc: { attempts: 1 } },
-  { sort: { nextRunAt: 1 }, new: true }).lean();
+  { sort: { nextRunAt: 1 }, returnDocument: "after" }).lean();
   if (!row) return false;
   const owner = { _id: row._id, lockToken };
   const filter = { _id: row.projectId, "notifications.webhook.connection": row.connection };

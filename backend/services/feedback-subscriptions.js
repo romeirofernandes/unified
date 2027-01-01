@@ -76,7 +76,7 @@ async function ship(project, response, issues, send, manual) {
   }
   if (reservation.$set && project.notifications?.webhook?.enabled) {
     const reserved = await require("./webhook-worker").withWebhook(project, "feedback.answered", session =>
-      Feedback.findOneAndUpdate({ ...filter, ...eligible }, reservation, { session, new: true }).lean());
+      Feedback.findOneAndUpdate({ ...filter, ...eligible }, reservation, { session, returnDocument: "after" }).lean());
     if (!reserved) return "skipped";
   } else if (!(await Feedback.updateOne({ ...filter, ...eligible }, reservation)).modifiedCount) return "skipped";
   const suffix = round > 1 ? `:${round}` : "";

@@ -319,7 +319,7 @@ const due = () => ({ $or: [{ resumeAt: null }, { resumeAt: { $lte: new Date() } 
 async function processRun(id, overrides = {}) {
   const d = deps(overrides);
   const token = randomUUID();
-  const run = await d.Run.findOneAndUpdate({ _id: id, status: { $in: ["queued", "queued_fix"] }, active: true, ...due() }, { $set: { status: "assessing", leaseToken: token, leaseUntil: new Date(Date.now() + 10 * 60000) } }, { new: false }).select("+installationId +testLocation +progress").lean();
+  const run = await d.Run.findOneAndUpdate({ _id: id, status: { $in: ["queued", "queued_fix"] }, active: true, ...due() }, { $set: { status: "assessing", leaseToken: token, leaseUntil: new Date(Date.now() + 10 * 60000) } }, { returnDocument: "before" }).select("+installationId +testLocation +progress").lean();
   if (!run) return;
   const filter = { _id: id, leaseToken: token, active: true, get leaseUntil() { return { $gt: new Date() }; } };
   const stop = heartbeat(d, () => ({ ...filter }));
@@ -421,7 +421,7 @@ async function processRepair(id, overrides = {}) {
   const run = await d.Run.findOneAndUpdate(
     { _id: id, active: true, status: "awaiting_checks", "repairs.status": "queued", ...due() },
     { $set: { "repairs.$.status": "repairing", leaseToken: token, leaseUntil: new Date(Date.now() + 600000) } },
-    { new: true },
+    { returnDocument: "after" },
   ).select("+installationId +takeoverReason +repairRefreshes +proof").lean();
   if (!run) return;
   const index = run.repairs.length - 1;
@@ -686,7 +686,7 @@ async function recoverRun(id, overrides = {}) {
   const token = randomUUID();
   const pending = await d.Run.findOne({ _id: id, status: "failed", active: false, proof: { $exists: true }, prNumber: { $exists: false } }).select("+proof +installationId +takeoverReason +progress").lean();
   if (pending) return continueProof(pending, d);
-  const run = await d.Run.findOneAndUpdate({ _id: id, status: "failed", active: false, branch: { $exists: true } }, { $set: { active: true, status: "publishing", leaseToken: token, leaseUntil: new Date(Date.now() + 10 * 60000) } }, { new: false }).select("+installationId").lean();
+  const run = await d.Run.findOneAndUpdate({ _id: id, status: "failed", active: false, branch: { $exists: true } }, { $set: { active: true, status: "publishing", leaseToken: token, leaseUntil: new Date(Date.now() + 10 * 60000) } }, { returnDocument: "before" }).select("+installationId").lean();
   if (!run) throw fail("Only a failed publication can be recovered.", 409);
   const filter = { _id: id, active: true, leaseToken: token };
   try {
@@ -726,7 +726,7 @@ async function markShipped(run, overrides = {}) {
   await syncRun(run._id, overrides);
   const latest = await d.Run.findById(run._id).lean();
   if (latest?.status !== "merged") throw fail("Only a merged PR can be marked shipped. Release the fix first, then try again.", 409);
-  const project = await d.Project.findOneAndUpdate({ _id: run.projectId, userId: run.userId, workbenchIssues: { $elemMatch: { _id: run.issueId, deleted: false, title: run.issue.title, description: { $in: run.issue.description ? [run.issue.description] : ["", null] } } } }, { $set: { "workbenchIssues.$.status": "done" } }, { new: true });
+  const project = await d.Project.findOneAndUpdate({ _id: run.projectId, userId: run.userId, workbenchIssues: { $elemMatch: { _id: run.issueId, deleted: false, title: run.issue.title, description: { $in: run.issue.description ? [run.issue.description] : ["", null] } } } }, { $set: { "workbenchIssues.$.status": "done" } }, { returnDocument: "after" });
   if (!project) throw fail("The linked issue changed or was removed. Review it in the workbench before marking it done.", 409);
   await event(d, { _id: run._id, status: "merged" }, "shipped", "Marked shipped. Existing opt-in shipping notifications will process this issue.", { active: false, shippedAt: new Date() });
 }
