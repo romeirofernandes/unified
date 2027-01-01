@@ -47,6 +47,7 @@ app.use("/api/slack", require("./routes/slack"));
 app.use("/api/github", require("./routes/github"));
 app.use("/api/pull-requests", authMiddleware, require("./routes/pull-requests"));
 app.use("/api/integrations", authMiddleware, require("./routes/integrations"));
+app.use("/api/public-page", authMiddleware, require("./routes/public-page"));
 app.use("/api/workbench", authMiddleware, require("./routes/workbench"));
 app.use("/api/projects", authMiddleware, projectRoutes);
 app.use("/api/outcomes", authMiddleware, require("./routes/outcomes"));
