@@ -28,7 +28,7 @@ function itemFor(project, row) {
     dueAt: row.outcome?.dueAt ?? null, ownerId: owned ? row.outcome.ownerId : null,
     verdict: row.verdict ? { answer: row.verdict.answer, note: redact(row.verdict.note), at: row.verdict.at } : null,
     proposal: row.proposal ? { state: row.proposal.state, note: redact(row.proposal.note), by: redact(row.proposal.by), at: row.proposal.at } : null,
-    context: row.context ?? null, hasScreenshot: row.hasScreenshot === true };
+    pins: row.pins ?? [], context: row.context ?? null, hasScreenshot: row.hasScreenshot === true };
 }
 
 module.exports = { itemFor, redact };

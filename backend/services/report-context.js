@@ -2,8 +2,8 @@ const { redact } = require("./feedback-item");
 
 function captureSettings(value = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
-      Object.entries(value).some(([key, flag]) => !["details", "screenshot"].includes(key) || typeof flag !== "boolean")) {
-    throw Object.assign(new Error("Use true or false for details and screenshot capture."), { status: 400 });
+      Object.entries(value).some(([key, flag]) => !["details", "screenshot", "pins"].includes(key) || typeof flag !== "boolean")) {
+    throw Object.assign(new Error("Use true or false for details, screenshots and pins."), { status: 400 });
   }
   return value;
 }
@@ -80,4 +80,4 @@ function readScreenshot(value) {
   return { contentType, bytes };
 }
 
-module.exports = { captureSettings, cleanContext, readScreenshot };
+module.exports = { captureSettings, pageUrl, cleanContext, readScreenshot };

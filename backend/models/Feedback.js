@@ -62,6 +62,11 @@ const feedbackSchema = new mongoose.Schema({
   history: { type: [historySchema], default: undefined },
   // How many times a fix has been announced, so a second fix can be announced again.
   fixRound: { type: Number, default: 0 },
+  pins: [{
+    note: String, selector: String, component: String, element: String, text: String, page: String,
+    rect: { x: Number, y: Number, width: Number, height: Number },
+    viewport: { width: Number, height: Number },
+  }],
   context: contextSchema,
   hasScreenshot: { type: Boolean, default: undefined },
   // Keep the choice when reopening removes the outcome. Missing means untouched.

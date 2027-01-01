@@ -75,7 +75,7 @@ async function fixture(capture) {
 test("capture defaults off and partial changes preserve the other flag", async () => {
   const { id, project, formAnswers } = await fixture();
   const settings = async () => (await (await request("/widget/" + id)).json()).capture;
-  assert.deepEqual(await settings(), { details: false, screenshot: false });
+  assert.deepEqual(await settings(), { pins: false, details: false, screenshot: false });
   const response = await request("/widget/" + id, { formAnswers, context, screenshot });
   assert.equal(response.status, 201);
   const row = await Feedback.findById((await response.json()).id).lean();
@@ -85,7 +85,7 @@ test("capture defaults off and partial changes preserve the other flag", async (
   for (const capture of [{ details: true }, { screenshot: true }]) {
     assert.equal((await request("/projects/" + id, { ...form, fields: project.fields, capture }, owner, "PUT")).status, 200);
   }
-  assert.deepEqual(await settings(), { details: true, screenshot: true });
+  assert.deepEqual(await settings(), { pins: false, details: true, screenshot: true });
 });
 
 test("both APIs accept large images, restrict reads to the project and enforce expiry", async () => {
@@ -164,4 +164,24 @@ test("a picture that can't be stored never costs the feedback", async t => {
   assert.equal(row.hasScreenshot, false);
   assert.equal(row.context.errors[0].message, "Error");
   assert.equal(await Screenshot.countDocuments({ _id: feedback._id }), 0);
+});
+
+test("both submission routes keep valid pins only when enabled", async () => {
+  const pin = { note: "Try this", selector: "#pay", element: "button", page: "https://example.com/pay?q=test",
+    rect: { x: -1, y: 2, width: 100, height: 45 }, viewport: { width: 400, height: 800 } };
+  for (const pins of [false, true]) {
+    const { id, formAnswers } = await fixture({ pins });
+    assert.equal((await (await request("/widget/" + id)).json()).capture.pins, pins);
+    for (const route of ["widget", "submissions"]) {
+      const response = await request("/" + route + "/" + id, { formAnswers, pins: [null, {}, pin] });
+      assert.equal(response.status, 201);
+      const row = await Feedback.findById((await response.json()).id).lean();
+      assert.deepEqual(row.formAnswers, formAnswers);
+      assert.equal(row.pins.length, Number(pins));
+      if (pins) {
+        assert.ok(row.pins[0]._id);
+        assert.equal(row.pins[0].page, "https://example.com/pay");
+      }
+    }
+  }
 });
