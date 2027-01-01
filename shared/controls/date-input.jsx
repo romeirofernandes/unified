@@ -114,7 +114,6 @@ export function DateInput({
                   }
                   visibleCount={5}
                   itemHeight={30}
-                  sound={false}
                   aria-label={`${label}: ${title}`}
                   className="w-full rounded-md border-0 bg-transparent text-sm"
                 />
