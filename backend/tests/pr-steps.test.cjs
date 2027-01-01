@@ -204,3 +204,22 @@ for (const change of ["", "base", "ref"]) test(`recovering a draft that never op
   const issue = (await Project.findById(project.id).select("+workbenchIssues")).workbenchIssues[0];
   assert.equal(issue.status, change ? "todo" : "in_progress");
 });
+
+test("a lease lost after saving a commit resumes the chain without repeating review or publication", async () => {
+  const { id, d, state, read } = await fixture();
+  const intercepted = Object.create(Run);
+  intercepted.updateOne = async (filter, update, options) => {
+    const result = await Run.updateOne(filter, update, options);
+    if (update.$set?.steps?.[0]?.commitSha) await Run.updateOne({ _id: id }, { leaseUntil: new Date(0) });
+    return result;
+  };
+  await workflow.processRun(id, { ...d, Run: intercepted });
+  assert.equal(state.commits.length, 1);
+  assert.ok(!state.ref);
+  const count = state.requests.length;
+  await workflow.tick(d);
+  assert.equal((await read()).status, "awaiting_checks");
+  assert.equal(state.requests.length, count);
+  assert.deepEqual(state.commits.map(commit => commit.parents[0]), ["base", "head1", "head2"]);
+  assert.equal(state.ref, "head3");
+});

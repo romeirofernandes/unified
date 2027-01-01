@@ -7,7 +7,7 @@ workbench issue + acceptance criteria
   -> repository tree at an immutable commit
   -> select and cache relevant files by blob SHA
   -> assess scope and plan 1 to 6 steps
-  -> owner chooses attempt
+  -> queue a suitable plan automatically
   -> exact replacements and a review for each step
   -> one more review of the whole change
   -> deterministic patch validation

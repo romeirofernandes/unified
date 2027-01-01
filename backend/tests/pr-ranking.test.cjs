@@ -45,3 +45,18 @@ test("plans reject unselected paths, tests, excess steps and more than twelve di
   const add = plan([step]).files.at(-1);
   assert.equal(applyPatch([{ ...add, content: "" }], [{ path: add.path, before: "", after: "export default 1" }])[0].content, "export default 1");
 });
+
+test("request fitting uses line ranges and measures the serialized UTF-8 prompt", () => {
+  const { fitRequest } = require("../services/pr-prompt");
+  const file = { path: "src/PricingCard.jsx", content: 'import "./a.css"\n' + "// résumé\n".repeat(9000) + "function PricingCard() {\nreturn null\n}" };
+  for (const [model, limit] of [["qwen/qwen3.8-27b", 30000], ["other", 22000]]) {
+    const options = { maxTokens: 2000, messages: [{ content: "system" }, { content: JSON.stringify({ ...run, files: [file] }) }] };
+    fitRequest(options, model, run.pins);
+    assert.ok(Buffer.byteLength(JSON.stringify(options.messages)) <= limit);
+    const [source] = JSON.parse(options.messages[1].content).files;
+    assert.equal(source.content, undefined);
+    assert.match(source.excerpts[0].content, /import/);
+    assert.equal(source.excerpts.at(-1).endLine, 9004);
+    assert.match(source.excerpts.at(-1).content, /PricingCard/);
+  }
+});
