@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, GithubIcon, Settings01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
+import GithubMark from "@/components/shared/GithubMark";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { groupRuns, runLabels } from "@/lib/pull-request-status";
@@ -12,7 +13,7 @@ function Dot({ group, status }) {
 }
 
 export default function RunList({ runs, selectedId, explicit, composing, canCreate, connection, onRepository, onCreate, onSelect }) {
-  const repository = <><HugeiconsIcon icon={GithubIcon} size={16} strokeWidth={1.6} className="shrink-0" aria-hidden="true" /><span className="truncate">{connection.repository}</span></>;
+  const repository = <><GithubMark /><span className="truncate">{connection.repository}</span></>;
   return <>
     <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border ps-2 pe-2">
       {onRepository ? <Button variant="ghost" className="min-w-0 shrink px-2.5" aria-label={`Repository settings, ${connection.repository}`} onClick={onRepository}><span className="flex min-w-0 items-center gap-2 font-normal">{repository}<HugeiconsIcon icon={Settings01Icon} size={14} strokeWidth={1.6} className="shrink-0 text-muted-foreground" aria-hidden="true" /></span></Button>
