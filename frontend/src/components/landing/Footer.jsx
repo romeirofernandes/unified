@@ -7,6 +7,18 @@ import { tactileButtonBase, tactilePrimaryButton } from "./buttonStyles";
 
 const linkClass = "py-2 text-inherit no-underline transition-colors duration-150 hover:text-foreground";
 
+export function FooterBar() {
+  return <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-6 text-sm text-muted-foreground sm:px-8">
+    <Brand />
+    <nav className="flex items-center gap-5" aria-label="Footer navigation">
+      <Link className={linkClass} to="/docs">Docs</Link>
+      <Link className={linkClass} to="/privacy">Privacy</Link>
+      <a className={linkClass} href="https://www.npmjs.com/package/unified-sdk" target="_blank" rel="noreferrer">npm</a>
+      <span className="tabular-nums">© {new Date().getFullYear()} unified</span>
+    </nav>
+  </div>;
+}
+
 export default function Footer() {
   const { user } = useAuth();
   return (
@@ -20,14 +32,7 @@ export default function Footer() {
         <Drawing figure="computer" prompt="Did anyone read this?" answer="Yes. It’s fixed, and thank you for telling us." brand="unified" className="mx-auto mt-12 mb-16 w-full max-w-[520px]" />
       </section>
       <div className="rule" />
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-6 text-sm text-muted-foreground sm:px-8">
-        <Brand />
-        <nav className="flex items-center gap-5" aria-label="Footer navigation">
-          <Link className={linkClass} to="/docs">Docs</Link>
-          <a className={linkClass} href="https://www.npmjs.com/package/unified-sdk" target="_blank" rel="noreferrer">npm</a>
-          <span className="tabular-nums">© {new Date().getFullYear()} unified</span>
-        </nav>
-      </div>
+      <FooterBar />
     </footer>
   );
 }

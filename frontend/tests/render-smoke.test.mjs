@@ -33,6 +33,7 @@ import PullRequests from "./src/pages/PullRequests";
 import { setPullRequestStatus } from "@/hooks/use-api-resource";
 export { setPullRequestStatus };
 import NotFound from "./src/pages/NotFound";
+import Privacy from "./src/pages/Privacy";
 export { documentationMarkdown } from "./src/components/docs/Quickstart";
 function PreviewThemeProbe() {
   const [mode] = usePreviewTheme();
@@ -42,7 +43,7 @@ export function renderPreviewTheme(theme) {
   setFixtureTheme(theme);
   return renderToString(<PreviewThemeProbe />);
 }
-const pages = { PullRequests, Workbench, Integrations, Login, Signup, Dashboard, Feedbacks, Settings, Docs, NotFound };
+const pages = { PullRequests, Workbench, Integrations, Login, Signup, Dashboard, Feedbacks, Settings, Docs, NotFound, Privacy };
 export function render(name, url) {
   const Page = pages[name];
   return renderToString(<MemoryRouter initialEntries={[url]}><FluidRoot><Routes><Route path="/project/:projectId/feedbacks" element={<Page />} /><Route path="*" element={<Page />} /></Routes></FluidRoot></MemoryRouter>);
@@ -121,6 +122,7 @@ for (const [name, url, expected] of [
   ["Settings", "/dashboard/settings", "person@example.com"],
   ["Docs", "/docs", "Set up the SDK"],
   ["Docs", "/dashboard/docs", "Set up the SDK"],
+  ["Privacy", "/privacy", "How long we keep it"],
   ["NotFound", "/missing", "We couldn’t find that page"],
 ]) {
   test(`${name} renders at ${url} with the shared component providers`, () => {

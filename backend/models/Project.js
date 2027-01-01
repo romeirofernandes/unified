@@ -118,6 +118,8 @@ const projectSchema = new mongoose.Schema({
   })], default: [], select: false },
   feedbackSummary: { type: mongoose.Schema.Types.Mixed, default: null },
   feedbackGeneration: { type: Number, default: 0 },
+  // Responses older than this are deleted. Missing means they are kept.
+  retentionDays: { type: Number, enum: [30, 90, 180, 365, 730] },
   summaryLock: { type: String, select: false },
   summaryLockUntil: { type: Date, select: false },
   slackOAuthStateHash: { type: String, select: false },

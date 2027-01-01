@@ -20,6 +20,7 @@ connectDB().then(() => {
   require("./services/feedback-subscriptions").startShippingWorker();
   require("./services/promise-worker").startPromiseWorker();
   require("./services/pr-workflow").startPullRequestWorker();
+  require("./services/retention").startRetentionWorker();
 });
 
 app.use("/health", require("./routes/health"));

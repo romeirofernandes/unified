@@ -7,6 +7,7 @@ const { generateForm } = require("../services/form-generation");
 const { validateAppearance } = require("../services/project-appearance");
 const { validateFields } = require("../services/project-fields");
 const lifecycle = require("../services/project-lifecycle");
+const retention = require("../services/retention");
 const { captureSettings } = require("../services/report-context");
 const generationInFlight = new Set();
 
@@ -177,6 +178,30 @@ router.delete("/:id/submission-key", async (req, res) => {
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.json({ message: "Submission key revoked." });
   } catch { res.status(500).json({ message: "Could not revoke submission key." }); }
+});
+
+// How long responses are kept. Only the owner can choose, because shortening it deletes for good.
+router.get("/:id/retention", async (req, res) => {
+  const days = Number(req.query.days);
+  if (!retention.periods.includes(days)) return res.status(400).json({ message: "Choose one of the listed periods." });
+  try {
+    const project = await Project.findOne(accessFilter(req.user.id, req.params.id, "own")).select("_id").lean();
+    if (!project) return res.status(404).json({ message: "Project not found" });
+    res.set("Cache-Control", "no-store").json(await retention.expired(project._id, days));
+  } catch { res.status(500).json({ message: "Could not check older responses." }); }
+});
+router.put("/:id/retention", async (req, res) => {
+  const days = req.body?.days;
+  if (days !== null && !retention.periods.includes(days)) return res.status(400).json({ message: "Choose one of the listed periods." });
+  let project;
+  try {
+    project = await Project.findOneAndUpdate(accessFilter(req.user.id, req.params.id, "own"),
+      days ? { $set: { retentionDays: days } } : { $unset: { retentionDays: 1 } }, { returnDocument: "after" });
+  } catch { return res.status(500).json({ message: "Could not save how long responses are kept." }); }
+  if (!project) return res.status(404).json({ message: "Project not found" });
+  // The choice is saved by now. If clearing stops partway, the hourly run finishes it.
+  const deleted = days ? await retention.expireResponses(project._id).catch(() => null) : 0;
+  res.json({ retentionDays: days, deleted });
 });
 
 // Get single project

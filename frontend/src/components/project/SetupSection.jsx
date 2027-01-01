@@ -6,8 +6,9 @@ import PageHeader from "@/components/shared/PageHeader";
 import { InputCopy } from "@/components/ui/input-copy";
 import { integrationCode } from "@/lib/integration-code";
 import CodeAccess from "./CodeAccess";
+import Retention from "./Retention";
 
-export default function SetupSection({ project, uid }) {
+export default function SetupSection({ project, uid, onSaved }) {
   const role = project.role || "owner";
   return <>
     <PageHeader title="Setup" description="Add the form to your site, then bring its feedback to where you work." />
@@ -27,6 +28,9 @@ export default function SetupSection({ project, uid }) {
       </SettingsSection>}
       {role !== "viewer" && <SettingsSection id="editor" title="Code editor" description="Works with any editor that supports MCP.">
         <CodeAccess project={project} uid={uid} />
+      </SettingsSection>}
+      {role === "owner" && <SettingsSection id="retention" title="Delete old responses" description="Keep people’s details only as long as you need them.">
+        <Retention project={project} uid={uid} onSaved={onSaved} />
       </SettingsSection>}
     </div>
   </>;

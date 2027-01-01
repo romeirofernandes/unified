@@ -171,6 +171,9 @@ export default function AuthForm({ mode }) {
                 {isSignup ? "Sign in" : "Create an account"}
               </Link>
             </p>
+            {isSignup && <p className="text-center text-[13px] leading-5 text-muted-foreground">
+              See what we store on the <Link className="rounded-sm underline decoration-ring/50 underline-offset-4 transition-colors hover:decoration-ring" to="/privacy">privacy page</Link>.
+            </p>}
           </section>
         </main>
       </div>

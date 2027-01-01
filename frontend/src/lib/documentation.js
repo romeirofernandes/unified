@@ -147,6 +147,7 @@ export const steps = [
       "Try the widget in your app and send a response.",
       "Review answers on the project’s feedback page.",
       "Read the automatic summary to identify common requests.",
+      "To delete old responses automatically, open Setup and choose how long to keep them. They are kept until you delete them unless you change this.",
     ],
   },
 ];

@@ -59,8 +59,8 @@ async function removePage(projectId, session) {
   await Page.deleteOne({ _id: projectId }, { session });
   for (const model of [Entry, Item, Vote]) await model.deleteMany({ projectId }, { session });
 }
-async function clearQuotes(projectId, session) {
-  await Entry.updateMany({ projectId }, { $set: { quotes: [] } }, { session });
+async function clearQuotes(projectId, session, issueIds) {
+  await Entry.updateMany({ projectId, ...(issueIds && { issueId: { $in: issueIds } }) }, { $set: { quotes: [] } }, { session });
 }
 
 module.exports = { validSlug, settingsFor, issuesFor, follow, dashboard, voterHash, removePage, clearQuotes };
