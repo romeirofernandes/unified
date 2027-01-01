@@ -54,6 +54,7 @@ async function fixture(prove = false) {
     if (path.startsWith("/pulls?")) return state.pull ? [state.pull] : [];
     if (path === "/pulls") {
       assert.ok(!state.pull && body.draft);
+      if (state.failPull) throw Error("timeout");
       return state.pull = { number: 2, draft: true, state: "open", head: { sha: state.ref, ref: body.head }, base: { ref: body.base } };
     }
     if (path === "/pulls/2") return state.pull;
@@ -87,8 +88,8 @@ async function fixture(prove = false) {
       state.calls.push(title);
       await state.onPatch?.(title);
       return { edits: [{
-        First: { path: file.path, before: "original", after: "middle" },
-        Second: { path: doc, before: "", after: "Notes" },
+        First: { path: file.path, before: "original", after: "middle" + (state.pad || "") },
+        Second: { path: doc, before: "", after: "Notes" + (state.pad || "") },
         Third: { path: file.path, before: "middle", after: "final" },
         Repair: { path: file.path, before: "final", after: "fixed" },
       }[title]] };
@@ -172,4 +173,34 @@ test("proof comes first, recovery reuses the final commit and repair retains the
   await workflow.syncRun(id, d);
   assert.equal((await read()).evidence.test.status, "passed_after");
   assert.match((await read()).evidence.test.afterUrl, /head5/);
+});
+test("a final review too large for one request still covers every edit", async () => {
+  const { start, read, state } = await fixture();
+  state.pad = ("\n" + "a".repeat(159)).repeat(100);
+  await start();
+  const saved = await read();
+  assert.equal(saved.status, "awaiting_checks", saved.message);
+  const reviews = state.requests.filter(row => row.input.step?.title.startsWith("Review all changes"));
+  assert.deepEqual(reviews.map(row => row.input.edits.length), [2, 1]);
+  const last = state.requests.at(-1).input;
+  assert.deepEqual(last.reports.map(report => report.path), ["src/PlanCard.jsx", "src/Notes.md"]);
+  assert.equal(last.acceptance, "Update plan text and docs");
+});
+for (const change of ["", "base", "ref"]) test(`recovering a draft that never opened ${change ? `stops when the ${change} moved` : "opens it once"}`, async () => {
+  const { id, d, start, read, state, project } = await fixture();
+  state.failPull = true;
+  await start();
+  assert.equal((await read()).status, "failed");
+  assert.equal(state.ref, "head3");
+  state.failPull = false;
+  if (change) state[change] = "outside";
+  await workflow.recoverRun(id, d);
+  const saved = await read();
+  assert.equal(saved.active, false);
+  assert.equal(saved.status, change ? "closed" : "awaiting_checks", saved.message);
+  assert.equal(!!state.pull, !change);
+  assert.equal(!!saved.takeoverReason, change === "ref");
+  assert.equal(state.commits.length, 3);
+  const issue = (await Project.findById(project.id).select("+workbenchIssues")).workbenchIssues[0];
+  assert.equal(issue.status, change ? "todo" : "in_progress");
 });

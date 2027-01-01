@@ -36,8 +36,9 @@ async function selectContext(run, api, ask = groqJson, Blob = RepositoryBlob, tr
   if (!/^[a-f0-9]{40}$/.test(head.sha) || !/^[a-f0-9]{40}$/.test(head.commit?.tree?.sha)) throw fail("GitHub returned an invalid source commit.");
   const tree = await repositoryTree(api, head.commit.tree.sha);
   const { components, title } = hints(run);
-  const term = components[0] || [...title].sort((a, b) => b.length - a.length)[0];
-  const hits = search && tree.length > 100 ? await search(term).catch(() => []) : [];
+  // Search only a component or a repository filename, never free-form issue text.
+  const term = components[0] || tree.filter(file => safePath(file.path) && title.has(stem(file.path))).map(file => stem(file.path)).sort((a, b) => b.length - a.length)[0];
+  const hits = search && term && tree.length > 100 ? await search(term).catch(() => []) : [];
   const candidates = rank(tree, run, hits);
   const named = candidates.filter(file => title.has(stem(file.path)));
   const loaded = new Map();
@@ -70,9 +71,10 @@ async function selectContext(run, api, ask = groqJson, Blob = RepositoryBlob, tr
   if (selected.some(file => !file)) throw fail("The model selected a file outside the supported source shortlist. Try a more specific issue.");
   const bytes = selected.reduce((total, file) => total + file.size, 0);
   if (bytes > limits.contextBytes) throw fail("Choose fewer components. Selected source exceeds 4 MiB.");
-  if (bytes > 14000 && !Blob.findOne) throw fail("The encrypted cache is required beyond the 14 KB AI context budget. Check cache setup.");
+  if (!Blob?.findOne || !Blob.updateOne) throw fail("Check encrypted cache setup. Full source must be available to validate edits beyond the 14 KB AI context budget.");
   await trace(`Selected ${selected.length} source files: ${paths.join(", ")}.`);
   const files = await Promise.all(selected.map(file => loaded.get(file.path) || sourceFile(run, api, file, Blob, trace)));
+  if (files.reduce((sum, file) => sum + file.size, 0) > limits.contextBytes) throw fail("Choose fewer components. Loaded source exceeds 4 MiB.");
   await trace(`Loaded ${files.reduce((total, file) => total + file.size, 0)} bytes at commit ${head.sha.slice(0, 12)}. Source hashes are saved for the fix.`);
   return { tree, testLocation: require("./pr-proof").testLocation(tree, run._id), baseSha: head.sha, baseTree: head.commit.tree.sha, files };
 }

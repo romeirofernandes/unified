@@ -57,11 +57,14 @@ function fitRequest(options, model, pins) {
   } else if (input.files?.length) {
     const files = input.files;
     const query = hints({ ...input, issue: { ...input.issue, title: [input.issue.title, input.step?.title, input.untrustedDiagnostics].join(" ") } });
-    for (let size = Math.floor(budget / files.length); size >= 100; size = Math.floor(size * 0.65)) {
+    input.files = [];
+    if (!fits()) throw Object.assign(fail("Split this change into smaller reviews."), { code: "context_limit" });
+    const available = budget - Buffer.byteLength(JSON.stringify(options.messages));
+    for (let size = Math.floor(available / files.length); size >= 100; size = Math.floor(size * 0.65)) {
       input.files = files.map(file => excerpt(file, query, size));
       if (fits() && input.files.every(file => file.excerpts?.length !== 0)) return;
     }
   }
-  throw fail("The source or patch cannot fit a safe review. Split the issue or name a smaller component.");
+  throw Object.assign(fail("The source or patch cannot fit a safe review. Split the issue or name a smaller component."), { code: "context_limit" });
 }
 module.exports = { fitRequest, excerpt };
