@@ -30,17 +30,16 @@ function canReply(project, response) {
   catch { return false; }
 }
 
-// A fixed reply covers the entire response, including links added by a
-// concurrent summary. Automatic deliveries still reserve individual issues.
-function workerEligibility(issueId) {
+// One fix means one email, however many issues the response is linked to.
+// Automatic deliveries still name the issue they reserved.
+function workerEligibility() {
   return {
     $or: [
       { "outcome.state": null, outcomeNotify: { $exists: false } },
       { "outcome.state": "fixed", outcomeNotify: true },
     ],
     verdict: null,
-    shippingClaims: { $nin: ["fixed", String(issueId)] },
-    shippedIssueIds: { $ne: issueId },
+    "shippingClaims.0": { $exists: false }, "shippedIssueIds.0": { $exists: false },
   };
 }
 
@@ -61,13 +60,14 @@ async function ship(project, response, issues, send, manual) {
     verdict: null,
     "outcome.state": "fixed", outcomeNotify: true, "outcome.decidedAt": response.outcome.decidedAt,
     "shippingClaims.0": { $exists: false }, "shippedIssueIds.0": { $exists: false },
-  } : workerEligibility(ids[0]);
+  } : workerEligibility();
+  let decidedAt = response.outcome?.decidedAt;
   const reservation = { $addToSet: { shippingClaims: claim } };
   if (!manual && !response.outcome) {
     // An automatic email must lead to a verifiable fix. Never replace a team decision.
     eligible["outcome.state"] = null;
     eligible.outcomeNotify = { $exists: false };
-    const at = new Date();
+    const at = decidedAt = new Date();
     reservation.$set = { outcome: { state: "fixed", decidedAt: at }, outcomeNotify: true, fixRound: round };
     reservation.$unset = { proposal: 1 };
     reservation.$push = { history: { $each: [{ event: "fixed", note: "", at }], $slice: -50 } };
@@ -99,11 +99,9 @@ async function ship(project, response, issues, send, manual) {
     $addToSet: { shippedIssueIds: { $each: ids } },
     ...(!wholeResponse && { $pull: { shippingClaims: claim } }),
   });
-  if (wholeResponse) {
-    response.outcome.notifiedAt = new Date();
-    await Feedback.updateOne({ ...filter, "outcome.state": "fixed", "outcome.decidedAt": response.outcome.decidedAt },
-      { $set: { "outcome.notifiedAt": response.outcome.notifiedAt } });
-  }
+  const notifiedAt = new Date();
+  if (response.outcome) response.outcome.notifiedAt = notifiedAt;
+  await Feedback.updateOne({ ...filter, "outcome.state": "fixed", "outcome.decidedAt": decidedAt }, { $set: { "outcome.notifiedAt": notifiedAt } });
   return "sent";
 }
 
@@ -117,7 +115,7 @@ async function processShippedUpdates(project, send = sendUpdate) {
   if (!project.shippingUpdatesEnabled || (send === sendUpdate && !emailReady())) return;
   for (const issue of project.workbenchIssues || []) {
     if (issue.deleted || issue.status !== "done" || !issue.responseIds?.length) continue;
-    const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, ...workerEligibility(issue._id) }).select("_id outcome fixRound +subscriptionEmail").lean();
+    const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, ...workerEligibility() }).select("_id outcome fixRound +subscriptionEmail").lean();
     for (const response of responses) {
       try {
         if (validateSubscription(response.subscriptionEmail)) await ship(project, response, [issue], send, false);
