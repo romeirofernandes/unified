@@ -69,3 +69,35 @@ test("UTC buckets count decisions independently of submission dates and compute 
   assert.deepEqual(daily[0], { date: "2026-01-31", received: 1, answered: 0 });
   assert.deepEqual(daily[29], { date: "2026-03-01", received: 3, answered: 4 });
 });
+
+test("answers break ties across pages and bind cursors to the search", async () => {
+  const decidedAt = new Date();
+  const rows = await Feedback.insertMany(Array.from({ length: 32 }, () => row({ outcome: { state: "fixed", decidedAt } })));
+  await Feedback.create(row());
+  const first = await request("/answers");
+  const second = await request("/answers?cursor=" + first.nextCursor);
+  assert.equal(second.nextCursor, null);
+  assert.deepEqual([...first.items, ...second.items].map(item => item._id), rows.map(r => String(r._id)).sort().reverse());
+  for (const query of ["state=open", "filter=other", "q=a&q=b", "q=" + "a".repeat(121), "cursor=x", "state=fixed&cursor=" + first.nextCursor])
+    await request("/answers?" + query, 400);
+  await request("/answers", 404, id());
+});
+
+test("answer searches treat punctuation literally and combine with verdict and due filters", async () => {
+  const decidedAt = new Date("2025-01-01");
+  const email = "hidden@example.invalid";
+  await Feedback.insertMany([
+    row({ formAnswers: { text: "Use [.*] here", [project.fields[1]._id]: email }, subscriptionEmail: email,
+      outcome: { state: "fixed", decidedAt, notifiedAt: decidedAt, owner: "Support" } }),
+    row({ outcome: { state: "fixed", decidedAt, notifiedAt: decidedAt, note: "Done" }, verdict: { answer: "yes", at: decidedAt } }),
+    row({ outcome: { state: "planned", decidedAt, dueAt: decidedAt } }),
+    row({ outcome: { state: "planned", decidedAt } }),
+  ]);
+  for (const query of ["q=%5B.*%5D", "q=support&filter=awaiting", "q=DONE&filter=confirmed", "filter=overdue&state=planned"]) {
+    const { items } = await request("/answers?" + query);
+    assert.equal(items.length, 1);
+    assert.ok(!JSON.stringify(items).includes(email));
+    assert.ok(!Object.hasOwn(items[0], "subscriptionEmail"));
+  }
+  assert.equal((await request("/answers?q=hidden")).items.length, 0);
+});

@@ -1,7 +1,10 @@
 const express = require("express");
 const Project = require("../models/Project");
 const { accessFilter, listFilter } = require("../services/project-access");
-const { overview, health } = require("../services/project-health");
+const { createHash } = require("node:crypto");
+const Feedback = require("../models/Feedback");
+const { itemFor } = require("../services/feedback-item");
+const { overview, health, filters } = require("../services/project-health");
 
 const router = express.Router();
 const validId = value => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
@@ -22,6 +25,57 @@ router.use("/:projectId", async (req, res, next) => {
 
 router.get("/:projectId/health", async (req, res) => {
   res.json(await health(req.project._id));
+});
+
+const pageSize = 30;
+
+function containsText(project, q) {
+  const privateIds = project.fields.filter(field => field.type === "email").map(field => String(field._id));
+  const contains = value => ({ $gte: [{ $indexOfCP: [{ $toLower: value }, { $literal: q.toLowerCase() }] }, 0] });
+  return { $or: [
+    contains("$outcome.note"), contains("$outcome.owner"),
+    { $anyElementTrue: [{ $map: {
+      input: { $objectToArray: "$formAnswers" }, as: "field",
+      in: { $cond: [
+        { $and: [
+          { $eq: [{ $type: "$$field.v" }, "string"] },
+          { $not: [{ $in: ["$$field.k", privateIds] }] },
+          { $eq: [{ $indexOfCP: ["$$field.k", "@"] }, -1] },
+        ] },
+        contains("$$field.v"), false,
+      ] },
+    } }] },
+  ] };
+}
+
+function answerQuery(project, { state = "all", filter = "", q = "", cursor, ...extra }) {
+  const options = filters(new Date());
+  if (Object.keys(extra).length || !["all", "planned", "fixed", "declined"].includes(state)
+    || !["", ...Object.keys(options)].includes(filter) || typeof q !== "string" || q.length > 120 || q.includes("\0")) return null;
+  const scope = createHash("sha256").update(JSON.stringify([project._id, state, filter, q])).digest("hex").slice(0, 16);
+  const where = { projectId: project._id, "outcome.decidedAt": { $type: "date" } };
+  if (state !== "all") where["outcome.state"] = state;
+  const conditions = [];
+  if (filter) conditions.push(options[filter]);
+  if (q.trim()) conditions.push(containsText(project, q.trim()));
+  if (conditions.length) where.$expr = { $and: conditions };
+  if (cursor !== undefined) {
+    if (typeof cursor !== "string" || cursor.length > 80) return null;
+    const [prefix, time, id, ...rest] = cursor.split(".");
+    const date = new Date(Number(time));
+    if (rest.length || prefix !== scope || !/^\d+$/.test(time) || !Number.isFinite(+date) || !validId(id)) return null;
+    where.$or = [{ "outcome.decidedAt": { $lt: date } }, { "outcome.decidedAt": date, _id: { $lt: id } }];
+  }
+  return { where, cursorFor: row => [scope, +row.outcome.decidedAt, row._id].join(".") };
+}
+
+router.get("/:projectId/answers", async (req, res) => {
+  const page = answerQuery(req.project, req.query);
+  if (!page) return res.status(400).json({ message: "Invalid answer search or cursor." });
+  const rows = await Feedback.find(page.where).select("+subscriptionEmail")
+    .sort({ "outcome.decidedAt": -1, _id: -1 }).limit(pageSize + 1).maxTimeMS(3000).lean();
+  const nextCursor = rows.length > pageSize ? page.cursorFor(rows[pageSize - 1]) : null;
+  res.json({ items: rows.slice(0, pageSize).map(row => itemFor(req.project, row)), nextCursor });
 });
 
 router.use((error, req, res, next) => {
