@@ -26,7 +26,9 @@ function ProjectInbox({ project, uid, params, setParams }) {
   const fields = project.fields || [];
   const items = page?.items || [];
   const explicit = items.some((item) => item._id === params.get("response"));
-  const selected = explicit ? items.find((item) => item._id === params.get("response")) : items[0];
+  // A linked response that isn’t loaded must never be swapped for another one.
+  const absent = !explicit && !!params.get("response");
+  const selected = absent ? undefined : explicit ? items.find((item) => item._id === params.get("response")) : items[0];
   const index = items.indexOf(selected);
   const [marked, setMarked] = useState(() => new Set());
   const checked = new Set(items.filter((item) => marked.has(item._id)).map((item) => item._id));
@@ -50,7 +52,8 @@ function ProjectInbox({ project, uid, params, setParams }) {
 
   const form = selected && { ...savedOutcome(selected), send: false, ...drafts[selected._id] };
   const edit = (change) => setDrafts((previous) => ({ ...previous, [selected._id]: { note: form.note, owner: form.owner, ownerId: form.ownerId, dueAt: form.dueAt, send: form.send, ...change } }));
-  const dropDrafts = (ids) => setDrafts((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => !ids.includes(id))));
+  // Typing that happened while a save was running is newer than what was saved, so it stays.
+  const dropDrafts = (ids, sent) => setDrafts((previous) => Object.fromEntries(Object.entries(previous).filter(([id, draft]) => !ids.includes(id) || draft !== sent[id])));
 
   async function save(changes, { notify = false } = {}) {
     const { state } = changes[0];
@@ -62,7 +65,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
     const undo = async () => {
       const { saved } = await request;
       if (!saved.length) return;
-      setDrafts((previous) => ({ ...previous, ...kept }));
+      setDrafts((previous) => ({ ...kept, ...previous }));
       if (state !== filter) go({ state: filter === "open" ? "" : filter, response: saved[0].item._id });
       const { error } = await inbox.save(saved.map(({ item, current }) => ({ item: current, ...savedOutcome(item) })));
       if (error) announce(`Couldn’t undo that. ${error}`);
@@ -70,7 +73,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
     // An email can’t be recalled, so wait for the result and never offer Undo beside it.
     if (!notify) announce(outcomeNotice(state, ids.length), { label: "Undo", onClick: undo });
     const { saved, failed, error, notification, unconfirmed } = await request;
-    dropDrafts(saved.map(({ item }) => item._id));
+    dropDrafts(saved.map(({ item }) => item._id), kept);
     if (unconfirmed) announce("Couldn’t confirm that reply was sent. Check the response before trying again.");
     else if (failed.length) announce(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
     else if (notify) announce(outcomeNotice(state, 1, { emailed: true, notification }));
@@ -82,7 +85,10 @@ function ProjectInbox({ project, uid, params, setParams }) {
 
   function choose(state) {
     if (checked.size) {
-      const changes = items.filter((item) => checked.has(item._id) && stateOf(item) !== state).map((item) => ({ ...savedOutcome(item), item, state }));
+      const changes = items.filter((item) => checked.has(item._id) && stateOf(item) !== state).map((item) => {
+        const { note, owner, ownerId, dueAt } = { ...savedOutcome(item), ...(state !== "open" && drafts[item._id]) };
+        return { item, state, note: note.trim(), owner, ownerId, dueAt };
+      });
       if (changes.length) void save(changes);
       return;
     }
@@ -112,7 +118,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  const wantsMore = !!page?.nextCursor && !inbox.loadingMore && !inbox.moreError && (items.length < 8 || index >= items.length - 3 || (!explicit && !!params.get("response")));
+  const wantsMore = !!page?.nextCursor && !inbox.loadingMore && !inbox.moreError && (items.length < 8 || index >= items.length - 3 || absent);
   const loadMore = useRef(inbox.loadMore);
   useEffect(() => { loadMore.current = inbox.loadMore; });
   useEffect(() => { if (wantsMore) void loadMore.current(); }, [wantsMore]);
@@ -144,6 +150,8 @@ function ProjectInbox({ project, uid, params, setParams }) {
               <p className="hidden text-sm text-muted-foreground lg:block">Choose one outcome for all of them. No emails are sent.</p>
               <OutcomeActions current={filter} onChoose={choose} />
               <Button variant="ghost" onClick={() => setMarked(new Set())}>Clear selection</Button>
+            </section> : absent ? <section aria-label="Selected response" className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-3 p-5 text-center animate-in fade-in delay-300 fill-mode-backwards lg:flex">
+              {page.nextCursor && !inbox.moreError ? <p role="status" className="text-sm text-muted-foreground">Finding that response…</p> : <><p className="text-sm text-muted-foreground">That response isn’t in {outcomeLabels[filter]} anymore.</p><Button variant="secondary" onClick={() => select("")}>Show the first one</Button></>}
             </section> : selected && <section ref={detail} aria-label="Selected response" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
               <InboxDetail key={selected._id} uid={uid} canEdit={canEdit} onDismiss={() => dismissProposal(selected)} item={selected} fields={fields} projectId={project._id} form={form} onEdit={edit} onChoose={choose} onSave={() => choose(stateOf(selected))}
                 onBack={() => select("")} onMove={move} first={index === 0} last={index === items.length - 1} />

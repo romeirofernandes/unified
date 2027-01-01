@@ -31,7 +31,7 @@ function Verdict({ token, initial, onSaved }) {
     event.preventDefault();
     if (pending || !answer) return;
     setPending(true); setError("");
-    try { onSaved(await apiRequest(`/reports/${token}/verdict`, { anonymous: true, method: "POST", body: { fixed: answer === "yes", note: note.trim() } })); }
+    try { onSaved(await apiRequest(`/reports/${token}/verdict`, { anonymous: true, method: "POST", body: { fixed: answer === "yes", note: answer === "no" ? note.trim() : "" } })); }
     catch (error) { setError(error.message); setPending(false); }
   }
   return <form onSubmit={send} className="space-y-4 border-t border-[var(--uf-border)] pt-6">
