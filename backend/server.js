@@ -15,6 +15,8 @@ const PORT = process.env.PORT || 8000;
 
 connectDB().then(() => {
   require("./services/digest-worker").startDigestWorker();
+  require("./services/recap-worker").startRecapWorker();
+  require("./services/webhook-worker").startWebhookWorker();
   require("./services/feedback-subscriptions").startShippingWorker();
   require("./services/promise-worker").startPromiseWorker();
   require("./services/pr-workflow").startPullRequestWorker();

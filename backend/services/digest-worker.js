@@ -20,7 +20,7 @@ async function processDigest(id, channel, dependencies = {}) {
   const project = await models.Project.findOneAndUpdate({
     _id: id, [`${prefix}.enabled`]: true, [`${prefix}.nextRunAt`]: { $lte: now },
     $or: [{ [`${prefix}.lockUntil`]: null }, { [`${prefix}.lockUntil`]: { $lt: now } }],
-  }, { $set: { [`${prefix}.lockToken`]: token, [`${prefix}.lockUntil`]: new Date(Date.now() + 12 * 60 * 1000) } }, { new: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted").lean();
+  }, { $set: { [`${prefix}.lockToken`]: token, [`${prefix}.lockUntil`]: new Date(Date.now() + 12 * 60 * 1000) } }, { new: true }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
   if (!project) return;
   const owner = { _id: id, [`${prefix}.lockToken`]: token };
   const state = project.notifications[channel];
@@ -60,7 +60,7 @@ async function runDigests() {
   if (running) return;
   running = true;
   try {
-    for (const channel of ["slack", "email"]) {
+    for (const channel of ["slack", "email", "discord"]) {
       const projects = await Project.find({ [`notifications.${channel}.enabled`]: true, [`notifications.${channel}.nextRunAt`]: { $lte: new Date() } }).select("_id").limit(20).lean();
       for (const project of projects) await processDigest(project._id, channel);
     }

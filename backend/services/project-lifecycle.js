@@ -1,3 +1,5 @@
+const { enqueue } = require("./webhook-worker");
+const WebhookDelivery = require("../models/WebhookDelivery");
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
@@ -29,7 +31,7 @@ function encryptedScreenshot(value) {
 }
 async function submitFeedback(filter, answers, subscriptionEmail, report) {
   subscriptionEmail = require("./feedback-subscriptions").validateSubscription(subscriptionEmail);
-  return mongoose.connection.transaction(async (session) => {
+  const save = queue => mongoose.connection.transaction(async (session) => {
     // Both submission and deletion write this document, forcing one to retry.
     const project = await Project.findOneAndUpdate(filter, { $inc: { writeVersion: 1 } }, { new: true, session });
     if (!project) throw unavailable();
@@ -45,8 +47,18 @@ async function submitFeedback(filter, answers, subscriptionEmail, report) {
     if (image) await Screenshot.create([{
       _id: feedback._id, projectId: project._id, ...image,
     }], { session });
+    if (queue) {
+      try { await enqueue(project, [feedback], "feedback.created", session); }
+      catch (error) { error.outboxFailed = true; throw error; }
+    }
     return feedback;
   });
+  try { return await save(true); }
+  catch (error) {
+    if (!error.outboxFailed) throw error;
+    // An outbox write can abort the transaction. Save the report even then.
+    return save(false);
+  }
 }
 async function deleteProject(filter) {
   return mongoose.connection.transaction(async (session) => {
@@ -56,6 +68,7 @@ async function deleteProject(filter) {
     await require("../models/Invite").deleteMany({ projectId: project._id }, { session });
     await require("../models/ApiToken").deleteMany({ projectId: project._id }, { session });
     await Feedback.deleteMany({ projectId: project._id }, { session });
+    await WebhookDelivery.deleteMany({ projectId: project._id }, { session });
     await Screenshot.deleteMany({ projectId: project._id }, { session });
     await require("../models/PullRequestRun").deleteMany({ projectId: project._id }, { session });
     await require("../models/PullRequestConnection").deleteMany({ projectId: project._id }, { session });
@@ -75,10 +88,11 @@ async function resetFeedback(filter) {
     await lockOwner(project.userId, session);
     await require("./public-page").clearQuotes(project._id, session);
     const { deletedCount } = await Feedback.deleteMany({ projectId: project._id }, { session });
+    await WebhookDelivery.deleteMany({ projectId: project._id }, { session });
     await Screenshot.deleteMany({ projectId: project._id }, { session });
     await Project.updateOne({ _id: project._id, "workbenchIssues.0": { $exists: true } }, { $set: { "workbenchIssues.$[].responseIds": [] } }, { session });
-    const set = {}, unset = {};
-    for (const channel of ["slack", "email"]) {
+    const set = {}, unset = { "notifications.recap.pending": 1, "notifications.recap.lockToken": 1, "notifications.recap.lockUntil": 1 };
+    for (const channel of ["slack", "email", "discord"]) {
       const prefix = `notifications.${channel}`;
       set[`${prefix}.since`] = now;
       set[`${prefix}.nextRunAt`] = new Date(now.getTime() + (project.notifications?.[channel]?.cadence === "hourly" ? 3600000 : 86400000));

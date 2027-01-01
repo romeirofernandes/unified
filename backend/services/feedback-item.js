@@ -31,4 +31,12 @@ function itemFor(project, row) {
     pins: row.pins ?? [], context: row.context ?? null, hasScreenshot: row.hasScreenshot === true };
 }
 
-module.exports = { itemFor, redact };
+function mainMessage(fields, answers) {
+  const answered = fields.filter(field => field.type !== "email" &&
+    ["number", "string"].includes(typeof answers[field._id]) && String(answers[field._id]).trim());
+  const primary = answered.find(field => field.type === "textarea") ||
+    answered.find(field => field.type === "text") || answered[0];
+  return primary ? redact(String(answers[primary._id])) : "";
+}
+
+module.exports = { itemFor, redact, mainMessage };
