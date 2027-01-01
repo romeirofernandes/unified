@@ -16,6 +16,7 @@ function mainMessage(fields, answers) {
 
 function report({ name, appearance, theme, fields }, row) {
   const { outcome, verdict } = row;
+  if (appearance?.launcher?.label) appearance.launcher.label = redact(appearance.launcher.label);
   return {
     project: { name: redact(name), appearance, theme },
     message: mainMessage(fields, row.formAnswers || {}),

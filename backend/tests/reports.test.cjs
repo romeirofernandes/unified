@@ -29,7 +29,7 @@ test.after(async () => {
   await mongo?.stop();
 });
 test.beforeEach(async () => {
-  project = await Project.create({ userId, name: "Example", members: [{ userId: member, role: "viewer" }],
+  project = await Project.create({ userId, name: "Example", appearance: { launcher: { label: address } }, members: [{ userId: member, role: "viewer" }],
     fields: ["email", "text", "textarea"].map(type => ({ type, label: type })) });
   row = await Feedback.create({ projectId: project._id, subscriptionEmail: address,
     formAnswers: { [project.fields[0]._id]: address, [project.fields[1]._id]: "private", [project.fields[2]._id]: "Search " + address },
@@ -149,4 +149,35 @@ test("automatic shipping and a second fix each send just one verifiable link", a
   }
   assert.equal((await Feedback.findById(row._id)).fixRound, 2);
   assert.equal((await request()).data.canVerify, true);
+});
+
+test("late automatic delivery cannot reserve or mark the next fix", async t => {
+  const { processShippedUpdates } = require("../services/feedback-subscriptions");
+  Object.assign(process.env, { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "", FROM_EMAIL: "sender@example.invalid" });
+  await Feedback.updateOne({ _id: row._id }, { $unset: { outcome: 1 } });
+  project.shippingUpdatesEnabled = true;
+  project.workbenchIssues = [{ title: "private", status: "done", responseIds: [row._id] }];
+  await project.save();
+  await processShippedUpdates(project);
+  assert.equal((await request()).data.status, "received");
+
+  const fetchLocal = global.fetch;
+  let attempts = 0;
+  t.mock.method(global, "fetch", async (url, options) => {
+    if (url.startsWith(base)) return fetchLocal(url, options);
+    attempts++;
+    return { ok: attempts > 1, status: 429 };
+  });
+  process.env.RESEND_API_KEY = "fake";
+  const fix = () => request(`/outcomes/${project._id}/${row._id}`, { state: "fixed", notify: true }, "PATCH");
+  let first;
+  await processShippedUpdates(project, async () => {
+    await request(path + "/verdict", { fixed: false });
+    first = await fix();
+  });
+  assert.equal(first.data.notification, "failed");
+  assert.equal((await Feedback.findById(row._id)).shippedIssueIds.length, 0);
+  assert.equal((await fix()).data.notification, "sent");
+  assert.equal((await fix()).data.notification, "skipped");
+  assert.equal(attempts, 2);
 });

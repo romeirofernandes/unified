@@ -117,7 +117,7 @@ async function notifyFixed(project, response, issues, send = sendUpdate) {
 }
 
 async function processShippedUpdates(project, send = sendUpdate) {
-  if (!project.shippingUpdatesEnabled) return;
+  if (!project.shippingUpdatesEnabled || (send === sendUpdate && !emailReady())) return;
   for (const issue of project.workbenchIssues || []) {
     if (issue.deleted || issue.status !== "done" || !issue.responseIds?.length) continue;
     const responses = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds }, subscriptionEmail: { $exists: true }, ...workerEligibility(issue._id) }).select("_id outcome fixRound +subscriptionEmail").lean();
