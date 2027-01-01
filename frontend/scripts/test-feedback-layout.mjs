@@ -30,7 +30,7 @@ try{
  await page.setViewportSize({width:1440,height:1000});await page.goto('http://prototype.test/');
  const loop=page.getByRole('region',{name:'One report, all the way round'});await loop.scrollIntoViewIfNeeded();await expect(loop.getByRole('listitem')).toHaveCount(4);
  await expect(loop.getByRole('img')).toHaveCount(4);await expect(loop.getByText('Grouped')).toBeVisible({timeout:12000});
- await loop.getByRole('button',{name:'Pause animation'}).click();await expect(loop.getByRole('button',{name:'Play animation'})).toBeVisible();
+ await expect(loop.getByRole('button')).toHaveCount(0);
  await page.getByRole('tab',{name:'Fixed'}).click();await expect(page.getByRole('tabpanel')).toContainText('Emailed to Ava');await page.keyboard.press('ArrowRight');await expect(page.getByRole('tab',{name:'Planned'})).toBeFocused();await expect(page.getByRole('tabpanel')).toContainText('weekly summary');await expect(page.getByRole('tabpanel')).not.toContainText('Emailed');
  for(const width of [1440,1024,768,390]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'landing overflow '+width);await page.screenshot({path:dir+'/landing-'+width+'.png',fullPage:true})}
  assert.deepEqual(errors,[]);console.log('Evidence response links, the landing story, outcome tabs and responsive checks passed. Screenshots: '+dir);

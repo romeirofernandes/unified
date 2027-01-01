@@ -13,7 +13,7 @@ export default function SelectionBox({ children, delay = 0.45 }) {
   return (
     <span className="relative inline-block px-[0.22em]">
       {children}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 inset-y-[0.08em]">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[0.12em] -bottom-[0.1em]">
         <Motion.span
           className="absolute left-0 top-0 block border border-primary bg-primary/7 dark:border-ring dark:bg-ring/12"
           initial={reduce ? drawn : { width: "0%", height: "0%" }}

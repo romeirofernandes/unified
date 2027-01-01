@@ -46,7 +46,7 @@ function Row({ report, place, phase }) {
           <div className={cn("flex h-[68px] items-center rounded-xl border border-dashed px-4 transition-[background-color,border-color,box-shadow] duration-200", joined ? "border-transparent bg-(--raised) shadow-(--shadow-raised)" : "border-(--rail) bg-(--panel)")}>
             {joined ? (
               <div className="flex animate-in items-center gap-3 fade-in zoom-in-95 duration-250">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><HugeiconsIcon icon={icons[report.outcome]} size={16} strokeWidth={2.2} /></span>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground dark:bg-white/10 dark:text-foreground"><HugeiconsIcon icon={icons[report.outcome]} size={16} strokeWidth={2.2} /></span>
                 <p className="text-sm leading-5 lg:text-[15px]"><span className="font-semibold">{report.outcome}.</span> <span className="text-muted-foreground">{report.reply}</span></p>
               </div>
             ) : <p className="text-sm text-muted-foreground">No answer yet</p>}

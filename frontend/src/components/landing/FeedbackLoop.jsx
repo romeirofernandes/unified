@@ -5,7 +5,6 @@ import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { Resting } from "@/components/anatomy/resting";
 import { cn } from "@/lib/utils";
 import Drawing from "@/components/shared/Drawing";
-import PlayToggle from "./PlayToggle";
 import Reveal from "./Reveal";
 import { steps } from "./story";
 
@@ -40,11 +39,11 @@ function Step({ step, index, active, playing }) {
   );
 }
 
-function Ring({ progress, active, closed, playing, onToggle, still }) {
+function Ring({ progress, active, closed, onHold, still }) {
   const offset = useTransform(progress, (value) => LENGTH * (1 - value / steps.length));
   const angle = useTransform(progress, (value) => (value / steps.length) * 360);
   return (
-    <div className="group relative grid size-[176px] place-items-center rounded-full bg-background shadow-(--shadow-panel)">
+    <div onPointerEnter={(event) => onHold(event.pointerType === "mouse")} onPointerLeave={() => onHold(false)} className="relative grid size-[176px] place-items-center rounded-full bg-background shadow-(--shadow-panel)">
       <svg viewBox="0 0 176 176" fill="none" className="absolute inset-0" aria-hidden="true">
         <circle cx="88" cy="88" r={RADIUS} stroke="var(--rail)" strokeWidth="2" strokeLinecap="round" strokeDasharray="0 7.33" />
         <Motion.circle cx="88" cy="88" r={RADIUS} stroke="var(--ring)" strokeWidth="3" strokeLinecap="round" strokeDasharray={LENGTH} style={{ strokeDashoffset: offset }} transform="rotate(180 88 88)" />
@@ -71,7 +70,6 @@ function Ring({ progress, active, closed, playing, onToggle, still }) {
             </Motion.span>
           </AnimatePresence>
         </div>
-        {!still && <div className="mt-1 text-muted-foreground"><PlayToggle playing={playing} onToggle={onToggle} /></div>}
       </div>
     </div>
   );
@@ -91,7 +89,9 @@ export default function FeedbackLoop() {
   const area = useRef(null);
   const inView = useInView(area, { amount: 0.2 });
   const progress = useMotionValue(reduce ? steps.length : 0);
-  const [playing, setPlaying] = useState(true);
+  // Resting the pointer on the ring holds everything still.
+  const [held, setHeld] = useState(false);
+  const playing = !held;
   const [active, setActive] = useState(0);
   // A drawing is woken at the start of its step, plays through once, then rests until the next turn.
   const [waking, setWaking] = useState(true);
@@ -134,7 +134,7 @@ export default function FeedbackLoop() {
       </Reveal>
       <div ref={area} className="relative">
         <div className="grid place-items-center pb-10 lg:pointer-events-none lg:absolute lg:inset-0 lg:z-10 lg:pb-0 lg:*:pointer-events-auto">
-          <Ring progress={progress} active={active} closed={closed} playing={playing} onToggle={() => setPlaying((value) => !value)} still={!!reduce} />
+          <Ring progress={progress} active={active} closed={closed} onHold={setHeld} still={!!reduce} />
         </div>
         <ol className="m-0 grid list-none p-0 lg:grid-cols-2 lg:border-t lg:border-border">
           {steps.map((step, index) => <Step key={step.id} step={step} index={index} playing={playing} active={playing && (!together || (!closed && waking && active === index))} />)}
