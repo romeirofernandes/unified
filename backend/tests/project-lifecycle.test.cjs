@@ -74,7 +74,7 @@ test("public widget exposes only form configuration and cannot use UID headers a
   await Project.updateOne({ _id: project._id }, { $set: { slackWorkspace: "private-workspace", submissionKeyHash: "private-hash" } });
   const config = await fetch(`${base}/api/widget/${project._id}`);
   assert.equal(config.status, 200);
-  assert.deepEqual(Object.keys(await config.json()).sort(), ["appearance", "fields", "name", "shippingUpdatesEnabled", "theme"]);
+  assert.deepEqual(Object.keys(await config.json()).sort(), ["appearance", "capture", "fields", "name", "shippingUpdatesEnabled", "theme"]);
   const denied = await fetch(`${base}/api/private`, { headers: { "firebase-uid": user.firebaseUid } });
   assert.equal(denied.status, 401);
   const post = (formAnswers) => fetch(`${base}/api/widget/${project._id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ formAnswers }) });

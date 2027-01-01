@@ -18,16 +18,18 @@ function encryptionKey() {
   if (cached.length !== 32) throw new Error("Invalid integration encryption key.");
   return cached;
 }
-function encrypt(value) {
+function encryptBuffer(value) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  const ciphertext = Buffer.concat([cipher.update(value), cipher.final()]);
   return [iv, cipher.getAuthTag(), ciphertext].map((part) => part.toString("base64")).join(".");
 }
-function decrypt(value) {
+function decryptBuffer(value) {
   const [iv, tag, ciphertext] = value.split(".").map((part) => Buffer.from(part, "base64"));
   const cipher = createDecipheriv("aes-256-gcm", encryptionKey(), iv);
   cipher.setAuthTag(tag);
-  return Buffer.concat([cipher.update(ciphertext), cipher.final()]).toString("utf8");
+  return Buffer.concat([cipher.update(ciphertext), cipher.final()]);
 }
-module.exports = { encrypt, decrypt };
+const encrypt = value => encryptBuffer(Buffer.from(value, "utf8"));
+const decrypt = value => decryptBuffer(value).toString("utf8");
+module.exports = { encrypt, decrypt, encryptBuffer, decryptBuffer };

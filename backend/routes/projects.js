@@ -6,6 +6,7 @@ const { generateForm } = require("../services/form-generation");
 const { validateAppearance } = require("../services/project-appearance");
 const { validateFields } = require("../services/project-fields");
 const lifecycle = require("../services/project-lifecycle");
+const { captureSettings } = require("../services/report-context");
 const generationInFlight = new Set();
 
 router.post("/generate-form", async (req, res) => {
@@ -96,6 +97,7 @@ router.post("/", async (req, res) => {
       fields,
       theme,
       appearance,
+      capture: captureSettings(req.body.capture),
       shippingUpdatesEnabled: req.body.shippingUpdatesEnabled ?? false,
       userId,
     });
@@ -199,6 +201,7 @@ router.put("/:id", async (req, res) => {
         description,
         fields,
         theme,
+        ...Object.fromEntries(Object.entries(captureSettings(req.body.capture)).map(([key, flag]) => [`capture.${key}`, flag])),
         ...(appearance ? { appearance } : {}),
         ...(req.body.shippingUpdatesEnabled !== undefined ? { shippingUpdatesEnabled: req.body.shippingUpdatesEnabled } : {}),
       },
