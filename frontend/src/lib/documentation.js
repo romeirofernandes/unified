@@ -37,7 +37,7 @@ export const steps = [
     id: "integrate",
     title: "Or set it up manually",
     description:
-      "If you used the CLI, skip this step. Otherwise, install the SDK with your package manager below. Select Preview in the project editor, then add the snippet and stylesheet once.",
+      "If you used the CLI, skip this step. Otherwise, install the SDK with your package manager below. Open Setup in your project, then add the snippet and stylesheet once.",
     code: integrationCode(),
     label: "App.jsx",
   },
@@ -46,7 +46,7 @@ export const steps = [
     title: "Connect your own form",
     description: "Already have a feedback form? Keep your UI and send its answers to Unified from your server. You do not need to install the SDK.",
     items: [
-      "Create matching questions in your project, then open Preview → Custom form.",
+      "Create matching questions in your project, then open Setup and find Your own form.",
       "Create a submission key. You can return to copy it anytime, replace it, or revoke it. Replacing or revoking it disables the previous key.",
       "Copy the project endpoint and question IDs from the generated example. Map your input values to those IDs, not question labels.",
       "Keep the key on your server. It grants submission access only, and does not grant access to read responses or edit projects.",
@@ -66,6 +66,8 @@ export const steps = [
       'theme accepts auto (the default), project, light, or dark. Auto follows the host app and system preference; project uses the saved project mode.',
       'triggerStyle accepts pill, rounded, icon, text, or tab. position accepts bottom-left or bottom-right. These props override project settings.',
       "For Next.js, mount the widget in a client component and import the SDK stylesheet once. The setup CLI creates that component for you.",
+      "Turn on page details or screenshots in the project editor. Both are off by default, and people see what will be sent before it goes. Pass appVersion to include your release.",
+      "Screenshots cover form fields and frames. Add data-unified-private to anything else that should be hidden, or pass a CSS selector as privateSelector.",
       "Dragging the launcher onto its delete target hides it across refreshes for that API origin and project. Clear site storage to restore it.",
     ],
   },
@@ -75,9 +77,31 @@ export const steps = [
     description: "Start with the project ID, API origin, and installed SDK version.",
     items: [
       "Use Node.js 20.19 or newer for the setup CLI and React 18 or 19 in the host app. Run setup with --dry-run to inspect its changes.",
-      "If the widget cannot load, check that apiUrl points to a reachable backend over HTTPS and that projectId matches Preview. localhost only works during local development.",
+      "If the widget cannot load, check that apiUrl points to a reachable backend over HTTPS and that projectId matches the one in Setup. localhost only works during local development.",
       "If the launcher is missing, check whether it was removed on this browser. Clearing site storage restores it, but also clears other saved site preferences.",
       "For custom forms, a 400 response means answers need checking; a 401 means the submission key is invalid or revoked. Send the key only from your server.",
+    ],
+  },
+  {
+    id: "answers",
+    title: "Answer every response",
+    description: "Open Inbox and mark each response as planned, fixed or declined. Your note is the answer the person reads.",
+    items: [
+      "Everyone who sends feedback through the widget gets a private link to follow their report. It shows your answer, any planned date, and what happened along the way.",
+      "When something is fixed, they can say whether it works. If it does not, the response comes back to your inbox with their note.",
+      "Give planned work a date. You are reminded before it is due and again if it passes.",
+      "When you have answered something similar before, the earlier answer appears under the note so you can reuse it.",
+      "Open Team in a project to invite people. Editors can answer feedback and change the form. Viewers can only read.",
+    ],
+  },
+  {
+    id: "code-editor",
+    title: "Work from your code editor",
+    description: "Create a token under Setup in your project, then add the configuration shown there to any editor that supports MCP.",
+    items: [
+      "Your editor can list and read feedback. With a token that can suggest answers, it can also propose one.",
+      "Suggestions wait in the inbox. Nothing reaches the person until someone on your team accepts it.",
+      "Tokens work for one project and are shown once. Revoke a token to stop its access straight away.",
     ],
   },
   {
@@ -87,6 +111,7 @@ export const steps = [
     items: [
       "Review related responses and move cards from To do through to Done as work progresses.",
       "Use the draft pull request flow for a focused issue when a repository is connected. Review the proposed code before merging.",
+      "Choose the check that runs your tests, and the fix starts with a test that fails before the change and passes after it.",
     ],
   },
   {
@@ -114,5 +139,5 @@ export const steps = [
 
 const managers = ["npm", "pnpm", "yarn", "bun"];
 const automaticMarkdown = managers.map((manager) => `### ${manager}\n\n\`\`\`sh\n${setupCommand({ manager })}\n\`\`\``).join("\n\n");
-export const documentationMarkdown = "# Unified documentation\n\n" + steps.map((step) => `## ${step.title}\n\n${step.description}\n\n${step.id === "install" ? automaticMarkdown + "\n\n" : ""}${(step.items || []).map((item) => `- ${item}`).join("\n")}${step.code ? `\n\n\`\`\`${step.label === "Terminal" ? "sh" : "jsx"}\n${step.code}\n\`\`\`` : ""}`).join("\n\n") + "\n\n## SDK installation\n\n```sh\n# npm\nnpm install unified-sdk\n# pnpm\npnpm add unified-sdk\n# Yarn\nyarn add unified-sdk\n# Bun\nbun add unified-sdk\n```\n\nYarn automatic setup requires Yarn 2 or newer. This backend requires SDK 2.2.0 or newer. Replace project placeholders with values from Preview. Keep project submission keys server-side.\n";
+export const documentationMarkdown = "# Unified documentation\n\n" + steps.map((step) => `## ${step.title}\n\n${step.description}\n\n${step.id === "install" ? automaticMarkdown + "\n\n" : ""}${(step.items || []).map((item) => `- ${item}`).join("\n")}${step.code ? `\n\n\`\`\`${step.label === "Terminal" ? "sh" : "jsx"}\n${step.code}\n\`\`\`` : ""}`).join("\n\n") + "\n\n## SDK installation\n\n```sh\n# npm\nnpm install unified-sdk\n# pnpm\npnpm add unified-sdk\n# Yarn\nyarn add unified-sdk\n# Bun\nbun add unified-sdk\n```\n\nYarn automatic setup requires Yarn 2 or newer. This backend requires SDK 2.2.0 or newer. Page details, screenshots and report links need 2.4.0. Replace project placeholders with values from Setup. Keep project submission keys server-side.\n";
 

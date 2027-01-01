@@ -16,13 +16,31 @@ responses land in the dashboard. AI summaries pull out recurring requests, and t
 
 if the checks fail on that PR, it reads the failure and tries again, twice at most, then leaves it for you. you still review the code and merge it yourself. after releasing, mark it shipped and unified can email the reporters who asked to hear back. merging a PR alone doesn't send those emails.
 
+the email asks one thing - did this fix it? a "no" puts the report back in your inbox with whatever they wrote, so a fix isn't done until the person who hit the problem says so. everyone gets a private link to their report as well, even if they never left an email.
+
+a few more things the inbox does:
+
+- shows the page, browser, recent errors and an optional screenshot with private fields covered. both are off until you turn them on, and people see exactly what's being sent
+- finds what you told the last person who asked for the same thing, and can draft a reply from it. nothing goes out until you send it
+- keeps a date on anything you've planned and reminds you before it slips
+- lets you invite editors and viewers to a project
+
+you can also read feedback and suggest answers [from your code editor](docs/code-access.md), over MCP or plain HTTP.
+
 if you already have a form, keep it. there's a server-side submission API too.
 
 ## a look inside
 
-these are screenshots of the app with sample data. responses on one side of the process, a draft fix on the other.
+these are screenshots of the app with sample data. the inbox is where answers happen, responses and draft fixes sit either side of it.
 
 <details open>
+<summary>the inbox, with an answer you gave before</summary>
+
+![inbox with a response open, a note field and a similar past answer](docs/images/inbox.png)
+
+</details>
+
+<details>
 <summary>responses and linked issues</summary>
 
 ![responses page with search, related issues and individual answers](docs/images/responses.png)
@@ -32,16 +50,16 @@ these are screenshots of the app with sample data. responses on one side of the 
 <details>
 <summary>from an issue to a draft PR</summary>
 
-![draft PR workspace with repository selection, acceptance criteria and the fix pipeline](docs/images/pull-requests.png)
+![draft PR with the fix pipeline, what people reported and the test that proves the fix](docs/images/pull-requests.png)
 
 </details>
 
 ## add the widget
 
-create a project in the [workspace](https://unified-chi.vercel.app/dashboard), then grab its project ID from Preview. run this from your Vite or Next.js app:
+create a project in the [workspace](https://unified-chi.vercel.app/dashboard), then grab its project ID from Setup. run this from your Vite or Next.js app:
 
 ```sh
-npx unified-sdk@2.3.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
+npx unified-sdk@2.4.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
 ```
 
 that's the automatic setup. it checks your app entry, installs the SDK, adds the stylesheet and mounts the widget. add `--dry-run` if you want to see what it'll change first.
@@ -82,6 +100,8 @@ most of the appearance lives in the project settings. use props when you want to
 | `theme` | `auto`, `project`, `light`, `dark` | `auto` |
 | `triggerStyle` | `pill`, `rounded`, `icon`, `text`, `tab` | project setting |
 | `position` | `bottom-left`, `bottom-right` | project setting |
+| `appVersion` | your release, sent with the page details | none |
+| `privateSelector` | CSS selector for anything else to cover in screenshots | none |
 
 `auto` follows the host app and system theme. `project` uses the mode you saved in the dashboard. the widget uses Shadow DOM to keep its styles contained.
 
@@ -91,7 +111,7 @@ and set `apiUrl` before deploying. the localhost default is only useful on your 
 
 ## your own form
 
-you don't need the widget if you've already built a form. create matching questions in unified, open Preview → Custom form, then generate a submission key and copy the question IDs.
+you don't need the widget if you've already built a form. create matching questions in unified, open Setup and find Your own form, then generate a submission key and copy the question IDs.
 
 send this from your server:
 
@@ -119,9 +139,11 @@ the project ID can live in your frontend. the submission key stays on your serve
 
 ## the PR bit
 
-honestly, this part has a fairly narrow scope. it attempts focused React UI and documentation fixes, with at most 3 existing files edited and 120 changed lines. no new dependencies, file creation, test edits, backend changes, auth, payments or infrastructure work.
+honestly, this part has a fairly narrow scope. it attempts focused React UI and documentation fixes, with at most 3 existing files edited and 120 changed lines. no new dependencies, file creation (apart from that one test), edits to your existing tests, backend changes, auth, payments or infrastructure work.
 
 assessment reads the repo at a fixed commit. the worker prepares a patch, checks its boundaries, and opens a draft PR. GitHub runs whatever CI the repo already has. a model saying the patch looks fine isn't a passing test, and a repo without CI still needs manual verification.
+
+if you pick the check that runs your tests, it writes a test for the problem first. that test has to fail before the fix and pass after it, and the PR shows both runs next to what people reported. no check picked, no proof - it says so instead of pretending.
 
 review it before merging. the full setup, limits and recovery behavior are in [the workflow notes](docs/pull-request-workflow.md).
 
@@ -196,6 +218,7 @@ npm run test:consumer
 - [SDK README](unified-sdk/README.md) for CLI flags and widget behavior
 - [prop types](unified-sdk/types/index.d.ts) for the component's supported props
 - [feedback workflow](docs/feedback-workflow-checkpoints.md) for summaries, issues and shipping updates
+- [code access](docs/code-access.md) for tokens, MCP and the HTTP API
 - [draft PR workflow](docs/pull-request-workflow.md) for GitHub setup and the boring recovery cases
 - [machine-readable guide](https://unified-chi.vercel.app/llms.txt) if you're handing setup to an agent
 
