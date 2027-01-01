@@ -32,6 +32,7 @@ async function deleteProject(filter) {
   return mongoose.connection.transaction(async (session) => {
     const project = await Project.findOneAndDelete(filter, { session });
     if (!project) return false;
+    await require("../models/Invite").deleteMany({ projectId: project._id }, { session });
     await Feedback.deleteMany({ projectId: project._id }, { session });
     await require("../models/PullRequestRun").deleteMany({ projectId: project._id }, { session });
     await require("../models/PullRequestConnection").deleteMany({ projectId: project._id }, { session });
@@ -69,10 +70,12 @@ async function deleteAccount(uid, idToken, removeIdentity = require("./firebase-
   if (user) {
     const projects = await Project.find({ userId: user._id }).select("_id").lean();
     for (const project of projects) await deleteProject({ _id: project._id, userId: user._id });
+    await Project.updateMany({ "members.userId": user._id }, { $pull: { members: { userId: user._id } } });
+    await require("../models/Invite").deleteMany({ invitedBy: user._id });
     await require("../models/GitHubAccess").deleteMany({ userId: user._id });
   }
   // Keep the tombstone until both systems finish, so a failed request is resumable.
   await removeIdentity(idToken);
   if (user) await User.deleteOne({ _id: user._id, deleting: true });
 }
-module.exports = { createProject, submitFeedback, resetFeedback, deleteProject, deleteAccount };
+module.exports = { lockOwner, createProject, submitFeedback, resetFeedback, deleteProject, deleteAccount };
