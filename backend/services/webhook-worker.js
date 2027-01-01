@@ -19,7 +19,8 @@ async function enqueue(project, rows, type, session, test = false) {
       project: { id: String(project._id), name: redact(project.name) },
       feedback: {
         id: String(row._id), text: test ? "Test feedback" : mainMessage(project.fields, answers || {}),
-        outcome: row.outcome?.state || null, url: `${base}/project/${project._id}/feedbacks`,
+        outcome: row.outcome?.state || null,
+        url: `${base}/dashboard/inbox?project=${project._id}&state=${row.outcome?.state || "open"}&response=${row._id}`,
       },
     };
     return { _id: id, projectId: project._id, connection: hook.connection, event };
@@ -73,7 +74,9 @@ function startWebhookWorker() {
     if (running) return;
     running = true;
     try {
-      for (let i = 0; i < 30 && await processWebhook(); i++) {}
+      for (let i = 0; i < 30; i++) {
+        if (!await processWebhook()) break;
+      }
     } catch { console.error("Webhook scan failed."); }
     finally { running = false; }
   };

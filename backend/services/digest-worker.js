@@ -4,6 +4,7 @@ const Feedback = require("../models/Feedback");
 const User = require("../models/User");
 const { summarizeFeedback } = require("./feedback-summary");
 const { deliverDigest } = require("./digest-delivery");
+const { redact, itemFor } = require("./feedback-item");
 const { deliverOnce } = require("./deliver-once");
 const intervalMs = (cadence) => cadence === "hourly" ? 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
 
@@ -33,7 +34,10 @@ async function processDigest(id, channel, dependencies = {}) {
     if (feedback.length) {
       // Freshly summarize every new batch, independently of visits to the dashboard.
       // Freeze the generated content for retries so email idempotency stays valid.
-      const summary = state.pendingSummary || await (dependencies.summarizeFeedback || summarizeFeedback)(project, feedback);
+      const fields = (project.fields || []).map(({ _id, label, type }) => ({ _id, label: redact(label), type }));
+      const generated = state.pendingSummary || await (dependencies.summarizeFeedback || summarizeFeedback)({ fields },
+        feedback.map(row => ({ _id: row._id, formAnswers: itemFor({ fields }, row).formAnswers })));
+      const summary = { tldr: redact(generated.tldr), features: generated.features.map(redact) };
       await models.Project.updateOne(owner, { $set: { [`${prefix}.pendingSummary`]: summary } });
       const hash = summaryHash(summary);
       if (hash !== state.lastSummaryHash) {
@@ -51,7 +55,10 @@ async function processDigest(id, channel, dependencies = {}) {
     });
   } catch (error) {
     // Provider payloads and credentials never enter user-visible errors.
-    const message = error.deliveryUncertain || /delivery failed|not configured|owner is unavailable/.test(error.message) ? error.message : "Could not prepare or deliver the digest. We’ll retry in 15 minutes.";
+    const provider = { slack: "Slack", discord: "Discord", email: "Email" }[channel];
+    const message = error.deliveryUncertain
+      ? "Delivery could not be confirmed. Automatic resend is paused to avoid duplicates."
+      : `${provider} delivery failed. Check the connection. We’ll retry in 15 minutes.`;
     await models.Project.updateOne(owner, { $set: { [`${prefix}.error`]: message, [`${prefix}.nextRunAt`]: new Date(Date.now() + 15 * 60 * 1000) }, $unset: { [`${prefix}.lockToken`]: 1, [`${prefix}.lockUntil`]: 1 } });
   }
 }
