@@ -176,3 +176,27 @@ test("MCP mirrors request metadata and exposes only authorized tools", async () 
   assert.deepEqual(JSON.parse(content).untrustedFeedback, await (await read(secret, "/" + row.id)).json());
   assert.equal((await (await rpc(secret, "tools/call", { name: "get_feedback", arguments: { id: "bad" } })).json()).result.isError, true);
 });
+
+test("database errors never expose the underlying message", async t => {
+  const { secret } = await (await create()).json();
+  t.mock.method(Feedback, "find", () => { throw new Error("private@example.invalid"); });
+  for (const response of [await read(secret), await rpc(secret, "tools/call", { name: "list_feedback" })]) {
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(await response.text(), /private@/);
+  }
+});
+
+test("MCP and v1 share token and IP limits, including failed authentication", async t => {
+  const RateBucket = require("../models/RateBucket");
+  const { secret } = await (await create()).json();
+  const other = await (await create()).json();
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  await RateBucket.deleteMany({});
+  await read(secret);
+  await RateBucket.updateMany({}, { $set: { count: 120 } });
+  assert.equal((await rpc(secret, "ping")).status, 429);
+  assert.equal((await read(other.secret)).status, 200);
+  await RateBucket.updateMany({}, { $set: { count: 300 } });
+  assert.equal((await read("invalid")).status, 429);
+});
