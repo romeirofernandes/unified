@@ -1,5 +1,6 @@
 const loaders = {
   "/dashboard/inbox": () => import("@/pages/Inbox"),
+  "/dashboard/answers": () => import("@/pages/Answers"),
   "/dashboard/workbench": () => import("@/pages/Workbench"),
   "/dashboard/pull-requests": () => import("@/pages/PullRequests"),
   "/dashboard": () => import("@/pages/Dashboard"),

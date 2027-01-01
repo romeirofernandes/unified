@@ -4,12 +4,14 @@ import SettingsLayout from "./loading/SettingsLoading";
 import PullRequestLayout from "./loading/PullRequestsLoading";
 import WorkbenchLayout from "./loading/WorkbenchLoading";
 import IntegrationLayout from "./loading/IntegrationsLoading";
+import AnswersLayout from "./loading/AnswersLoading";
 import ResponseLayout from "./loading/ResponsesLoading";
 import ProjectLayout from "./loading/ProjectsLoading";
 import { Skeleton } from "skullet/react";
 import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import LoadingHold from "./LoadingHold";
+import WorkbenchTabs from "./WorkbenchTabs";
 import PageHeader from "./PageHeader";
 import { PickerSpace } from "./ProjectPicker";
 import "skullet/styles.css";
@@ -17,6 +19,7 @@ import "skullet/styles.css";
 // Titles match the loaded pages, so the header never changes under the reader.
 const routePages = {
   inbox: ["Inbox", "Every response gets an answer."],
+  answers: ["Answers", "Everything you’ve told people, and whether it held up."],
   projects: ["Projects", "Loading your projects"],
   responses: ["Responses"],
   integrations: ["Integrations", "Bring feedback summaries to your team, in Slack or your inbox."],
@@ -26,10 +29,11 @@ const routePages = {
   settings: ["Settings", "Manage your account and make the workspace feel like yours."],
   docs: ["Documentation", "Set up the widget, connect your own form, and bring feedback into your workflow."],
 };
-const pickerPages = ["inbox", "workbench", "integrations", "pull-requests"];
+const pickerPages = ["inbox", "answers", "workbench", "integrations", "pull-requests"];
 
 function ContentLayout({ variant }) {
   if (variant === "inbox") return <InboxLayout />;
+  if (variant === "answers") return <AnswersLayout />;
   if (variant === "responses") return <ResponseLayout />;
   if (variant === "integrations") return <IntegrationLayout />;
   if (variant === "workbench") return <WorkbenchLayout />;
@@ -51,6 +55,7 @@ export function LoadingState({ variant = "projects" }) {
   </div></Skeleton></LoadingHold>;
   if (!fullPage || page === "responses") return skeleton;
   return <div className="space-y-6">
+    {["workbench", "pull-requests"].includes(page) && <WorkbenchTabs value={page} />}
     <PageHeader title={title} description={description} action={page === "projects" ? <Button disabled>Create project</Button> : pickerPages.includes(page) ? <PickerSpace /> : undefined} />
     {skeleton}
   </div>;
