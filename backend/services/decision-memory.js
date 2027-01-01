@@ -25,7 +25,7 @@ function words(text) {
   return new Set(tokens.filter(word => !stop.has(word)).map(word => {
     if (word.length < 5) return word;
     return word.replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1")
-      .replace(/(?<!s)s$/, "").replace(/^(.{4,}?)(ing|ed)$/, "$1");
+      .replace(/(?<!s)s$/, "").replace(/^(.{4,}?)(ing|ed)$/, "$1").replace(/([^aeiouls])\1$/, "$1");
   }));
 }
 
@@ -45,7 +45,7 @@ function rank(project, text, candidates) {
     // Weighted Dice penalises extra details on either side of a match.
     const overlap = 2 * total(shared) / (targetWeight + total(terms) || 1);
     const score = linked ? 0.78 + 0.22 * overlap : overlap;
-    if (score < 0.62) continue;
+    if (score < 0.5) continue;
     const { _id, createdAt, outcome: { state, note, decidedAt }, verdict } = itemFor(project, row);
     matches.push({ _id, text: value, createdAt, outcome: { state, note, decidedAt }, verdict, score: +score.toFixed(3) });
   }
