@@ -2,6 +2,9 @@ import FormFont from "../../../shared/FormFont";
 import { formThemeStyle } from "../../../shared/form-theme.mjs";
 import { useState, useEffect, useCallback, useRef, memo } from "react";
 import { useHostTheme } from "../hooks/use-host-theme";
+import { useDetails } from "../hooks/use-details";
+import { useScreenshot } from "../hooks/use-screenshot";
+import { reportLink } from "../lib/report-link.mjs";
 import FeedbackShell from "./FeedbackShell";
 import FeedbackModal from "./FeedbackModal";
 
@@ -10,19 +13,23 @@ const UnifiedFeedback = memo(function UnifiedFeedback(props) {
   return <FeedbackSession key={JSON.stringify([props.projectId, props.apiUrl])} {...props} />;
 });
 
-function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000", position, triggerStyle }) {
+function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000", position, triggerStyle, appVersion, privateSelector }) {
   const [resource, setResource] = useState({ status: "loading", data: null });
   const [status, setStatus] = useState("closed");
   const [answers, setAnswers] = useState({});
   const [subscribed, setSubscribed] = useState(false);
   const [subscriptionEmail, setSubscriptionEmail] = useState("");
   const [error, setError] = useState("");
+  const [reportUrl, setReportUrl] = useState(null);
   const request = useRef(null);
   const baseUrl = apiUrl.replace(/\/$/, "");
   const pending = status === "sending";
   const success = status === "success" || status === "success-closing";
   const formData = resource.data;
   const { mode: widgetTheme, anchorRef } = useHostTheme(theme, formData?.theme);
+  const details = useDetails(formData?.capture?.details === true, appVersion);
+  const screenshot = useScreenshot(formData?.capture?.screenshot === true, privateSelector);
+  const { refresh: refreshDetails } = details;
 
   useEffect(() => {
     if (!projectId) return;
@@ -42,10 +49,11 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (status !== "success") return;
+    // The report link is only shown here, so leave it up until the person is done with it.
+    if (status !== "success" || reportUrl) return;
     const timer = setTimeout(() => setStatus("success-closing"), 1800);
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status, reportUrl]);
 
   const handleClose = useCallback(() => {
     if (request.current) return;
@@ -57,7 +65,7 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
   const handleSubmit = async (event) => {
     event.preventDefault();
     // A ref guards same-tick double submits before React commits the sending state.
-    if (request.current || status === "success") return;
+    if (request.current || screenshot.busy || status === "success") return;
     const controller = new AbortController();
     request.current = controller;
     setStatus("sending");
@@ -73,10 +81,19 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
         method: "POST",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formAnswers, subscriptionEmail: updateEmail }),
+        body: JSON.stringify({
+          formAnswers, subscriptionEmail: updateEmail,
+          context: details.included && details.details || undefined,
+          screenshot: screenshot.result?.dataUrl,
+        }),
       });
+      if (response.status === 413 && screenshot.result) throw new Error("The screenshot is too large to send. Remove it and try again.");
       if (!response.ok) throw new Error("Could not send feedback. Please try again.");
-      if (!controller.signal.aborted) setStatus("success");
+      const saved = await response.json().catch(() => null);
+      if (!controller.signal.aborted) {
+        setReportUrl(reportLink(saved?.reportUrl));
+        setStatus("success");
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         setStatus("error");
@@ -90,10 +107,10 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
   return (
     <>
     <span ref={anchorRef} hidden aria-hidden="true" />
-    {resource.status === "ready" && status !== "dismissed" && <FeedbackShell open={status !== "closed" && status !== "success-closing"} onCloseComplete={status === "success-closing" ? () => setStatus("dismissed") : undefined} onOpen={() => setStatus("editing")} onClose={handleClose}
-      storageKey={`unified-feedback:dismissed:${baseUrl}:${projectId}`} launcher={{ ...formData.appearance?.launcher, ...(triggerStyle ? { style: triggerStyle } : {}) }} pending={pending} success={success} position={position || formData.appearance?.launcher?.position} theme={widgetTheme} style={formThemeStyle(formData.appearance, widgetTheme)}>
+    {resource.status === "ready" && status !== "dismissed" && <FeedbackShell open={status !== "closed" && status !== "success-closing"} onCloseComplete={status === "success-closing" ? () => setStatus("dismissed") : undefined} onOpen={() => { refreshDetails(); setStatus("editing"); }} onClose={handleClose}
+      storageKey={`unified-feedback:dismissed:${baseUrl}:${projectId}`} launcher={{ ...formData.appearance?.launcher, ...(triggerStyle ? { style: triggerStyle } : {}) }} pending={pending} locked={screenshot.busy} reportUrl={reportUrl} success={success} position={position || formData.appearance?.launcher?.position} theme={widgetTheme} style={formThemeStyle(formData.appearance, widgetTheme)}>
       <FormFont appearance={formData.appearance} />
-      <FeedbackModal isOpen onClose={handleClose} formData={formData} theme={widgetTheme}
+      <FeedbackModal isOpen onClose={handleClose} formData={formData} theme={widgetTheme} details={details} screenshot={screenshot}
         subscribed={subscribed} onSubscribedChange={setSubscribed} subscriptionEmail={subscriptionEmail} onSubscriptionChange={setSubscriptionEmail} answers={answers} onSubmit={handleSubmit} pending={pending} error={error} onChange={handleInputChange} />
     </FeedbackShell>}
     </>
