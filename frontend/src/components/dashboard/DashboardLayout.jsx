@@ -10,6 +10,7 @@ import {
   File01Icon,
   ConnectIcon,
   KanbanIcon,
+  GitPullRequestIcon,
   CheckListIcon,
   LogOutIcon,
 } from "@hugeicons/core-free-icons";
@@ -34,13 +35,22 @@ import { useApiResource } from "@/hooks/use-api-resource";
 const navigation = [
   { path: "/dashboard/inbox", label: "Inbox", icon: InboxIcon },
   { path: "/dashboard/answers", label: "Answers", icon: CheckListIcon },
-  { path: "/dashboard/workbench", label: "Workbench", icon: KanbanIcon, also: "/dashboard/pull-requests" },
+  { path: "/dashboard/workbench", label: "Workbench", icon: KanbanIcon, keepsProject: true },
+  { path: "/dashboard/pull-requests", label: "Pull requests", icon: GitPullRequestIcon, keepsProject: true },
   { path: "/dashboard", label: "Projects", icon: DashboardSquare01Icon },
   { path: "/dashboard/integrations", label: "Integrations", icon: ConnectIcon, secondary: true },
   { path: "/dashboard/docs", label: "Documentation", icon: File01Icon, secondary: true },
   { path: "/dashboard/settings", label: "Settings", icon: Settings01Icon, secondary: true },
 ];
-const shownProjects = 6;
+const shownProjects = 5;
+
+/** A long list keeps the open project and the ones with the most waiting, in their usual order. */
+function pickProjects(projects, waiting, openId) {
+  if (projects.length <= shownProjects) return projects;
+  const rank = (project) => (project._id === openId ? Infinity : waiting(project._id));
+  const kept = new Set([...projects].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(b) - rank(a))).slice(0, shownProjects));
+  return projects.filter((project) => kept.has(project));
+}
 
 const linkClass = (active) => `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-popover font-medium text-foreground shadow-(--shadow-control)" : "text-muted-foreground hover:text-foreground active:bg-active"}`;
 
@@ -48,18 +58,20 @@ function Count({ value, label }) {
   return value > 0 ? <span className="ms-auto shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{value > 99 ? "99+" : value}<span className="sr-only"> {label}</span></span> : null;
 }
 
-function NavigationLink({ path, label, icon, also, count, collapsed }) {
+function NavigationLink({ path, label, icon, keepsProject, count, collapsed }) {
   const { user } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { setOpenMobile } = useSidebar();
-  const active = path === "/dashboard" ? pathname === path : pathname.startsWith(path) || (!!also && pathname.startsWith(also));
+  const active = path === "/dashboard" ? pathname === path : pathname.startsWith(path);
+  // Workbench and Pull requests are two views of one project, so moving between them keeps it.
+  const project = keepsProject && new URLSearchParams(search).get("project");
   const prefetch = () => {
     preloadPage(path);
     if (!path.endsWith("/docs") && !path.endsWith("/settings")) void prefetchResource("/projects", user?.uid).catch(() => {});
   };
   const link = (
     <Link
-      to={path}
+      to={project ? `${path}?project=${encodeURIComponent(project)}` : path}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       aria-current={active ? "page" : undefined}
@@ -94,9 +106,13 @@ function ProjectLink({ project, waiting }) {
 
 function WorkspaceNavigation({ collapsed }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const { setOpenMobile } = useSidebar();
   const { data: projects } = useApiResource("/projects", user?.uid);
   const { data: overview } = useApiResource("/insights/overview", user?.uid);
   const waiting = (id) => overview?.projects?.[id]?.waiting || 0;
+  const shown = collapsed ? [] : pickProjects(projects || [], waiting, pathname.match(/^\/project\/([^/]+)/)?.[1]);
+  const hidden = collapsed ? 0 : (projects || []).length - shown.length;
   const total = (projects || []).reduce((sum, project) => sum + waiting(project._id), 0);
   const item = (entry) => <li key={entry.path}><NavigationLink {...entry} count={entry.label === "Inbox" ? total : 0} collapsed={collapsed} /></li>;
   const list = (children) => <SharedLayoutBg as="ul" inset={0} pillClassName="rounded-lg bg-hover" className="gap-0.5">{children}</SharedLayoutBg>;
@@ -105,7 +121,8 @@ function WorkspaceNavigation({ collapsed }) {
       {list([
         ...navigation.filter((entry) => !entry.secondary).map(item),
         // Projects sit under their own page, so the last item can open straight into one.
-        ...(collapsed ? [] : (projects || []).slice(0, shownProjects).map((project) => <li key={project._id}><ProjectLink project={project} waiting={waiting(project._id)} /></li>)),
+        ...shown.map((project) => <li key={project._id}><ProjectLink project={project} waiting={waiting(project._id)} /></li>),
+        ...(hidden > 0 ? [<li key="more"><Link to="/dashboard" onClick={() => setOpenMobile(false)} className={`${linkClass(false)} ps-[38px]`}>{hidden} more</Link></li>] : []),
       ])}
       {list(navigation.filter((entry) => entry.secondary).map(item))}
     </nav>
@@ -187,7 +204,7 @@ export default function DashboardLayout({ children }) {
   const title =
     navigation.find(
       ({ path }) => path !== "/dashboard" && pathname.startsWith(path),
-    )?.label || (pathname.startsWith("/dashboard/pull-requests") ? "Workbench" : "Projects");
+    )?.label || "Projects";
 
   return (
     <SidebarProvider

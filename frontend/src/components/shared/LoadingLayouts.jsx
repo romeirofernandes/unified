@@ -11,7 +11,6 @@ import { Skeleton } from "skullet/react";
 import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import LoadingHold from "./LoadingHold";
-import WorkbenchTabs from "./WorkbenchTabs";
 import PageHeader from "./PageHeader";
 import { PickerSpace } from "./ProjectPicker";
 import "skullet/styles.css";
@@ -55,7 +54,6 @@ export function LoadingState({ variant = "projects" }) {
   </div></Skeleton></LoadingHold>;
   if (!fullPage || page === "responses") return skeleton;
   return <div className="space-y-6">
-    {["workbench", "pull-requests"].includes(page) && <WorkbenchTabs value={page} />}
     <PageHeader title={title} description={description} action={page === "projects" ? <Button disabled>Create project</Button> : pickerPages.includes(page) ? <PickerSpace /> : undefined} />
     {skeleton}
   </div>;
