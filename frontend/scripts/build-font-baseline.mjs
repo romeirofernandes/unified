@@ -7,8 +7,7 @@ const front = path.resolve(import.meta.dirname, '..');
 const require = createRequire(front + '/package.json');
 const {build} = await import(require.resolve('vite'));
 const outDir = path.resolve(process.argv[2] || '/tmp/unified-font-baseline/dist');
-const original = `@import "@fontsource-variable/inter/opsz.css";
-@import "@fontsource-variable/geist";`;
+const original = `@import "@fontsource-variable/figtree";`;
 await build({...config, configFile:false, root:front, build:{outDir,emptyOutDir:true}, plugins:[{
  name:'original-fonts-baseline',enforce:'pre',
  load(id) {

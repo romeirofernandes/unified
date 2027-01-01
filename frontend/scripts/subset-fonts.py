@@ -10,7 +10,7 @@ Rerun after content/character, CSS or inline axis/feature changes. When updating
 font packages, replace the pinned input files first. Recheck browser pixels and
 FreeType with check-fonts.mjs and diff-fonts.py.
 
-Defaults preserve original axes, glyph IDs and Inter extended glyph data because cutting these changed rendering. Diagnostics go to the OS temp
+Defaults preserve original axes and glyph IDs because cutting these changed rendering. Diagnostics go to the OS temp
 folder. Commit public/fonts/*.woff2 and src/fonts.css after visual verification.
 """
 import argparse
@@ -34,8 +34,7 @@ REPORT = Path(tempfile.gettempdir()) / 'unified-font-audit'
 CORE = set(range(0x20, 0x7f)) | {0xa0, 0x2010, 0x2011, 0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2022, 0x2190, 0x2191, 0x2192, 0x2193, 0x2194, 0x2197, 0x2212, 0x00a9, 0x00b7}
 FEATURES = ['ccmp', 'locl', 'liga', 'clig', 'calt', 'kern', 'mark', 'mkmk', 'rlig', 'rvrn', 'tnum']
 FONTS = [
-    ('geist', 'geist-latin.woff2', 'Geist Variable', {'wght': (100, 900)}),
-    ('inter', 'inter-latin.woff2', 'Inter Variable', {'wght': (100, 900), 'opsz': (14, 32)}),
+    ('figtree', 'figtree-latin.woff2', 'Figtree Variable', {'wght': (300, 900)}),
 ]
 
 
@@ -74,7 +73,7 @@ def usage():
         lines = [f'{i}: {line.strip()}' for i, line in enumerate(text.splitlines(), 1) if re.search(r'font(?:-|Family|Weight|VariationSettings|FeatureSettings)|italic|hyphens|tabular-nums|proportional-nums', line)]
         if lines:
             evidence[str(p.relative_to(ROOT))] = lines
-    # No CJK face exists today. Inter/Geist coverage will also bound this set.
+    # No CJK face exists today. Figtree coverage will also bound this set.
     chars = {c for c in chars if c >= 0x20 and not 0x2e80 <= c <= 0x9fff and not 0xf900 <= c <= 0xfaff}
     return chars, evidence
 
@@ -119,7 +118,7 @@ def verify_geometry(source, emitted, characters):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--audit', action='store_true', help='record the original imported font files before changing CSS')
-    parser.add_argument('--weight-min', type=int, choices=[100, 400], default=100, help='400 is diagnostic: axis instancing can change rendering')
+    parser.add_argument('--weight-min', type=int, choices=[300, 400], default=300, help='400 is diagnostic: axis instancing can change rendering')
     parser.add_argument('--weight-max', type=int, choices=[700, 900], default=900, help='700 is experimental: boundary rounding changes outlines')
     parser.add_argument('--keep-hinting', action='store_true', help='diagnostic: retain original hint tables in every font')
     args = parser.parse_args()
@@ -128,7 +127,7 @@ def main():
     (REPORT / 'usage.json').write_text(json.dumps(dict(characters=ranges(chars), source_evidence=evidence), indent=2) + '\n')
     if args.audit:
         paths = []
-        for family, pattern in [('geist', '*-wght-normal.woff2'), ('inter', '*-opsz-normal.woff2')]:
+        for family, pattern in [('figtree', '*-wght-normal.woff2')]:
             paths += sorted((FRONT / f'node_modules/@fontsource-variable/{family}/files').glob(pattern))
         records = [inventory(p) for p in paths]
         (REPORT / 'before.json').write_text(json.dumps(records, indent=2) + '\n')
@@ -138,7 +137,7 @@ def main():
     for key, filename, family, axes in FONTS:
         axes = {**axes, 'wght': (args.weight_min, args.weight_max)} if axes else axes
         # Preserve the original CSS composite font: do not give a web font characters
-        # that previously fell through to Inter or the system font.
+        # that previously fell through to the system font.
         declarations = json.loads((SOURCES / f'{key}-unicode.json').read_text())
         def declared(part):
             result = set()
@@ -170,8 +169,7 @@ def main():
             options.name_IDs = ['*']
             options.name_legacy = True
             sub = subset.Subsetter(options=options)
-            # Inter's extended glyph data must remain intact: cutting it changes native rasterization.
-            sub.populate(unicodes=wanted, glyphs=source.getGlyphOrder() if key == 'inter' and part == 'extended' else [])
+            sub.populate(unicodes=wanted)
             sub.subset(f)
             # Keep cmap aliases for surviving dependency glyphs. HarfBuzz uses these
             # for canonical decomposition (for example A + macron in Ād kerning).
@@ -187,7 +185,7 @@ def main():
                 rename_ids.update(i.postscriptNameID for i in f['fvar'].instances if hasattr(i, 'postscriptNameID') and i.postscriptNameID != 0xffff)
             for record in f['name'].names:
                 if record.nameID in rename_ids:
-                    renamed = record.toUnicode().replace('Geist', 'UnifiedSans').replace('Inter', 'UnifiedFallback')
+                    renamed = record.toUnicode().replace('Figtree', 'UnifiedSans')
                     record.string = renamed.encode(record.getEncoding())
             # CoreText rasterization depends on post glyph names and global head bounds.
             f['OS/2'] = deepcopy(source['OS/2'])
@@ -209,7 +207,7 @@ def main():
                 assert not inventory(output)['hinted_glyphs']
                 assert not inventory(output)['hint_tables']
             assert set(inventory(output)['features']) <= set(FEATURES)
-            weight = '100 900' if axes else '400'
+            weight = ' '.join(map(str, axes['wght'])) if axes else '400'
             font_format = 'woff2-variations' if axes else 'woff2'
             css.append(f'@font-face {{\n  font-family: "{family}";\n  font-style: normal;\n  font-weight: {weight};\n  font-display: swap;\n  src: url("/fonts/{output.name}") format("{font_format}");\n  unicode-range: {ranges(wanted)};\n}}')
             checks = verify_geometry(source, check, wanted)

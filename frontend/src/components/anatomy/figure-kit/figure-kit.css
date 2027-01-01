@@ -3,7 +3,7 @@
    changes. Light comes from the upper left. */
 .figure {
   --accent: #2f7bff;
-  --figure-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --figure-font: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --shadow: #15161c;
   --shadow-strength: 0.26;
 

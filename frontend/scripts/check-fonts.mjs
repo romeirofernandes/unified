@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')).render(<ThemeProvider attribute="cla
 <p className="tabular-nums mt-3">Tabular numbers: 0123456789 111 888</p>
 <p lang="en" style={{hyphens:'auto',width:95}}>Internationalization representation extraordinary</p>
 {kind==='component'&&<ProjectFormPreview name="Your feedback form" fields={[{id:'name',type:'text',label:'Your name'}]} appearance={{font:'Inter'}} disabled/>}
-{glyphs&&['Geist Variable','Inter Variable'].map(font=><section key={font} style={{fontFamily:font}}>{[400,500,550,600,700].map(weight=><div key={weight} style={{fontWeight:weight,fontSize:17,lineHeight:1.6}}><span>{font} {weight}: </span>{Array.from({length:352},(_,i)=>i+32).filter(c=>c<127||c>=160).map(c=>String.fromCodePoint(c)).join('')} ‐‑–—‘’“”…</div>)}</section>)}
+{glyphs&&['Figtree Variable'].map(font=><section key={font} style={{fontFamily:font}}>{[400,500,550,600,700].map(weight=><div key={weight} style={{fontWeight:weight,fontSize:17,lineHeight:1.6}}><span>{font} {weight}: </span>{Array.from({length:352},(_,i)=>i+32).filter(c=>c<127||c>=160).map(c=>String.fromCodePoint(c)).join('')} ‐‑–—‘’“”…</div>)}</section>)}
 </main></BrowserRouter></FluidRoot></ThemeProvider>);`;
 const bundle = await build({stdin:{contents:source,resolveDir:root+'/frontend',loader:'jsx'},bundle:true,nodePaths:[root+'/frontend/node_modules'],write:false,jsx:'automatic',platform:'browser',format:'iife',loader:{'.css':'empty'},alias:{'@':root+'/frontend/src'},define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'}});
 const browser = await chromium.launch({headless:true});
@@ -85,7 +85,7 @@ try {
     fonts.push({url:u.host==='font-check.test'?u.pathname:url,bytes});
    }
    assert.equal(requests.length,new Set(requests).size,'No duplicate font downloads');
-   if(preload){const extended=fonts.filter(f=>f.url.endsWith('-extended.woff2'));if(!routeName.endsWith('/accents')&&!routeName.endsWith('/glyphs'))assert.equal(extended.length,0,'Core-only page '+name);if(routeName.endsWith('/accents'))assert.ok(extended.some(f=>f.url.endsWith('geist-extended.woff2')),'Accent loads extended font');}
+   if(preload){const extended=fonts.filter(f=>f.url.endsWith('-extended.woff2'));if(!routeName.endsWith('/accents')&&!routeName.endsWith('/glyphs'))assert.equal(extended.length,0,'Core-only page '+name);if(routeName.endsWith('/accents'))assert.ok(extended.some(f=>f.url.endsWith('figtree-extended.woff2')),'Accent loads extended font');}
    results.push({platformFonts,name,route:routeName,width,bytes:fonts.reduce((n,f)=>n+f.bytes,0),requests:fonts,...data});
    await context.close();
   }
