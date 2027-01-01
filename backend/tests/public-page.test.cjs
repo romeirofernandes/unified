@@ -18,6 +18,7 @@ test.before(async () => {
   app.use(require("cors")(require("../config/cors")));
   app.use(express.json());
   app.use((req, res, next) => { req.user = users[req.headers.role]; next(); });
+  app.use("/public", require("../routes/public"));
   app.use("/manage", require("../routes/public-page"));
   app.use("/workbench", require("../routes/workbench"));
   server = app.listen(0, "127.0.0.1");
@@ -79,4 +80,127 @@ test("slug validation, concurrent claims and reuse after rename", async () => {
   assert.deepEqual([...statuses].sort(), [200, 409]);
   await call("owner", "PUT", paths[statuses.indexOf(200)] + "/settings", 200, { slug: "new-address" });
   await call("owner", "PUT", paths[statuses.indexOf(409)] + "/settings", 200, { slug: "same-address" });
+});
+
+const token = "a".repeat(32);
+const pagePath = () => "/public/" + project.id;
+const enable = () => save({ slug: project.id, enabled: true });
+const get = (status = 200, voter = token) => call(null, "GET", pagePath(), status, undefined, { "X-Voter": voter });
+const vote = (id, voted, status = 200, voter = token) =>
+  call(null, "POST", pagePath() + "/items/" + id + "/vote", status, { voted }, { "X-Voter": voter });
+
+test("suggestions use linked free text only and publication exposes only reviewed fields", async () => {
+  const issueId = project.workbenchIssues[0]._id;
+  const [message, email, name] = project.fields;
+  const rows = await Feedback.create(Array.from({ length: 4 }, (_, i) => ({
+    projectId: project.id, issueIds: i ? [issueId] : [], timestamp: new Date(100000 + i),
+    formAnswers: { [message.id]: "Search failed for Sample Person test@example.com https://example.invalid " + "word ".repeat(60),
+      [email.id]: "private mailbox", [name.id]: "private identity" },
+    outcome: { state: "fixed", decidedAt: new Date(), owner: "private owner", note: "private note" },
+  })));
+  await Project.updateOne({ _id: project.id }, { $set: { "workbenchIssues.0.responseIds": [rows[0]._id] } });
+  const { suggestions } = await read();
+  assert.equal(suggestions.entries.length, 1);
+  assert.deepEqual(suggestions.items.map(i => i.state), ["planned", "in_progress"]);
+  const { title, quotes } = suggestions.entries[0];
+  assert.equal(quotes.length, 3);
+  assert.ok(quotes.every(q => q.includes("Search failed") && q.length <= 200));
+  assert.doesNotMatch(JSON.stringify(suggestions), /private|Sample|Person|example|internal/);
+  await enable();
+  assert.deepEqual((await get()).changelog, []);
+  assert.deepEqual((await get()).board, []);
+  const draft = await add("entries", { issueId, title, quotes, body: "Fixed it" });
+  assert.equal(draft.status, "draft");
+  assert.equal((await read()).suggestions.entries.length, 0);
+  assert.deepEqual((await get()).changelog, []);
+  const url = manage + "/entries/" + draft._id;
+  const edited = await call("editor", "PATCH", url, 200, { quotes: ["Edited quote Sample Person test@example.com", quotes[0]] });
+  await call("editor", "PATCH", url, 200, { status: "published" });
+  const page = await get();
+  assert.deepEqual(page.changelog[0].quotes, edited.quotes);
+  assert.doesNotMatch(JSON.stringify(page), /private|Sample|Person|example|internal|issueId|projectId|1970|_id/);
+  await call("editor", "PATCH", url, 200, { status: "draft" });
+  assert.deepEqual((await get()).changelog, []);
+});
+
+test("disabled pages and sections, hidden and shipped items cannot take votes", async () => {
+  const hidden = await add("items", { title: "Private" });
+  const shipped = await add("items", { title: "Done", hidden: false, state: "shipped" });
+  const item = await add("items", { title: "Next", hidden: false });
+  const unknown = await get(404);
+  await save({ slug: project.id });
+  assert.deepEqual(await get(404), unknown);
+  await vote(item._id, true, 404);
+  await enable();
+  assert.equal((await get()).board.length, 2);
+  for (const row of [hidden, shipped]) await vote(row._id, true, 404);
+  await save({ changelog: false, board: false });
+  const result = await get();
+  assert.equal(result.board, null);
+  assert.equal(result.changelog, null);
+  await vote(item._id, true, 404);
+});
+
+test("workbench edits, shipping, reopening and deletion follow the linked issue", async () => {
+  const issueId = project.workbenchIssues[1].id;
+  const item = await add("items", { issueId, title: "Reviewed", description: "Copy", hidden: false });
+  const url = "/workbench/" + project.id + "/" + issueId;
+  await enable();
+  assert.equal((await read()).suggestions.items.length, 1);
+  await call("editor", "PUT", url, 200, { title: "Other", description: "Internal", status: "in_progress" });
+  assert.equal((await get()).board[0].state, "in_progress");
+  await vote(item._id, true);
+  await Project.updateOne({ _id: project.id, "workbenchIssues._id": issueId }, { $set: { "workbenchIssues.$.status": "done" } });
+  assert.equal((await get()).board[0].state, "shipped");
+  await vote(item._id, false, 404);
+  await call("editor", "PUT", url, 200, { title: "Other", description: "", status: "todo" });
+  assert.deepEqual((await get()).board[0], { id: item._id, title: "Reviewed", description: "Copy", state: "planned", votes: 1, voted: true });
+  await call("editor", "DELETE", url, 200);
+  assert.deepEqual((await get()).board, []);
+  assert.equal((await read()).items[0].hidden, false);
+  await vote(item._id, true, 404);
+});
+
+test("cross-origin reads vary by voter and concurrent votes are idempotent and item-specific", async () => {
+  await enable();
+  const first = await add("items", { title: "One", hidden: false });
+  const second = await add("items", { title: "Two", hidden: false });
+  const origin = "https://example.invalid";
+  const preflight = await fetch(base + pagePath(), { method: "OPTIONS", headers: { origin, "Access-Control-Request-Headers": "X-Voter, Content-Type", "Access-Control-Request-Method": "POST" } });
+  assert.match(preflight.headers.get("access-control-allow-headers"), /X-Voter/i);
+  const response = await fetch(base + pagePath(), { headers: { origin } });
+  assert.equal(response.headers.get("access-control-allow-origin"), origin);
+  assert.match(response.headers.get("vary"), /X-Voter/i);
+  assert.match(response.headers.get("cache-control"), /private/);
+  await vote(first._id, true, 400, "short");
+  await vote(first._id, "true", 400);
+  const race = (voted, distinct) => Promise.all(Array.from({ length: 8 }, (_, i) => vote(first._id, voted, 200, distinct ? token + i : token)));
+  assert.ok((await race(true, false)).every(r => r.votes === 1));
+  await vote(second._id, true);
+  const votes = await Vote.find({ projectId: project.id }).lean();
+  assert.equal(new Set(votes.map(v => v.voter)).size, 2);
+  assert.doesNotMatch(JSON.stringify(votes), /aaaaaaaa|127\.0\.0\.1/);
+  await race(true, true);
+  assert.equal((await get()).board.find(row => row.id === first._id).votes, 9);
+  assert.ok((await get(200, token + "new")).board.every(row => !row.voted));
+  await race(false, false);
+  assert.equal(await Vote.countDocuments({ itemId: first._id }), 8);
+  assert.equal((await Item.findById(first._id)).votes, 8);
+  await call("editor", "DELETE", manage + "/items/" + first._id, 200);
+  assert.equal(await Vote.countDocuments({ itemId: first._id }), 0);
+});
+
+for (const account of [false, true]) test("reset removes quotes and deletion cleans up " + (account ? "account" : "project"), async () => {
+  await enable();
+  for (const status of ["draft", "published"]) await add("entries", { title: "Test", status, quotes: ["Original"] });
+  const item = await add("items", { title: "Next", hidden: false });
+  await vote(item._id, true);
+  await resetFeedback({ _id: project.id });
+  assert.deepEqual((await read()).entries.map(row => row.quotes), [[], []]);
+  assert.deepEqual((await get()).changelog[0].quotes, []);
+  assert.equal((await get()).board[0].votes, 1);
+  if (account) await deleteAccount(users.owner.firebaseUid, "fake", async () => {});
+  else await deleteProject({ _id: project.id });
+  assert.equal(await Page.findById(project.id), null);
+  for (const model of [Entry, Item, Vote]) assert.equal(await model.countDocuments({ projectId: project.id }), 0);
 });
