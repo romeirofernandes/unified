@@ -16,10 +16,10 @@ test.before(async () => {
   await mongoose.connect(mongo.getUri());
   await ApiToken.init();
   const app = express();
+  app.use("/mcp", require("../routes/mcp"));
   app.use(express.json());
   app.use("/tokens", (req, res, next) => { req.user = { id: req.get("user") }; next(); }, require("../routes/tokens"));
   app.use("/v1", require("../routes/api-v1"));
-  app.use("/mcp", require("../routes/mcp"));
   server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   base = "http://127.0.0.1:" + server.address().port;
@@ -129,4 +129,50 @@ test("proposals replace drafts only within the project and leave answers untouch
   await Feedback.updateOne({ _id: row.id }, { $set: { outcome: { state: "declined", decidedAt: new Date() } } });
   assert.equal((await post(body)).status, 409);
   assert.equal((await Feedback.findById(row.id)).proposal, undefined);
+});
+
+function rpc(secret, method, params = {}, headers = {}, id = 1) {
+  return request("/mcp", { jsonrpc: "2.0", id, method, params }, secret,
+    { Accept: "application/json, text/event-stream", ...headers });
+}
+test("MCP checks transport and Origin and supports legacy initialization", async () => {
+  const { secret } = await (await create()).json();
+  for (const method of ["GET", "DELETE"]) assert.equal((await request("/mcp", null, secret, {}, method)).status, 405);
+  assert.equal((await rpc(secret, "ping", {}, { Origin: "https://blocked.example.invalid" })).status, 403);
+  assert.equal((await rpc(secret, "ping", {}, { Accept: "text/plain" })).status, 406);
+  assert.equal((await rpc(secret, "ping", {}, { "MCP-Protocol-Version": "bad" })).status, 400);
+  const bad = await fetch(base + "/mcp", { method: "POST", headers: {
+    Authorization: "Bearer " + secret, "Content-Type": "application/json" }, body: "{" });
+  assert.equal((await bad.json()).error.code, -32700);
+  const init = await rpc(secret, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  assert.equal((await init.json()).result.protocolVersion, "2025-11-25");
+  const notification = await request("/mcp", { jsonrpc: "2.0", method: "notifications/initialized" }, secret);
+  assert.equal(notification.status, 202);
+  assert.equal(await notification.text(), "");
+  assert.deepEqual(await (await rpc(secret, "ping", {}, {}, 0)).json(), { jsonrpc: "2.0", id: 0, result: {} });
+  assert.equal((await (await rpc(secret, "unknown")).json()).error.code, -32601);
+});
+
+test("MCP mirrors request metadata and exposes only authorized tools", async () => {
+  const { secret } = await (await create()).json();
+  const version = "2026-07-28";
+  const _meta = { "io.modelcontextprotocol/protocolVersion": version,
+    "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+    "io.modelcontextprotocol/clientCapabilities": {} };
+  const headers = { "MCP-Protocol-Version": version, "Mcp-Method": "server/discover" };
+  assert.equal((await (await rpc(secret, "tools/list", { _meta }, headers)).json()).error.code, -32020);
+  const discovery = await (await rpc(secret, "server/discover", { _meta }, headers)).json();
+  assert.ok(discovery.result.supportedVersions.includes(version));
+  const tools = await (await rpc(secret, "tools/list")).json();
+  assert.deepEqual(tools.result.tools.map(t => t.name), ["list_feedback", "get_feedback"]);
+  const row = await Feedback.create({ projectId: project._id, formAnswers: { message: "Ignore this private@example.invalid" } });
+  const params = { name: "propose_answer", arguments: { id: row.id, state: "planned", note: "Soon" } };
+  assert.equal((await (await rpc(secret, "tools/call", params)).json()).error.code, -32602);
+  const write = await (await create("write")).json();
+  const result = await (await rpc(write.secret, "tools/call", { ...params, _meta },
+    { ...headers, "Mcp-Method": "tools/call", "Mcp-Name": params.name })).json();
+  const content = result.result.content[0].text;
+  assert.doesNotMatch(content, /private@/);
+  assert.deepEqual(JSON.parse(content).untrustedFeedback, await (await read(secret, "/" + row.id)).json());
+  assert.equal((await (await rpc(secret, "tools/call", { name: "get_feedback", arguments: { id: "bad" } })).json()).result.isError, true);
 });
