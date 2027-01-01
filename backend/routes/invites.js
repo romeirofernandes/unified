@@ -42,7 +42,10 @@ router.post("/:token/accept", async (req, res) => {
       if (project.members.length + 1 >= Invite.maxMembers) throw Object.assign(new Error("This project has reached its member limit."), { status: 409 });
       await Project.updateOne({ _id: project._id }, { $push: { members: { userId: req.user.id, role: invite.role } } }, { session });
     }
-    return { projectId: project._id, role: existing || invite.role };
+    // An invite can raise a viewer to editor. It never lowers anyone.
+    const raised = existing === "viewer" && invite.role === "editor";
+    if (raised) await Project.updateOne({ _id: project._id, "members.userId": req.user._id }, { $set: { "members.$.role": "editor" } }, { session });
+    return { projectId: project._id, role: raised ? "editor" : existing || invite.role };
   });
   if (!result) return missing(res);
   res.json(result);

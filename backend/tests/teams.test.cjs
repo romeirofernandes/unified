@@ -240,3 +240,22 @@ test("answers owned by someone who left keep their name and can still be edited"
   assert.equal(item.outcome.owner, "editor");
   await call("owner", "PATCH", path + "/" + row.id, 200, { ...body, note: "Next week", ownerId: item.ownerId });
 });
+
+test("viewers read feedback without contact details, and an invite can make them editors", async () => {
+  const Feedback = require("../models/Feedback");
+  const withEmail = await Project.findByIdAndUpdate(project.id, { $push: { fields: { type: "email", label: "Email" } } }, { new: true });
+  const [message, email] = withEmail.fields.map(field => field.id);
+  await Feedback.create({ projectId: project._id, formAnswers: { [message]: "Write to reporter@example.com", [email]: "reporter@example.com" } });
+  const path = "/feedback/project/" + project.id;
+  const seen = await call("viewer", "GET", path, 200);
+  assert.equal(seen.length, 1);
+  assert.ok(!JSON.stringify(seen).includes("reporter@example.com"));
+  assert.ok(JSON.stringify(await call("editor", "GET", path, 200)).includes("reporter@example.com"));
+  const raise = async (role, expected) => {
+    const result = await send(role, users.viewer.email);
+    assert.equal((await call("viewer", "POST", link(result) + "/accept", 200, {})).role, expected);
+  };
+  await raise("editor", "editor");
+  await raise("viewer", "editor");
+  assert.equal((await Project.findById(project.id)).members.filter(member => String(member.userId) === users.viewer.id).length, 1);
+});

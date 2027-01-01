@@ -65,7 +65,7 @@ export default function TeamSection({ project, uid, email }) {
   });
 
   return <>
-    <PageHeader title="Team" description={owner ? "Editors can answer feedback and change the form. Viewers can only read." : "Everyone with access to this project."} />
+    <PageHeader title="Team" description={owner ? "Editors can answer feedback and change the form. Viewers can only read, and don’t see reporters’ email addresses." : "Everyone with access to this project."} />
     <LoadError onRetry={reload}>{loadError}</LoadError>
     {owner && <form onSubmit={invite} className="space-y-4 rounded-xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-end gap-3">

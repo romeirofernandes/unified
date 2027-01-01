@@ -1,4 +1,5 @@
-const { accessFilter } = require("../services/project-access");
+const { accessFilter, roleOf } = require("../services/project-access");
+const { redact } = require("../services/feedback-item");
 const express = require("express");
 const mongoose = require("mongoose");
 const { createHash } = require("node:crypto");
@@ -62,6 +63,7 @@ router.get("/:projectId/:issueId/evidence", async (req, res) => {
     const issue = project?.workbenchIssues.find((item) => String(item._id) === req.params.issueId && !item.deleted);
     if (!issue) return res.status(404).json({ message: "Issue not found." });
     const feedbacks = await Feedback.find({ projectId: project._id, _id: { $in: issue.responseIds || [] } }).sort({ timestamp: -1 }).lean();
+    const readOnly = roleOf(project, req.user.id) === "viewer";
     const users = new Set();
     let unidentifiedResponseCount = 0;
     const responses = feedbacks.map((feedback) => {
@@ -70,7 +72,7 @@ router.get("/:projectId/:issueId/evidence", async (req, res) => {
       if (email) users.add(email.trim().toLowerCase()); else unidentifiedResponseCount++;
       return { _id: feedback._id, timestamp: feedback.timestamp, answers: answers
         .filter(([id]) => !project.fields.some((field) => String(field._id) === id && field.type === "email"))
-        .map(([id, answer]) => ({ question: project.fields.find((field) => String(field._id) === id)?.label || "Removed question", answer })) };
+        .map(([id, answer]) => ({ question: project.fields.find((field) => String(field._id) === id)?.label || "Removed question", answer: readOnly ? redact(answer) : answer })) };
     });
     res.json({ responses, responseCount: responses.length, affectedUserCount: users.size, unidentifiedResponseCount });
   } catch { res.status(500).json({ message: "Couldn’t load the original feedback. Please try again." }); }

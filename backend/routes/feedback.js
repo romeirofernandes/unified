@@ -1,4 +1,4 @@
-const { accessFilter } = require("../services/project-access");
+const { accessFilter, roleOf } = require("../services/project-access");
 const express = require("express");
 const { randomUUID } = require("node:crypto");
 const router = express.Router();
@@ -7,6 +7,7 @@ const Project = require("../models/Project");
 const mongoose = require("mongoose");
 const { submitFeedback, resetFeedback } = require("../services/project-lifecycle");
 const { reconcileIssues } = require("../services/workbench-summary");
+const { itemFor } = require("../services/feedback-item");
 const { summarizeFeedback } = require("../services/feedback-summary");
 
 // Submit feedback
@@ -34,7 +35,10 @@ router.get("/project/:projectId", async (req, res) => {
       projectId: req.params.projectId,
     }).sort({ timestamp: -1 });
     const issues = (await Project.findById(project._id).select("+workbenchIssues").lean())?.workbenchIssues || [];
-    res.json(feedback.map(item => ({ ...item.toObject({ flattenMaps: true }), issues: issues.filter(issue => !issue.deleted && (item.issueIds?.some(id => String(id) === String(issue._id)) || issue.responseIds?.some(id => String(id) === String(item._id)))).map(({ _id, title, status }) => ({ _id, title, status })) })));
+    // People who can only read get the words, never the reporter's contact details.
+    const readOnly = roleOf(project, req.user.id) === "viewer";
+    const answersFor = item => readOnly ? { formAnswers: itemFor(project, item.toObject({ flattenMaps: true })).formAnswers } : {};
+    res.json(feedback.map(item => ({ ...item.toObject({ flattenMaps: true }), ...answersFor(item), issues: issues.filter(issue => !issue.deleted && (item.issueIds?.some(id => String(id) === String(issue._id)) || issue.responseIds?.some(id => String(id) === String(item._id)))).map(({ _id, title, status }) => ({ _id, title, status })) })));
   } catch (error) {
     res
       .status(500)
