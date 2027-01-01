@@ -21,7 +21,7 @@ router.get("/:projectId", async (req, res) => {
     const project = await Project.findOne({ _id: req.params.projectId }).select("name fields appearance theme userId shippingUpdatesEnabled capture").lean();
     if (!project || !await User.exists({ _id: project.userId, deleting: { $ne: true } })) return res.status(404).json({ message: "Form not found." });
     const { name, fields, appearance, theme } = project;
-    const capture = { details: project.capture?.details === true, screenshot: project.capture?.screenshot === true };
+    const capture = { pins: project.capture?.pins === true, details: project.capture?.details === true, screenshot: project.capture?.screenshot === true };
     res.json({ capture, name, fields, appearance, theme, shippingUpdatesEnabled: project.shippingUpdatesEnabled === true });
   } catch { res.status(503).json({ message: "Could not load feedback form." }); }
 });

@@ -3,6 +3,7 @@ import { formThemeStyle } from "../../../shared/form-theme.mjs";
 import { useState, useEffect, useCallback, useRef, memo } from "react";
 import { useHostTheme } from "../hooks/use-host-theme";
 import { useDetails } from "../hooks/use-details";
+import { usePins } from "../hooks/use-pins";
 import { useScreenshot } from "../hooks/use-screenshot";
 import { reportLink } from "../lib/report-link.mjs";
 import FeedbackShell from "./FeedbackShell";
@@ -28,6 +29,7 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
   const formData = resource.data;
   const { mode: widgetTheme, anchorRef } = useHostTheme(theme, formData?.theme);
   const details = useDetails(formData?.capture?.details === true, appVersion);
+  const pins = usePins(formData?.capture?.pins === true, privateSelector);
   const screenshot = useScreenshot(formData?.capture?.screenshot === true, privateSelector);
   const { refresh: refreshDetails } = details;
 
@@ -65,7 +67,7 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
   const handleSubmit = async (event) => {
     event.preventDefault();
     // A ref guards same-tick double submits before React commits the sending state.
-    if (request.current || screenshot.busy || status === "success") return;
+    if (request.current || pins.busy || screenshot.busy || status === "success") return;
     const controller = new AbortController();
     request.current = controller;
     setStatus("sending");
@@ -84,6 +86,7 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
         body: JSON.stringify({
           formAnswers, subscriptionEmail: updateEmail,
           context: details.included && details.details || undefined,
+          pins: pins.enabled && pins.entries.length ? pins.values : undefined,
           screenshot: screenshot.result?.dataUrl,
         }),
       });
@@ -108,9 +111,9 @@ function FeedbackSession({ projectId, theme, apiUrl = import.meta.env.VITE_API_U
     <>
     <span ref={anchorRef} hidden aria-hidden="true" />
     {resource.status === "ready" && status !== "dismissed" && <FeedbackShell open={status !== "closed" && status !== "success-closing"} onCloseComplete={status === "success-closing" ? () => setStatus("dismissed") : undefined} onOpen={() => { refreshDetails(); setStatus("editing"); }} onClose={handleClose}
-      storageKey={`unified-feedback:dismissed:${baseUrl}:${projectId}`} launcher={{ ...formData.appearance?.launcher, ...(triggerStyle ? { style: triggerStyle } : {}) }} pending={pending} locked={screenshot.busy} reportUrl={reportUrl} success={success} position={position || formData.appearance?.launcher?.position} theme={widgetTheme} style={formThemeStyle(formData.appearance, widgetTheme)}>
+      storageKey={`unified-feedback:dismissed:${baseUrl}:${projectId}`} launcher={{ ...formData.appearance?.launcher, ...(triggerStyle ? { style: triggerStyle } : {}) }} pending={pending} pins={pins} locked={screenshot.busy || pins.busy} reportUrl={reportUrl} success={success} position={position || formData.appearance?.launcher?.position} theme={widgetTheme} style={formThemeStyle(formData.appearance, widgetTheme)}>
       <FormFont appearance={formData.appearance} />
-      <FeedbackModal isOpen onClose={handleClose} formData={formData} theme={widgetTheme} details={details} screenshot={screenshot}
+      <FeedbackModal isOpen onClose={handleClose} formData={formData} theme={widgetTheme} details={details} pins={pins} screenshot={screenshot}
         subscribed={subscribed} onSubscribedChange={setSubscribed} subscriptionEmail={subscriptionEmail} onSubscriptionChange={setSubscriptionEmail} answers={answers} onSubmit={handleSubmit} pending={pending} error={error} onChange={handleInputChange} />
     </FeedbackShell>}
     </>

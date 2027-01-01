@@ -1,6 +1,6 @@
 // Everything here can show something a person typed or chose. Frames are covered whole
 // because their contents cannot be checked from this page.
-const controls = [
+export const controls = [
   "input:not([type=hidden])", "textarea", "select", "output",
   "[contenteditable]:not([contenteditable=false])",
   ...["textbox", "searchbox", "combobox", "spinbutton", "slider", "listbox", "checkbox", "radio", "switch"].map(role => `[role=${role}]`),

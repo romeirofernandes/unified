@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
 const Screenshot = require("../models/Screenshot");
+const { cleanPins } = require("./pins");
 const { cleanContext, readScreenshot } = require("./report-context");
 const { encryptBuffer } = require("./secret-storage");
 const User = require("../models/User");
@@ -37,6 +38,7 @@ async function submitFeedback(filter, answers, subscriptionEmail, report) {
     const context = project.capture?.details ? cleanContext(report?.context) : undefined;
     const image = project.capture?.screenshot ? encryptedScreenshot(report?.screenshot) : undefined;
     const [feedback] = await Feedback.create([{
+      pins: project.capture?.pins ? cleanPins(report?.pins) : [],
       projectId: project._id, formAnswers, context, hasScreenshot: !!image,
       subscriptionEmail: project.shippingUpdatesEnabled ? subscriptionEmail : undefined,
     }], { session });

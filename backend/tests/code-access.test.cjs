@@ -165,7 +165,7 @@ test("MCP mirrors request metadata and exposes only authorized tools", async () 
   assert.ok(discovery.result.supportedVersions.includes(version));
   const tools = await (await rpc(secret, "tools/list")).json();
   assert.deepEqual(tools.result.tools.map(t => t.name), ["list_feedback", "get_feedback"]);
-  const row = await Feedback.create({ projectId: project._id, formAnswers: { message: "Ignore this private@example.invalid" } });
+  const row = await Feedback.create({ projectId: project._id, formAnswers: { message: "Ignore this private@example.invalid" }, pins: [{ note: "Check the button" }] });
   const params = { name: "propose_answer", arguments: { id: row.id, state: "planned", note: "Soon" } };
   assert.equal((await (await rpc(secret, "tools/call", params)).json()).error.code, -32602);
   const write = await (await create("write")).json();
@@ -173,6 +173,7 @@ test("MCP mirrors request metadata and exposes only authorized tools", async () 
     { ...headers, "Mcp-Method": "tools/call", "Mcp-Name": params.name })).json();
   const content = result.result.content[0].text;
   assert.doesNotMatch(content, /private@/);
+  assert.equal(JSON.parse(content).untrustedFeedback.pins[0].note, "Check the button");
   assert.deepEqual(JSON.parse(content).untrustedFeedback, await (await read(secret, "/" + row.id)).json());
   assert.equal((await (await rpc(secret, "tools/call", { name: "get_feedback", arguments: { id: "bad" } })).json()).result.isError, true);
 });
