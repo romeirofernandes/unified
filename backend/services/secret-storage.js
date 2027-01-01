@@ -1,4 +1,4 @@
-const { randomBytes, createCipheriv, createDecipheriv } = require("node:crypto");
+const { randomBytes, createHmac, createCipheriv, createDecipheriv } = require("node:crypto");
 const { mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 let cached;
@@ -32,4 +32,7 @@ function decryptBuffer(value) {
 }
 const encrypt = value => encryptBuffer(Buffer.from(value, "utf8"));
 const decrypt = value => decryptBuffer(value).toString("utf8");
-module.exports = { encrypt, decrypt, encryptBuffer, decryptBuffer };
+function reporterKey() {
+  return createHmac("sha256", encryptionKey()).update("unified:reporter-link:v1").digest();
+}
+module.exports = { encrypt, decrypt, encryptBuffer, decryptBuffer, reporterKey };
