@@ -22,6 +22,7 @@ connectDB().then(() => {
   require("./services/pr-workflow").startPullRequestWorker();
 });
 
+app.use("/health", require("./routes/health"));
 app.use(cors(require("./config/cors")));
 app.post("/api/github/webhook", express.raw({ type: "application/json", limit: "2mb" }), require("./routes/github-webhook").createWebhook());
 // Base64 for a 1 MiB image plus the usual form body.
