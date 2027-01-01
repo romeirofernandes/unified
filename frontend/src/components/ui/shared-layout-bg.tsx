@@ -58,7 +58,7 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
       key,
       className: cn("relative", element.props.className),
       onMouseEnter: () => { element.props.onMouseEnter?.(); hovering.current = true; setActiveId(key); },
-      onFocus: (event: FocusEvent<HTMLElement>) => { element.props.onFocus?.(event); setActiveId(key); },
+      onFocus: (event: FocusEvent<HTMLElement>) => { element.props.onFocus?.(event); if (event.target.matches(":focus-visible")) setActiveId(key); },
     }, <>
       <AnimatePresence custom={activeId !== null}>
         {activeId !== null && <motion.div variants={reduce ? reducedVariants : variants} initial="initial" animate="animate" exit="exit" custom={activeId !== null} className={cn("pointer-events-none absolute inset-y-0", pillContainerClassName)} style={{ left: -inset, right: -inset }}>
@@ -68,7 +68,7 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
       <div className="relative z-10">{element.props.children}</div>
     </>);
   });
-  const leave = (event: MouseEvent<HTMLElement>) => { hovering.current = false; if (!event.currentTarget.contains(document.activeElement)) setActiveId(null); onMouseLeave?.(event); };
+  const leave = (event: MouseEvent<HTMLElement>) => { hovering.current = false; setActiveId(null); onMouseLeave?.(event); };
   const blur = (event: FocusEvent<HTMLElement>) => { const next = event.relatedTarget; if (!hovering.current && !(next instanceof Node && event.currentTarget.contains(next))) setActiveId(null); onBlur?.(event); };
   return as === "ul" ? <motion.ul {...(props as HTMLMotionProps<"ul">)} ref={forwardedRef as Ref<HTMLUListElement>} layoutRoot onMouseLeave={leave} onBlur={blur} className={cn("flex w-full flex-col", className)}>{rows}</motion.ul> : <motion.div {...(props as HTMLMotionProps<"div">)} ref={forwardedRef as Ref<HTMLDivElement>} layoutRoot onMouseLeave={leave} onBlur={blur} className={cn("flex w-full flex-col", className)}>{rows}</motion.div>;
 });
