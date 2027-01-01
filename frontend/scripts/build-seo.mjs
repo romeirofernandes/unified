@@ -2,13 +2,14 @@ import { build } from 'esbuild';
 import { loadEnv } from 'vite';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pageMetadata, siteUrl } from '../src/lib/seo.js';
+import * as privacy from '../src/lib/privacy.js';
 
 // Bundle the same documentation data used by the UI, including the configured API origin.
 const bundled = await build({ entryPoints: ['src/lib/documentation.js'], bundle: true, write: false, format: 'esm', platform: 'node', define: { 'import.meta.env': JSON.stringify({ VITE_BACKEND_URL: loadEnv("production", process.cwd(), "VITE_").VITE_BACKEND_URL }) } });
 const { steps, documentationMarkdown } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const template = await readFile('dist/index.html', 'utf8');
-for (const path of ['/', '/docs', '/login', '/signup']) {
+for (const path of ['/', '/docs', '/privacy', '/login', '/signup']) {
   const page = pageMetadata(path);
   const head = `<title>${escape(page.title)}</title>
     <meta name="description" content="${escape(page.description)}" />
@@ -30,7 +31,7 @@ for (const path of ['/', '/docs', '/login', '/signup']) {
     <meta name="twitter:description" content="${escape(page.description)}" />
     <meta name="twitter:image" content="${siteUrl}/images/unified-social.png" />
     <meta name="twitter:image:alt" content="unified - every piece of feedback gets an answer" />`;
-  const content = path === '/docs' ? `<main><h1>Unified documentation</h1>${steps.map(step => `<section id="${step.id}"><h2>${escape(step.title)}</h2><p>${escape(step.description)}</p>${step.items ? `<ul>${step.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}${step.code ? `<pre><code>${escape(step.code)}</code></pre>` : ''}</section>`).join('')}<a href="/docs.md">Read the complete setup commands and documentation</a></main>` : path === '/' ? '<main><h1>Every piece of feedback gets an answer.</h1><p>People tell you what’s broken, then never hear back. unified keeps each report open until you’ve fixed it, planned it or said no.</p><a href="/docs">Read the documentation</a><a href="/signup">Create an account</a></main>' : '';
+  const content = path === '/privacy' ? `<main><h1>Privacy</h1><p>${escape(privacy.intro)}</p><p>Updated ${escape(privacy.updated)}</p>${privacy.sections.map(({ title, text, items = [], after }) => `<section><h2>${escape(title)}</h2>${text ? `<p>${escape(text)}</p>` : ''}<ul>${items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>${after ? `<p>${escape(after)}</p>` : ''}</section>`).join('')}</main>` : path === '/docs' ? `<main><h1>Unified documentation</h1>${steps.map(step => `<section id="${step.id}"><h2>${escape(step.title)}</h2><p>${escape(step.description)}</p>${step.items ? `<ul>${step.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}${step.code ? `<pre><code>${escape(step.code)}</code></pre>` : ''}</section>`).join('')}<a href="/docs.md">Read the complete setup commands and documentation</a></main>` : path === '/' ? '<main><h1>Every piece of feedback gets an answer.</h1><p>People tell you what’s broken, then never hear back. unified keeps each report open until you’ve fixed it, planned it or said no.</p><a href="/docs">Read the documentation</a><a href="/signup">Create an account</a></main>' : '';
   const html = template.replace(/<title>.*?<\/title>/s, head).replace('<div id="root"></div>', `<div id="root">${content}</div>`);
   const directory = path === '/' ? 'dist' : `dist${path}`;
   await mkdir(directory, { recursive: true });
@@ -84,4 +85,4 @@ Use Node.js 20.19+ for setup and React 18 or 19 in consumer apps. From the repos
 ${documentationMarkdown}
 `);
 await writeFile('dist/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
-await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${siteUrl}/</loc></url><url><loc>${siteUrl}/docs</loc></url></urlset>\n`);
+await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${siteUrl}/</loc></url><url><loc>${siteUrl}/docs</loc></url><url><loc>${siteUrl}/privacy</loc></url></urlset>\n`);

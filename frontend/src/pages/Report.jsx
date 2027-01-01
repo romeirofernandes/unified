@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTheme } from "next-themes";
 import Brand from "@/components/shared/Brand";
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,7 @@ export default function Report() {
   }, [token, attempt]);
 
   if (!report) return <main className="hatch flex min-h-svh flex-col items-center justify-center gap-6 px-5 text-center text-foreground">
-    {error ? <><Brand /><div><h1 className="text-xl">{error.status === 404 ? "We couldn’t find that report" : "This page didn’t load"}</h1><p className="mt-2 text-sm text-muted-foreground">{error.status === 404 ? "Check the link in your email, or ask the team you sent it to." : error.message}</p></div>{error.status !== 404 && <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}</>
+    {error ? <><Brand /><div><h1 className="text-xl">{error.status === 404 ? "We couldn’t find that report" : "This page didn’t load"}</h1><p className="mt-2 text-sm text-muted-foreground">{error.status === 404 ? "Check the link in your email. The team may also have deleted it." : error.message}</p></div>{error.status !== 404 && <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}</>
       : <div role="status" aria-label="Loading your report" className="loading-hold w-full max-w-lg"><div className="shimmer-block h-80 rounded-2xl" /></div>}
   </main>;
 
@@ -82,7 +82,7 @@ export default function Report() {
         {report.canVerify && <Verdict token={token} initial={preset} onSaved={setReport} />}
         <ol aria-label="What happened" className="space-y-3 border-t border-[var(--uf-border)] pt-6">{timeline.map(({ event, at }, index) => <li key={index} className="flex items-baseline justify-between gap-4 text-sm"><span>{event === "sent" ? "You sent this" : events[event]}</span><time dateTime={at} className="shrink-0 text-xs tabular-nums text-[var(--uf-muted)]">{date.format(new Date(at))}</time></li>)}</ol>
       </article>
-      <p className="px-1 text-xs leading-5 text-[var(--uf-muted)]">This link is yours. Anyone you share it with can see this page.</p>
+      <p className="px-1 text-xs leading-5 text-[var(--uf-muted)]">This link is yours. Anyone you share it with can see this page. <Link to="/privacy" className={`rounded-sm underline underline-offset-4 ${focus}`}>Privacy</Link></p>
     </div>
   </main>;
 }

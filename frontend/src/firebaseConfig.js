@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { setAccessTokenProvider } from "./lib/access-token";
 import { getAuth } from "firebase/auth";
+import { isPrivateLink } from "./lib/seo";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -14,9 +15,10 @@ const firebaseConfig = {
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-// Analytics is optional and loads separately from authentication.
+// Analytics is optional and loads separately from authentication. It records page
+// addresses, so it must never load on reporters' private links, invites or public pages.
 let analytics = null;
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && !isPrivateLink(window.location.pathname)) {
   import("firebase/analytics")
     .then(async ({ getAnalytics, isSupported }) => {
       if (await isSupported()) analytics = getAnalytics(app);
