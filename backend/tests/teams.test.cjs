@@ -243,7 +243,7 @@ test("answers owned by someone who left keep their name and can still be edited"
 
 test("viewers read feedback without contact details, and an invite can make them editors", async () => {
   const Feedback = require("../models/Feedback");
-  const withEmail = await Project.findByIdAndUpdate(project.id, { $push: { fields: { type: "email", label: "Email" } } }, { new: true });
+  const withEmail = await Project.findByIdAndUpdate(project.id, { $push: { fields: { type: "email", label: "Email" } } }, { returnDocument: "after" });
   const [message, email] = withEmail.fields.map(field => field.id);
   await Feedback.create({ projectId: project._id, formAnswers: { [message]: "Write to reporter@example.com", [email]: "reporter@example.com" } });
   const path = "/feedback/project/" + project.id;

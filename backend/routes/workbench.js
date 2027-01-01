@@ -51,7 +51,7 @@ router.post("/:projectId/load-unresolved", async (req, res) => {
   try {
     const project = await Project.findOneAndUpdate(edit(req), {
       $set: { "workbenchIssues.$[issue].deleted": false },
-    }, { arrayFilters: [{ "issue.sourceKey": { $type: "string", $ne: "" }, "issue.status": { $ne: "done" } }], new: true }).select("+workbenchIssues");
+    }, { arrayFilters: [{ "issue.sourceKey": { $type: "string", $ne: "" }, "issue.status": { $ne: "done" } }], returnDocument: "after" }).select("+workbenchIssues");
     if (!project) return res.status(404).json({ message: "Project not found." });
     res.json(visible(project));
   } catch { res.status(500).json({ message: "Couldn’t load unresolved issues. Please try again." }); }
@@ -81,7 +81,7 @@ router.post("/:projectId", async (req, res) => {
   const input = fields(req.body);
   if (!input) return res.status(400).json({ message: "Add a title (up to 2,000 characters), description (up to 10,000 characters), and valid status." });
   try {
-    const project = await Project.findOneAndUpdate(edit(req), { $push: { workbenchIssues: { position: Date.now(), ...input } } }, { new: true, runValidators: true }).select("+workbenchIssues");
+    const project = await Project.findOneAndUpdate(edit(req), { $push: { workbenchIssues: { position: Date.now(), ...input } } }, { returnDocument: "after", runValidators: true }).select("+workbenchIssues");
     if (!project) return res.status(404).json({ message: "Project not found." });
     res.status(201).json(visible(project));
   } catch { res.status(500).json({ message: "Couldn’t create the issue. Please try again." }); }
@@ -92,7 +92,7 @@ router.put("/:projectId/:issueId", async (req, res) => {
   try {
     const project = await Project.findOneAndUpdate({ ...edit(req), workbenchIssues: { $elemMatch: { _id: req.params.issueId, deleted: false } } }, {
       $set: Object.fromEntries(Object.entries(input).map(([key, value]) => [`workbenchIssues.$[issue].${key}`, value])),
-    }, { arrayFilters: [{ "issue._id": req.params.issueId }], new: true, runValidators: true }).select("+workbenchIssues");
+    }, { arrayFilters: [{ "issue._id": req.params.issueId }], returnDocument: "after", runValidators: true }).select("+workbenchIssues");
     if (!project) return res.status(404).json({ message: "Issue not found." });
     res.json(visible(project));
   } catch { res.status(500).json({ message: "Couldn’t update the issue. Please try again." }); }
@@ -102,7 +102,7 @@ router.delete("/:projectId/columns/:status", async (req, res) => {
   try {
     const project = await Project.findOneAndUpdate(edit(req), {
       $set: { "workbenchIssues.$[issue].deleted": true },
-    }, { arrayFilters: [{ "issue.status": req.params.status, "issue.deleted": false }], new: true }).select("+workbenchIssues");
+    }, { arrayFilters: [{ "issue.status": req.params.status, "issue.deleted": false }], returnDocument: "after" }).select("+workbenchIssues");
     if (!project) return res.status(404).json({ message: "Project not found." });
     res.json(visible(project));
   } catch { res.status(500).json({ message: "Couldn’t delete the column’s tickets. Please try again." }); }
@@ -110,7 +110,7 @@ router.delete("/:projectId/columns/:status", async (req, res) => {
 router.delete("/:projectId/:issueId", async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.issueId)) return res.status(400).json({ message: "Invalid issue." });
   try {
-    const project = await Project.findOneAndUpdate({ ...edit(req), workbenchIssues: { $elemMatch: { _id: req.params.issueId, deleted: false } } }, { $set: { "workbenchIssues.$[issue].deleted": true } }, { arrayFilters: [{ "issue._id": req.params.issueId }], new: true }).select("+workbenchIssues");
+    const project = await Project.findOneAndUpdate({ ...edit(req), workbenchIssues: { $elemMatch: { _id: req.params.issueId, deleted: false } } }, { $set: { "workbenchIssues.$[issue].deleted": true } }, { arrayFilters: [{ "issue._id": req.params.issueId }], returnDocument: "after" }).select("+workbenchIssues");
     if (!project) return res.status(404).json({ message: "Issue not found." });
     res.json(visible(project));
   } catch { res.status(500).json({ message: "Couldn’t delete the issue. Please try again." }); }

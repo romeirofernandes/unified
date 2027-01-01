@@ -69,7 +69,7 @@ router.post("/project/:projectId/summary", async (req, res) => {
       $and: [owner],
       feedbackGeneration: project.feedbackGeneration ?? null,
       $or: [{ summaryLockUntil: { $exists: false } }, { summaryLockUntil: null }, { summaryLockUntil: { $lt: new Date() } }],
-    }, { $set: { summaryLock: token, summaryLockUntil: new Date(Date.now() + 10 * 60 * 1000) } }, { new: true }).lean();
+    }, { $set: { summaryLock: token, summaryLockUntil: new Date(Date.now() + 10 * 60 * 1000) } }, { returnDocument: "after" }).lean();
     if (!lease) return res.status(409).json({ message: "A summary is already being generated. Please try again shortly." });
     locked = true;
     // Another request may have finished after our first read and before the lease.
@@ -81,7 +81,7 @@ router.post("/project/:projectId/summary", async (req, res) => {
       const issues = reconcileIssues(current.workbenchIssues || [], summary);
       const result = await Project.findOneAndUpdate({ ...owner, summaryLock: token }, {
         $set: { feedbackSummary: summary, workbenchIssues: issues }, $unset: { summaryLock: 1, summaryLockUntil: 1 },
-      }, { new: true, session });
+      }, { returnDocument: "after", session });
       const tags = new Map(responseIds.map(id => [id, []]));
       for (const issue of issues.filter(issue => !issue.deleted)) {
         for (const id of issue.responseIds) tags.get(String(id))?.push(issue._id);

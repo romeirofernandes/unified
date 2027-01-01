@@ -4,7 +4,7 @@ users configure each project from **integrations**. Slack and email have separat
 
 ## what you need to configure
 
-use Node.js 20 or newer for the backend. keep these variables server-side, with no `VITE_` prefix.
+use Node.js 20.19 or newer for the backend. keep these variables server-side, with no `VITE_` prefix.
 
 ### shared
 

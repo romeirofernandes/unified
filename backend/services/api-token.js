@@ -128,7 +128,7 @@ async function propose({ token, project }, id, body) {
   }
   const proposal = { state, note: redact(note.trim()).slice(0, 1000), by: token.name, at: new Date() };
   const row = await Feedback.findOneAndUpdate({ ...filter, "outcome.state": null },
-    { $set: { proposal } }, { new: true, runValidators: true }).select("+subscriptionEmail").lean();
+    { $set: { proposal } }, { returnDocument: "after", runValidators: true }).select("+subscriptionEmail").lean();
   if (row) return report(project, row);
   if (await Feedback.exists(filter)) throw new ReportError(409, "This response already has an answer.");
   throw new ReportError(404, "Response not found.");

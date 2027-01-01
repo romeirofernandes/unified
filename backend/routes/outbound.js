@@ -34,7 +34,7 @@ function own(handler) {
 function claimTest(filter, channel, session) {
   const key = `notifications.${channel}.testAfter`;
   return Project.findOneAndUpdate({ ...filter, $or: [{ [key]: null }, { [key]: { $lte: new Date() } }] },
-    { $set: { [key]: new Date(Date.now() + 60000) } }, { new: true, session }).select(connections).lean();
+    { $set: { [key]: new Date(Date.now() + 60000) } }, { returnDocument: "after", session }).select(connections).lean();
 }
 
 module.exports = function outbound(router, publicSettings) {
@@ -55,7 +55,7 @@ module.exports = function outbound(router, publicSettings) {
       $set: { "notifications.recap.enabled": enabled, "notifications.recap.day": day, "notifications.recap.channels": channels,
         "notifications.recap.error": "", "notifications.recap.nextRunAt": enabled ? nextRecap(day) : null },
       $unset: { "notifications.recap.lockToken": 1, "notifications.recap.lockUntil": 1, "notifications.recap.pending": 1 },
-    }, { new: true }).select(connections).lean();
+    }, { returnDocument: "after" }).select(connections).lean();
     if (!updated) return missing(res);
     res.json(publicSettings(updated, req.user.email));
   }));
@@ -100,7 +100,7 @@ module.exports = function outbound(router, publicSettings) {
     }
     const updated = await Project.db.transaction(async session => {
       const current = await Project.findOneAndUpdate({ ...filter, "notifications.webhook.connection": previous?.connection || null },
-        { $set: set, $unset: unset }, { session, new: true }).select(connections).lean();
+        { $set: set, $unset: unset }, { session, returnDocument: "after" }).select(connections).lean();
       if (current) await Delivery.deleteMany({ projectId: current._id,
         ...(!disconnect && !host && enabled && { "event.type": { $nin: selected } }),
       }, { session });

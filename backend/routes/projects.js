@@ -165,7 +165,7 @@ router.post("/:id/submission-key", async (req, res) => {
   try {
     const { randomBytes, createHash } = require("node:crypto");
     const key = `uf_${randomBytes(32).toString("hex")}`;
-    const project = await Project.findOneAndUpdate(accessFilter(req.user.id, req.params.id, "own"), { $set: { submissionKeyHash: createHash("sha256").update(key).digest("hex"), submissionKeyEncrypted: require("../services/secret-storage").encrypt(key) } }, { new: true });
+    const project = await Project.findOneAndUpdate(accessFilter(req.user.id, req.params.id, "own"), { $set: { submissionKeyHash: createHash("sha256").update(key).digest("hex"), submissionKeyEncrypted: require("../services/secret-storage").encrypt(key) } }, { returnDocument: "after" });
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.set("Cache-Control", "no-store");
     res.json({ key });
@@ -219,7 +219,7 @@ router.put("/:id", async (req, res) => {
         ...(appearance ? { appearance } : {}),
         ...(req.body.shippingUpdatesEnabled !== undefined ? { shippingUpdatesEnabled: req.body.shippingUpdatesEnabled } : {}),
       },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.json(projectFor(project, req.user.id));
