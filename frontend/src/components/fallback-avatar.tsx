@@ -2,7 +2,7 @@ import { Facehash } from "facehash";
 import { cn } from "@/lib/utils";
 
 // Muted enough to sit in a list, dark enough for the white face on top.
-const colors = ["#c2410c", "#b45309", "#4d7c0f", "#047857", "#0e7490", "#4f46e5", "#7e22ce", "#be185d"];
+const colors = ["#c2410c", "#b45309", "#4d7c0f", "#047857", "#0e7490", "#4f46e5", "#7e22ce", "#be185d", "#a16207", "#1d4ed8", "#9f1239"];
 
 type FallbackAvatarProps = { name: string; size?: number; className?: string };
 
