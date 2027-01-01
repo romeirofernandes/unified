@@ -1,3 +1,5 @@
+const { builtinModules } = require("node:module");
+const { posix } = require("node:path");
 const { safePath, sensitive, limits, fail } = require("./pr-policy");
 const { evidence } = require("./pr-checks");
 const schemas = require("./pr-ai-schemas");
@@ -17,6 +19,38 @@ function checkBudget(patch, lines) {
   if (new Set(patch.map(edit => edit.path)).size >= limits.changedFiles || total > limits.changedLines || patch.length >= limits.edits)
     throw fail("The fix and its test exceed the combined patch limit.");
 }
+// A generated test may only import what the example test already does, or the files being fixed.
+function importsAllowed(content, path, sample, files) {
+  const specifiers = text => [...text.matchAll(/(?:\bfrom|\bimport)\s*["']([^"']+)["']/g)].map(match => match[1]);
+  const wanted = specifiers(content);
+  if ((content.match(/\bimport\b/g)?.length || 0) !== wanted.length || /\bexport\b/.test(content)) return false;
+  const known = new Set(specifiers(typeof sample === "string" ? sample : sample?.content || ""));
+  const bare = name => name.replace(/(?:\/index)?\.[jt]sx?$/, "");
+  const sources = new Set(files.map(file => bare(file.path)));
+  return wanted.every(name => {
+    const builtin = name.replace(/^node:/, "");
+    if (builtinModules.includes(builtin)) return /^(?:test|assert)(?:\/strict)?$/.test(builtin) && known.has(name);
+    return known.has(name) || (name.startsWith(".") && sources.has(bare(posix.join(posix.dirname(path), name))));
+  });
+}
+const assertion = /assertionerror|expect\(|expected\b.*(?:received|actual|to be|to equal)|unable to find an element/i;
+// The output must blame the new file itself. Another failing or unclear test file means the cause is unknown.
+function blames(details, path) {
+  const own = posix.basename(path);
+  const lines = details.split("\n");
+  let blamed = false;
+  for (const [index, line] of lines.entries()) {
+    const named = line.match(/[\w@./-]+\.(?:test|spec)\.[jt]sx?/g) || [];
+    if (!named.length) continue;
+    const passed = /\bpass(?:ed|es)?\b|[✓✔√]|(?<!not )\bok\b/i.test(line);
+    const mine = named.some(name => posix.basename(name) === own);
+    if (mine && passed) return false;
+    if (!passed && named.some(name => posix.basename(name) !== own)) return false;
+    if (mine && (/\bfail|[✗✕×⨯❯]|^\s*\d+\)|\bnot ok\b/i.test(line) || line.startsWith(path + ":"))
+      && assertion.test(line + " " + (lines[index + 1] || ""))) blamed = true;
+  }
+  return blamed;
+}
 const unproven = reason => ({ status: "unproven", reason: "Unproven. " + reason });
 async function prepareTest(run, d, api, files, patch, system) {
   if (!run.requiredCheck) return unproven("No required check was configured.");
@@ -32,7 +66,8 @@ async function prepareTest(run, d, api, files, patch, system) {
     const { content } = await request("Write one focused regression test at the given path. Follow the example's runner and imports. Assert the requested behavior through the UI. No setup changes, secrets, network, filesystem, mocks, skipped tests or dependencies. Return {content:string}, empty if uncertain.", schemas.test);
     if (typeof content !== "string" || !safePath(path) || sensitive(content) || Buffer.byteLength(content) > limits.fileBytes
       || content.match(/\b(?:it|test)\s*\(/g)?.length !== 1 || !/\b(?:expect|assert)\b/.test(content)
-      || /[\x00-\x08\x0b-\x1f]|\b(?:skip|only|todo|mock|process|globalThis|eval|Function|fetch|require|fs|child_process|XMLHttpRequest|WebSocket|localStorage|cookie|env)\b|https?:|import\s*\(|node:(?!test|assert)/i.test(content))
+      || /[\x00-\x08\x0b-\x1f]|\b(?:skip|only|todo|mock|process|globalThis|eval|Function|fetch|require|fs|child_process|XMLHttpRequest|WebSocket|localStorage|cookie|env)\b|https?:|import\s*\(|node:(?!test|assert)/i.test(content)
+      || !importsAllowed(content, path, sample, files))
       return unproven("A safe regression test could not be written.");
     const lines = content.split("\n").length;
     checkBudget(patch, lines);
@@ -49,15 +84,15 @@ async function beforeResult(api, run, readChecks) {
   if (failed.length !== 1 || !failed[0].exact || failed[0].conclusion !== "failure")
     return unproven("The check did not identify a single test failure.");
   const details = await evidence(api, failed);
-  const related = details.split("\n").some((line, index, lines) => line.includes(path)
-    && /assertionerror|expect\(|expected\b.*(?:received|actual|to be|to equal)|unable to find an element/i.test(line + " " + (lines[index + 1] || "")));
+  const related = blames(details, path);
   const id = failed[0].statusId ?? failed[0].id;
   if (!Number.isSafeInteger(id) || !related
     || /\b(?:install|setup|lint|eslint|syntaxerror|typeerror|referenceerror|compilation|cannot find module|failed to resolve|timeout|timed out)\b/i.test(details))
     return unproven("The failure could not be attributed to the new test.");
   const base = await readChecks(api, { ...run, headSha: run.baseSha });
   if (!base.exactSuccess) return unproven("The required check was not green on the base commit.");
-  return { status: "failed_before", checkId: `${failed[0].statusId ? "status" : "check"}:${id}`, reason: "The new test failed before the fix. Check the fix commit before merging.", path, beforeUrl: commitUrl(run, run.headSha) };
+  return { status: "failed_before", checkId: `${failed[0].statusId ? "status" : "check"}:${id}`, reason: failedBefore, path, beforeUrl: commitUrl(run, run.headSha) };
 }
+const failedBefore = "The new test failed before the fix. Check the fix commit before merging.";
 function commitUrl(run, sha) { return `https://github.com/${run.repository}/commit/${sha}/checks`; }
-module.exports = { testLocation, prepareTest, checkBudget, beforeResult, commitUrl, unproven };
+module.exports = { testLocation, prepareTest, checkBudget, beforeResult, commitUrl, unproven, failedBefore, blames, importsAllowed };

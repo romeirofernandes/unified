@@ -16,6 +16,14 @@ function publicText(value, limit = 320) {
   return text.length > limit ? text.slice(0, limit - 1) + "…" : text;
 }
 
+// The model needs the real wording, names of components and colors. Only contact details and secrets go.
+function modelText(value, limit = 320) {
+  const text = scrub(redact(String(value || "").normalize("NFKC").replace(/\p{Cf}/gu, "")), 16000)
+    .replace(/\b(?:token|password|passcode|api[ _-]?key|secret)\s+is\s+\S+/gi, "[removed]")
+    .replace(/(?<![\w#])\+?\d(?:[\s().-]{0,2}\d){8,}(?!\w)/g, "[phone]");
+  return text.length > limit ? text.slice(0, limit - 1) + "…" : text;
+}
+
 function linked(run, project) {
   const issue = project.workbenchIssues?.find(item => String(item._id) === String(run.issueId) && !item.deleted);
   return { projectId: run.projectId, $or: [{ issueIds: run.issueId }, { _id: { $in: issue?.responseIds || [] } }] };
@@ -42,4 +50,4 @@ async function runEvidence(run, project) {
   const test = { status: "none", path: "", reason: "", beforeUrl: "", afterUrl: "", ...run.evidence?.test };
   return { reports: run.evidence?.reports ?? await reportsFor(run, project), test, verdicts };
 }
-module.exports = { publicText, reportsFor, runEvidence };
+module.exports = { publicText, modelText, reportsFor, runEvidence };

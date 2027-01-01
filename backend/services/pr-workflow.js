@@ -9,7 +9,7 @@ const { groqJson } = require("./groq-client");
 const { system, selectContext, sourceFile } = require("./pr-context");
 const { limits, fail, fingerprint, validateAssessment, applyPatch } = require("./pr-policy");
 const { scrub, failures, evidence, sameFailures, checkPages } = require("./pr-checks");
-const { publicText, reportsFor } = require("./pr-evidence");
+const { publicText, modelText, reportsFor } = require("./pr-evidence");
 const proof = require("./pr-proof");
 const schemas = require("./pr-ai-schemas");
 const working = ["assessing", "generating", "publishing"];
@@ -173,8 +173,8 @@ function traceModel(run, d, owned, repair = false) {
     // Feedback-derived issue text can contain the same contact details as a report.
     const input = JSON.parse(options.messages[1].content);
     if (input.issue) {
-      input.issue = { title: publicText(input.issue.title), description: publicText(input.issue.description, 4000) };
-      input.acceptance = publicText(input.acceptance, 4000);
+      input.issue = { title: modelText(input.issue.title, 2000), description: modelText(input.issue.description, 4000) };
+      input.acceptance = modelText(input.acceptance, 4000);
       options.messages[1].content = JSON.stringify(input);
     }
     const status = repair ? "awaiting_checks" : run.status === "queued" ? "assessing" : "generating";
@@ -378,19 +378,29 @@ async function continueProof(run, d) {
     const renewed = await d.Run.updateOne(owned(), { $set: { leaseUntil, ...(pushing && { "proof.pushStarted": true }) } });
     return renewed.matchedCount && await d.Run.exists(owned()) && Date.now() + 20000 < +leaseUntil;
   }
+  let api, updateBranch;
+  // With no draft to review there is nothing to keep the issue for. Free it, and leave the branch alone.
+  async function close(reason, extra = {}) {
+    const branch = `unified/fix-${run._id}`;
+    if (await findPull(api, { ...run, branch }) || await findPull(api, { ...run, branch: branch + "-single" })) return false;
+    const closed = await event(d, owned(), "closed", reason, { active: false, leaseUntil: null, ...extra });
+    if (closed.matchedCount) await restoreWorkbench(run, d);
+    return true;
+  }
   async function stop() {
     const reason = "The test branch or draft changed outside this run. Review it on GitHub.";
+    if (await close(reason + " You can start a fresh assessment.", { takeoverReason: reason, "evidence.test": proof.unproven(reason) })) return;
     await event(d, owned(), "needs_attention", reason, { active: false, leaseUntil: null, takeoverReason: reason, "evidence.test": proof.unproven(reason) });
   }
   try {
     await liveProject(run, d);
-    const { api, updateBranch } = await d.github.repositoryClient(run);
+    ({ api, updateBranch } = await d.github.repositoryClient(run));
     const branch = `unified/fix-${run._id}`;
     const ref = async name => (await api(`/git/ref/heads/${name}`, { allow404: true }))?.object?.sha;
     const verifyBase = async () => {
       await liveProject(run, d);
       if ((await api(`/commits/${encodeURIComponent(run.baseBranch)}`)).sha !== run.baseSha)
-        throw fail("The base branch changed. Review the test branch before starting again.");
+        throw Object.assign(fail("The base branch changed. Review the test branch before starting again."), { baseMoved: true });
     };
     await verifyBase();
     const state = run.proof;
@@ -457,6 +467,7 @@ async function continueProof(run, d) {
       prNumber: pull.number, prUrl: pull.html_url, checks: [], failedStage: "",
     });
   } catch (error) {
+    if (error.baseMoved && await close("The base branch changed before the draft was opened. Start a fresh assessment.").catch(() => false)) return;
     await event(d, owned(), "failed", cleanError(error), { active: false, leaseUntil: null, failedStage: "pr" });
   }
 }
@@ -500,8 +511,10 @@ async function syncRun(id, overrides = {}) {
   const extra = { active: false, prNumber: pull.number, prUrl: pull.html_url, nextCheckAt: new Date(Date.now() + 60000), failedStage: result.failedStage || (result.status === "needs_attention" ? "review" : ""), ...(result.checks ? { checks: result.checks.slice(0, 100) } : {}) };
   if (stop) extra.repairStop = stop;
   if (!stop && run.evidence?.test?.status === "failed_before" && exactSuccess) {
-    await verifyDraft(api, run);
-    extra["evidence.test"] = { ...run.evidence.test, status: "passed_after", reason: "The new test failed before the fix and the required check passed after it.", afterUrl: proof.commitUrl(run, run.headSha) };
+    // A moved base only withholds the proof. The check results are still worth saving.
+    if (await verifyDraft(api, run).then(() => true, () => false)) extra["evidence.test"] = { ...run.evidence.test, status: "passed_after", reason: "The new test failed before the fix and the required check passed after it.", afterUrl: proof.commitUrl(run, run.headSha) };
+  } else if (run.evidence?.test?.status === "passed_after" && exactSuccess === false) {
+    extra["evidence.test"] = { ...run.evidence.test, status: "failed_before", reason: proof.failedBefore, afterUrl: "" };
   }
   if (failed.length) {
     if (stop) result.message = stop;

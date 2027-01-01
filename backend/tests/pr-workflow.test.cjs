@@ -893,3 +893,50 @@ test("the owner picks the check that proves a fix from the ones on the default b
   assert.equal(listed.status, 200);
   assert.ok(Array.isArray(listed.data.checks));
 });
+
+test("only a failure tied to the new file counts as proof", () => {
+  const { blames, importsAllowed } = require("../services/pr-proof");
+  const path = "src/regression-1.test.tsx", failure = "AssertionError: expected 1 to be 2";
+  for (const text of [`FAIL ${path}: ${failure}`, `FAIL ${path} > label\n${failure}`, `${path}:3 Error: expect(received).toBe(expected)`, `PASS src/Clock.test.tsx\n× ${path}\n${failure}`]) assert.ok(blames(text, path), text);
+  for (const text of [`PASS ${path}\nFAIL src/Clock.test.tsx: ${failure}`, `PASS ${path} FAIL src/Clock.test.tsx: ${failure}`, `✓ ${path}\n${failure}`,
+    `FAIL ${path}: ${failure}\nFAIL src/Clock.test.tsx: ${failure}`, `Running ${path}\n${failure}`, `FAIL src/Clock.test.tsx: ${failure}`]) assert.ok(!blames(text, path), text);
+
+  const sample = 'import { test } from "vitest";\nimport { render } from "@testing-library/react";', sources = [{ path: "src/Button.tsx" }];
+  const allowed = content => importsAllowed(content, path, sample, sources);
+  assert.ok(allowed('import { test } from "vitest";\nimport Button from "./Button";'));
+  assert.ok(allowed('test("x", () => expect(1).toBe(1))'));
+  for (const name of ["http", "node:os", "vm", "axios", "./Other", "../secret"]) assert.ok(!allowed(`import x from "${name}";`), name);
+  assert.ok(!importsAllowed('import http from "http";', path, 'import http from "http";', sources));
+});
+test("a base that moves before the draft opens closes the run and frees the issue", async () => {
+  const { id, d, state, read } = await proofDraft();
+  currentSha = "9".repeat(40);
+  await workflow.syncRun(id, d);
+  const saved = await read();
+  assert.equal(saved.status, "closed", saved.message);
+  assert.equal(state.updates, 0);
+  assert.equal((await Project.findById(project._id).select("+workbenchIssues")).workbenchIssues[0].status, "todo");
+  assert.notEqual((await api(`/pr/${project._id}/runs`, { issueId: String(issue._id), acceptance: "The editor save button reads Save changes." })).status, 409);
+});
+test("proof is withheld when the base moves and withdrawn when the same commit turns red", async () => {
+  const { id, d, state, read } = await proofDraft();
+  await workflow.syncRun(id, d);
+  currentSha = "9".repeat(40);
+  await workflow.syncRun(id, d);
+  let saved = await read();
+  assert.equal(saved.evidence.test.status, "failed_before");
+  assert.equal(saved.checks[0]?.conclusion, "success");
+  currentSha = sha;
+  await workflow.syncRun(id, d);
+  assert.equal((await read()).evidence.test.status, "passed_after");
+  state.after = "cancelled";
+  await workflow.syncRun(id, d);
+  saved = await read();
+  assert.equal(saved.evidence.test.status, "failed_before");
+  assert.equal(saved.evidence.test.afterUrl, "");
+});
+test("the model keeps component names and colors but not contact details", () => {
+  const { modelText } = require("../services/pr-evidence");
+  assert.equal(modelText("Add Dark Mode to PricingCard.jsx using #0066ff"), "Add Dark Mode to PricingCard.jsx using #0066ff");
+  assert.doesNotMatch(modelText("Ask jane@example.com or +44 7700 900 123, password is hunter2"), /jane|7700|hunter2/);
+});
