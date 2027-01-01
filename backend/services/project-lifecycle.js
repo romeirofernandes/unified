@@ -50,6 +50,7 @@ async function deleteProject(filter) {
   return mongoose.connection.transaction(async (session) => {
     const project = await Project.findOneAndDelete(filter, { session });
     if (!project) return false;
+    await require("./public-page").removePage(project._id, session);
     await require("../models/Invite").deleteMany({ projectId: project._id }, { session });
     await require("../models/ApiToken").deleteMany({ projectId: project._id }, { session });
     await Feedback.deleteMany({ projectId: project._id }, { session });
@@ -70,6 +71,7 @@ async function resetFeedback(filter) {
     }, { new: true, session });
     if (!project) throw unavailable();
     await lockOwner(project.userId, session);
+    await require("./public-page").clearQuotes(project._id, session);
     const { deletedCount } = await Feedback.deleteMany({ projectId: project._id }, { session });
     await Screenshot.deleteMany({ projectId: project._id }, { session });
     await Project.updateOne({ _id: project._id, "workbenchIssues.0": { $exists: true } }, { $set: { "workbenchIssues.$[].responseIds": [] } }, { session });
