@@ -90,6 +90,7 @@ async function resetFeedback(filter) {
     const { deletedCount } = await Feedback.deleteMany({ projectId: project._id }, { session });
     await WebhookDelivery.deleteMany({ projectId: project._id }, { session });
     await Screenshot.deleteMany({ projectId: project._id }, { session });
+    await require("../models/PullRequestRun").updateMany({ projectId: project._id, "evidence.reports.0": { $exists: true } }, { $set: { "evidence.reports": [] } }, { session });
     await Project.updateOne({ _id: project._id, "workbenchIssues.0": { $exists: true } }, { $set: { "workbenchIssues.$[].responseIds": [] } }, { session });
     const set = {}, unset = { "notifications.recap.pending": 1, "notifications.recap.lockToken": 1, "notifications.recap.lockUntil": 1 };
     for (const channel of ["slack", "email", "discord"]) {
