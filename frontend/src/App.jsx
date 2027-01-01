@@ -9,7 +9,7 @@ import Landing from "./pages/Landing";
 const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Feedbacks = lazy(() => import("./pages/Feedbacks"));
+const Project = lazy(() => import("./pages/Project"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const Workbench = lazy(() => import("./pages/Workbench"));
 const PullRequests = lazy(() => import("./pages/PullRequests"));
@@ -30,10 +30,7 @@ export default function App() {
           <Route path="/signup" element={<Signup />} />
           <Route element={<WorkspaceLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route
-              path="/project/:projectId/feedbacks"
-              element={<Feedbacks />}
-            />
+            <Route path="/project/:projectId/:section?" element={<Project />} />
             <Route path="/dashboard/inbox" element={<Inbox />} />
             <Route path="/dashboard/workbench" element={<Workbench />} />
             <Route path="/dashboard/pull-requests" element={<PullRequests />} />

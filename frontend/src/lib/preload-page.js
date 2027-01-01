@@ -8,6 +8,6 @@ const loaders = {
   "/dashboard/integrations": () => import("@/pages/Integrations"),
 };
 export function preloadPage(path) {
-  const load = path.startsWith("/project/") ? () => import("@/pages/Feedbacks") : loaders[path];
+  const load = path.startsWith("/project/") ? () => import("@/pages/Project") : loaders[path];
   if (load) void load().catch(() => {});
 }
