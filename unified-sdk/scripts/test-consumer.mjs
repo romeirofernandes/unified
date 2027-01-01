@@ -138,7 +138,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App /></Re
   await page.keyboard.press("Enter");
   await expect(subscription).toBeChecked();
   assert.equal(submissions, 0, "Checkbox keyboard activation must not submit the form");
-  await expect(subscription).toHaveCSS("background-color", "rgb(85, 117, 180)");
+  await expect(subscription).toHaveCSS("background-color", "rgb(210, 68, 12)");
   await page.getByRole("button", { name: "Send feedback", exact: true }).click();
   await page.getByRole("button", { name: "Sending…", exact: true }).waitFor();
   await page.keyboard.press("Escape");
