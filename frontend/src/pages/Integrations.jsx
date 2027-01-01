@@ -15,6 +15,9 @@ import { useAuth } from "@/hooks/use-auth";
 
 const LinkCard = ({ to, action, ...props }) => <IntegrationCard {...props} action={<Button asChild variant="secondary"><Link to={to}>{action}</Link></Button>} />;
 
+// Cards open on their own, so a long one never stretches its neighbours.
+const cards = "grid items-start gap-4 @4xl:grid-cols-3";
+
 function ProjectConnections({ project, uid, onNotice }) {
   const { data, loading, error, reload, setData } = useApiResource(`/integrations/${project._id}`, uid);
   if (loading) return <LoadingState variant="integrations" />;
@@ -24,17 +27,19 @@ function ProjectConnections({ project, uid, onNotice }) {
     return <EmptyState title="The owner manages these" description={digests ? `New feedback goes out as a digest by ${digests}.` : "No digests are set up for this project yet."} />;
   }
   const shared = { project, settings: data, uid, onSaved: setData, onNotice };
-  return <div className="mx-auto w-full max-w-3xl space-y-10 pb-10">
+  return <div className="@container space-y-8 pb-10">
     <WeeklyRecap {...shared} />
     <section aria-labelledby="channels" className="space-y-3">
       <h2 id="channels" className="text-sm font-medium text-muted-foreground">Where feedback goes</h2>
-      {["slack", "discord", "email"].map((channel) => <DigestChannel key={channel} channel={channel} {...shared} />)}
+      <div className={cards}>{["slack", "discord", "email"].map((channel) => <DigestChannel key={channel} channel={channel} {...shared} />)}</div>
     </section>
     <section aria-labelledby="tools" className="space-y-3">
       <h2 id="tools" className="text-sm font-medium text-muted-foreground">Your tools</h2>
-      <LinkCard icon={GithubIcon} title="GitHub" description="Turn an issue into a draft pull request." to={`/dashboard/pull-requests?project=${project._id}`} action="Open" />
-      <LinkCard icon={SourceCodeIcon} title="Code editor" description="Read feedback and suggest answers while you work." to={`/project/${project._id}/setup`} action="Open" />
-      <WebhookCard {...shared} />
+      <div className={cards}>
+        <LinkCard icon={GithubIcon} title="GitHub" description="Turn an issue into a draft pull request." to={`/dashboard/pull-requests?project=${project._id}`} action="Open" />
+        <LinkCard icon={SourceCodeIcon} title="Code editor" description="Read feedback and suggest answers while you work." to={`/project/${project._id}/setup`} action="Open" />
+        <WebhookCard {...shared} />
+      </div>
     </section>
   </div>;
 }
