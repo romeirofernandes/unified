@@ -100,9 +100,9 @@ npm run build
 npm run test:pr-workspace --prefix frontend
 ```
 
-the browser check uses local fixtures and the existing SDK Playwright dependency. build the frontend first. it checks assessment actions, saved context, release confirmation and overflow at 1440, 1024, 768 and 390px, and saves screenshots in a temporary directory. backend tests cover GitHub token scope, OAuth ownership, source caching, patch boundaries, worker concurrency, stale commits, cancelled jobs, publication recovery, CI states and the shipping gate.
+the browser check uses local fixtures and the existing SDK Playwright dependency. build the frontend first. it checks assessment actions, step logs, repository settings, release confirmation and overflow at 1440, 1024, 768 and 390px, and saves screenshots in a temporary directory. backend tests cover GitHub token scope, OAuth ownership, source caching, patch boundaries, worker concurrency, stale commits, cancelled jobs, publication recovery, CI states and the shipping gate.
 
-the interactive pipeline uses React Flow (`@xyflow/react`), with opaque surfaces and step dialogs for source context, patches, errors, PR links and email progress. compact run records are retained so you can revisit the process, source file bodies still expire from the encrypted cache after 7 days. notification progress uses existing delivery records and contains counts, never recipient addresses.
+the page lists every fix by who has to act next. a fix opens on what’s happening and the one thing to do, with the evidence, the changes and a log of each step behind tabs. the repository settings sit behind the repository name. compact run records are retained so you can revisit the process, source file bodies still expire from the encrypted cache after 7 days. notification progress uses existing delivery records and contains counts, never recipient addresses.
 
 a real GitHub/Groq end-to-end run needs an authorized repository. no real repository was connected or PR opened while building this feature.
 

@@ -23,8 +23,8 @@ const routePages = {
   responses: ["Responses"],
   integrations: ["Integrations", "Bring feedback summaries to your team, in Slack or your inbox."],
   workbench: ["Workbench", "Turn feedback into action. Track your project’s issues through to completion."],
-  run: ["Fix pipeline"],
-  "pull-requests": ["Pull requests", "Turn a small feedback issue into a draft you can review."],
+  run: ["Fix"],
+  "pull-requests": ["Pull requests", "Turn an issue into a draft pull request you can review."],
   settings: ["Settings", ""],
   docs: ["Documentation", "Set up the widget, connect your own form, and bring feedback into your workflow."],
 };

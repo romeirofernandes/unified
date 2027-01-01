@@ -11,13 +11,13 @@ import { MemoryRouter } from "react-router-dom";
 import { FluidRoot } from "./src/components/fluid-root";
 import Inbox from "./src/pages/Inbox";
 import InboxDetail from "./src/components/inbox/InboxDetail";
-import RepairAttempts from "./src/components/pull-requests/RepairAttempts";
+import RunOverview from "./src/components/pull-requests/RunOverview";
 import { LoadingState } from "./src/components/shared/LoadingLayouts";
 export { setPage } from "@/hooks/use-api-resource";
 const html = (node, url = "/dashboard/inbox") => renderToString(<MemoryRouter initialEntries={[url]}><FluidRoot>{node}</FluidRoot></MemoryRouter>);
 export const inbox = url => html(<Inbox />, url);
 export const detail = props => html(<InboxDetail {...props} />);
-export const repairs = props => html(<RepairAttempts {...props} />);
+export const repairs = props => html(<RunOverview run={{ issue: { title: "Fix a label" }, acceptance: "The label reads Save.", ...props }} />);
 export const loading = () => html(<LoadingState variant="route" />);
 `;
 const result = await build({
@@ -71,7 +71,7 @@ test("repair attempts show their checks and commit, and hide when there are none
     { attempt: 1, failedChecks: ["tests", "lint"], reason: "A label was missing.", status: "pushed", commitSha: "abcdef1234567890" },
     { attempt: 2, failedChecks: ["tests"], reason: "", status: "stopped", commitSha: "" },
   ] });
-  for (const text of ["tests, lint", "A label was missing.", "Pushed", "Stopped", "https://github.com/owner/repo/commit/abcdef1234567890"]) assert.ok(markup.includes(text), `Missing ${text}`);
+  for (const text of ["tests, lint", "A label was missing.", "Repaired", "Couldn’t repair", "https://github.com/owner/repo/commit/abcdef1234567890"]) assert.ok(markup.includes(text), `Missing ${text}`);
   assert.equal((markup.match(/\/commit\//g) || []).length, 1);
 });
 test("the inbox route has its own skeleton", () => {

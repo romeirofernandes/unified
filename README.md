@@ -54,7 +54,7 @@ these are screenshots of the app with sample data. the inbox is where answers ha
 <details>
 <summary>from an issue to a draft PR</summary>
 
-![draft PR with the fix pipeline, what people reported and the test that proves the fix](docs/images/pull-requests.png)
+![a draft PR ready for review, with what people said and the test that proves the fix](docs/images/pull-requests.png)
 
 </details>
 

@@ -16,13 +16,13 @@ export default function ProofCheck({ projectId, uid, value, reload }) {
     catch (error) { setError(error.message); }
     finally { setPending(false); }
   }
-  return <div className="space-y-2 border-t border-border pt-4">
-    <p id="proof-check" className="text-sm text-muted-foreground">Check that runs your tests</p>
+  return <div className="space-y-1.5">
+    <p id="proof-check" className="text-[13px] leading-5">Check that runs your tests</p>
     <Select value={value || "none"} onValueChange={save} disabled={pending || !names.length}>
-      <SelectTrigger aria-labelledby="proof-check" className="h-10 w-full rounded-md bg-background sm:max-w-sm" />
+      <SelectTrigger aria-labelledby="proof-check" className="h-10 w-full rounded-lg bg-card" />
       <SelectContent><SelectItem value="none">{names.length ? "None" : data ? "No checks found on GitHub" : "None"}</SelectItem>{names.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent>
     </Select>
-    <p className="text-xs leading-5 text-muted-foreground">Fixes can then include a test that fails before the change and passes after it. The check has to run on push.</p>
+    <p className="text-xs leading-5 text-muted-foreground">With this set, each fix comes with a test that fails before the change and passes after it. The check has to run on push.</p>
     <ErrorMessage>{error || (!data && loadError)}</ErrorMessage>
   </div>;
 }
