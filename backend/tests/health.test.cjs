@@ -21,6 +21,11 @@ test("health follows the database connection and answers GET and HEAD", async (t
   assert.deepEqual(await up.json(), { ok: true });
   assert.equal((await fetch(url, { method: "HEAD" })).status, 200);
 
+  process.env.RENDER_GIT_COMMIT = "0123456789abcdef";
+  t.after(() => delete process.env.RENDER_GIT_COMMIT);
+  assert.deepEqual(await (await fetch(url)).json(), { ok: true, commit: "0123456" });
+  delete process.env.RENDER_GIT_COMMIT;
+
   for (state of [0, 2, 3]) {
     const down = await fetch(url);
     assert.equal(down.status, 503);
