@@ -19,6 +19,13 @@ async function createProject(data) {
     return project;
   });
 }
+// The words matter more than the picture, so a picture that can't be stored is left out.
+function encryptedScreenshot(value) {
+  const image = readScreenshot(value);
+  if (!image) return;
+  try { return { contentType: image.contentType, encrypted: encryptBuffer(image.bytes) }; }
+  catch (error) { console.error("Screenshot left out:", error.message); }
+}
 async function submitFeedback(filter, answers, subscriptionEmail, report) {
   subscriptionEmail = require("./feedback-subscriptions").validateSubscription(subscriptionEmail);
   return mongoose.connection.transaction(async (session) => {
@@ -28,13 +35,13 @@ async function submitFeedback(filter, answers, subscriptionEmail, report) {
     await lockOwner(project.userId, session);
     const formAnswers = validateAnswers(project.fields, answers);
     const context = project.capture?.details ? cleanContext(report?.context) : undefined;
-    const image = project.capture?.screenshot ? readScreenshot(report?.screenshot) : undefined;
+    const image = project.capture?.screenshot ? encryptedScreenshot(report?.screenshot) : undefined;
     const [feedback] = await Feedback.create([{
       projectId: project._id, formAnswers, context, hasScreenshot: !!image,
       subscriptionEmail: project.shippingUpdatesEnabled ? subscriptionEmail : undefined,
     }], { session });
     if (image) await Screenshot.create([{
-      _id: feedback._id, projectId: project._id, contentType: image.contentType, encrypted: encryptBuffer(image.bytes),
+      _id: feedback._id, projectId: project._id, ...image,
     }], { session });
     return feedback;
   });

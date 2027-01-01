@@ -40,7 +40,7 @@ const contextSchema = new mongoose.Schema({
   language: { type: String, maxlength: 35 },
   appVersion: { type: String, maxlength: 80 },
   errors: { type: [new mongoose.Schema({ message: { type: String, maxlength: 300 }, at: Date }, { _id: false })], default: undefined },
-}, { _id: false });
+}, { _id: false, suppressReservedKeysWarning: true });
 
 const feedbackSchema = new mongoose.Schema({
   projectId: {
