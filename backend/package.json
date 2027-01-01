@@ -18,7 +18,7 @@
     "express": "^5.1.0",
     "jose": "^6.2.15",
     "mongoose": "^8.15.0",
-    "nodemailer": "^10.3.1",
+    "nodemailer": "^11.4.1",
     "nodemon": "^3.1.10"
   },
   "engines": {
