@@ -150,3 +150,18 @@ test("reset and deletion racing submissions never orphan images", async () => {
   await Promise.all([deleteProject(filter), submit().catch(error => assert.equal(error.status, 404))]);
   assert.equal(await Screenshot.countDocuments({ projectId: id }), 0);
 });
+
+test("a picture that can't be stored never costs the feedback", async t => {
+  const { id, formAnswers } = await fixture({ details: true, screenshot: true });
+  t.mock.method(require("node:crypto"), "randomBytes", () => { throw new Error("No key"); });
+  t.mock.method(console, "error", () => {});
+  const storage = require.resolve("../services/secret-storage"), lifecycle = require.resolve("../services/project-lifecycle");
+  const saved = [require.cache[storage], require.cache[lifecycle]];
+  delete require.cache[storage]; delete require.cache[lifecycle];
+  t.after(() => { [require.cache[storage], require.cache[lifecycle]] = saved; });
+  const feedback = await require("../services/project-lifecycle").submitFeedback({ _id: id }, formAnswers, undefined, { context, screenshot });
+  const row = await Feedback.findById(feedback._id).lean();
+  assert.equal(row.hasScreenshot, false);
+  assert.equal(row.context.errors[0].message, "Error");
+  assert.equal(await Screenshot.countDocuments({ _id: feedback._id }), 0);
+});
