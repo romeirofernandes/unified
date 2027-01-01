@@ -32,3 +32,16 @@ test("excerpts retain real ranges but matches must be unique across the entire f
   assert.match(result.excerpts.at(-1).content, /PricingCard/);
   assert.throws(() => applyPatch([file], [{ path: file.path, before: "Save", after: "Confirm" }]), /exactly one/);
 });
+
+test("plans reject unselected paths, tests, excess steps and more than twelve distinct changes", () => {
+  const { planFor } = require("../services/pr-plan");
+  const files = Array.from({ length: 15 }, (_, i) => blob(`src/Card${i}.jsx`));
+  const context = { files, tree: [...files, blob("src/Existing.jsx")] };
+  const step = { title: "Add a label", reads: ["src/Card1.jsx"], changes: ["src/New.jsx"] };
+  const plan = steps => planFor({ suitable: true, category: "ui_copy", reason: "Label", plan: steps }, context);
+  for (const path of ["src/Existing.jsx", "src/Card.test.jsx", "src/../Card.jsx", "src/backend/Card.jsx"]) assert.throws(() => plan([{ ...step, changes: [path] }]));
+  assert.throws(() => plan(Array(7).fill(step)));
+  assert.throws(() => plan(Array.from({ length: 5 }, (_, i) => ({ ...step, changes: files.slice(i * 3, i * 3 + 3).map(file => file.path) }))));
+  const add = plan([step]).files.at(-1);
+  assert.equal(applyPatch([{ ...add, content: "" }], [{ path: add.path, before: "", after: "export default 1" }])[0].content, "export default 1");
+});

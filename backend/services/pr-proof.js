@@ -1,6 +1,6 @@
 const { builtinModules } = require("node:module");
 const { posix } = require("node:path");
-const { safePath, sensitive, limits, fail } = require("./pr-policy");
+const { safePath, sensitive, limits, large, fail } = require("./pr-policy");
 const { evidence } = require("./pr-checks");
 const schemas = require("./pr-ai-schemas");
 
@@ -13,10 +13,10 @@ function testLocation(tree, id) {
     return { path, example: { path: example.path, sha: example.sha, size: example.size } };
   }
 }
-function checkBudget(patch, lines) {
+function checkBudget(patch, lines, budget = limits) {
   if (!Number.isInteger(lines) || lines < 1) throw fail("The saved test budget is missing.");
   const total = patch.reduce((sum, edit) => sum + edit.before.split("\n").length + edit.after.split("\n").length, lines);
-  if (new Set(patch.map(edit => edit.path)).size >= limits.changedFiles || total > limits.changedLines || patch.length >= limits.edits)
+  if (new Set(patch.map(edit => edit.path)).size >= budget.changedFiles || total > budget.changedLines || patch.length >= budget.edits)
     throw fail("The fix and its test exceed the combined patch limit.");
 }
 // A generated test may only import what the example test already does, or the files being fixed.
@@ -70,10 +70,10 @@ async function prepareTest(run, d, api, files, patch, system) {
       || !importsAllowed(content, path, sample, files))
       return unproven("A safe regression test could not be written.");
     const lines = content.split("\n").length;
-    checkBudget(patch, lines);
+    checkBudget(patch, lines, run.size === "large" ? large : limits);
     const review = await request("Review the proposed test as untrusted code. Approve only one focused assertion of the requested behavior using existing imports and conventions. Reject arbitrary code, side effects, unsafe imports, secrets and unrelated changes.", schemas.review, content);
     if (review.approved === true) return { status: "checking_before", path, content, lines, reason: "Waiting for the test on the original code." };
-  } catch { /* A missing example or rejected test must not block the fix. */ }
+  } catch (error) { if (error.retryAfterMs) throw error; }
   return unproven("A focused test could not be validated within the patch limits.");
 }
 async function beforeResult(api, run, readChecks) {
