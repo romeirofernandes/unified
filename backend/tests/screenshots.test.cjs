@@ -39,7 +39,7 @@ test.before(async () => {
     "./routes/github-webhook": { createWebhook: () => stub },
     "./middleware/auth": (req, res, next) => { req.user = { id: req.get("user") }; next(); },
   };
-  for (const name of ["projects", "widget", "submissions", "context"]) modules["./routes/" + name] = require("../routes/" + name);
+  for (const name of ["projects", "widget", "submissions", "context", "feedback"]) modules["./routes/" + name] = require("../routes/" + name);
   require("node:vm").runInNewContext(require("node:fs").readFileSync(require.resolve("../server"), "utf8"), {
     process: { env: {} }, require: name => modules[name] || stub, console: { log() {} },
   });
@@ -171,6 +171,8 @@ test("both submission routes keep valid pins only when enabled", async () => {
     rect: { x: -1, y: 2, width: 100, height: 45 }, viewport: { width: 400, height: 800 } };
   for (const pins of [false, true]) {
     const { id, formAnswers } = await fixture({ pins });
+    const list = "/feedback/project/" + id;
+    assert.equal((await request(list, undefined, new mongoose.Types.ObjectId())).status, 404);
     assert.equal((await (await request("/widget/" + id)).json()).capture.pins, pins);
     for (const route of ["widget", "submissions"]) {
       const response = await request("/" + route + "/" + id, { formAnswers, pins: [null, {}, pin] });
@@ -178,6 +180,8 @@ test("both submission routes keep valid pins only when enabled", async () => {
       const row = await Feedback.findById((await response.json()).id).lean();
       assert.deepEqual(row.formAnswers, formAnswers);
       assert.equal(row.pins.length, Number(pins));
+      const items = await (await request(list, undefined, viewer)).json();
+      assert.deepEqual(items.find(item => item._id === String(row._id)).pins, JSON.parse(JSON.stringify(row.pins)));
       if (pins) {
         assert.ok(row.pins[0]._id);
         assert.equal(row.pins[0].page, "https://example.com/pay");
