@@ -3,6 +3,7 @@ const Project = require("../models/Project");
 const { accessFilter, listFilter } = require("../services/project-access");
 const { createHash } = require("node:crypto");
 const Feedback = require("../models/Feedback");
+const { decisionMemory } = require("../services/decision-memory");
 const { itemFor } = require("../services/feedback-item");
 const { overview, health, filters } = require("../services/project-health");
 
@@ -76,6 +77,20 @@ router.get("/:projectId/answers", async (req, res) => {
     .sort({ "outcome.decidedAt": -1, _id: -1 }).limit(pageSize + 1).maxTimeMS(3000).lean();
   const nextCursor = rows.length > pageSize ? page.cursorFor(rows[pageSize - 1]) : null;
   res.json({ items: rows.slice(0, pageSize).map(row => itemFor(req.project, row)), nextCursor });
+});
+
+async function openResponse(req, res, next) {
+  const { feedbackId } = req.params;
+  if (!validId(feedbackId)) return res.status(400).json({ message: "Invalid response." });
+  req.responseRow = await Feedback.findOne({ projectId: req.project._id, _id: feedbackId }).select("formAnswers issueIds outcome").lean();
+  if (!req.responseRow) return res.status(404).json({ message: "Response not found." });
+  if (req.responseRow.outcome) return res.status(409).json({ message: "This response already has an answer." });
+  next();
+}
+
+router.get("/:projectId/similar/:feedbackId", openResponse, async (req, res) => {
+  const { matches } = await decisionMemory(req.project, req.responseRow);
+  res.json({ matches });
 });
 
 router.use((error, req, res, next) => {

@@ -101,3 +101,39 @@ test("answer searches treat punctuation literally and combine with verdict and d
   }
   assert.equal((await request("/answers?q=hidden")).items.length, 0);
 });
+
+const report = (text, extra) => row({ formAnswers: { text }, ...extra });
+const decision = { state: "planned", decidedAt: new Date(), note: "We'll take a look." };
+
+test("similar reports ignore labels, unrelated details and other projects", async () => {
+  const [open, good, miss, foreign] = await Feedback.insertMany([
+    report("Export is missing on phones"),
+    report("Missing exports on my phone", { outcome: decision }),
+    report("Export has the wrong date", { outcome: decision }),
+    report("Export is missing on phones", { projectId: id(), outcome: decision }),
+    report("Export is missing on phones"),
+  ]);
+  const path = "/similar/" + open._id;
+  const { matches } = await request(path);
+  assert.deepEqual(matches.map(m => m._id), [String(good._id)]);
+  assert.equal(matches[0].score, 1);
+  assert.equal(matches[0].outcome.note, decision.note);
+  await Feedback.deleteOne({ _id: good._id });
+  assert.deepEqual(await request(path), { matches: [] });
+  await request(path, 404, id());
+  await request("/similar/" + foreign._id, 404);
+  await request("/similar/" + miss._id, 409);
+  await request("/similar/bad", 400);
+});
+
+test("a shared issue links differently worded feedback and matches are capped", async () => {
+  const issue = id();
+  const open = await Feedback.create(report("Checkout crashes on Safari", { issueIds: [issue] }));
+  await Feedback.create(report("Payment screen goes blank", { issueIds: [issue], outcome: decision }));
+  const path = "/similar/" + open._id;
+  assert.equal((await request(path)).matches.length, 1);
+  await Feedback.insertMany(Array.from({ length: 8 }, () => report("Safari crashed at checkout", { outcome: decision })));
+  const { matches } = await request(path);
+  assert.equal(matches.length, 5);
+  assert.ok(matches.every(m => m.score === 1));
+});
