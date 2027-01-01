@@ -670,3 +670,26 @@ test("generic exit-code evidence never reaches the repair model", async () => {
   assert.equal(answers.length, 2);
   assert.match((await Run.findById(run._id)).message, /no usable failure details/);
 });
+
+test("public quotes are bounded and private fields stay out of the draft and live verdicts", async () => {
+  const Feedback = require("../models/Feedback");
+  const message = "Jane Doe saw **save fail**\n> @owner #123 <b> me@example.com +1 (555) 123-4567 https://example.invalid/private ghp_private " + "more ".repeat(100);
+  const rows = await Feedback.insertMany(Array.from({ length: 8 }, (_, i) => ({
+    projectId: i === 7 ? new mongoose.Types.ObjectId() : project._id, issueIds: i ? [issue._id] : [],
+    formAnswers: { [project.fields[0]._id]: message, unknown: "private" },
+    shippedIssueIds: i < 5 ? [issue._id] : [], subscriptionEmail: "private@example.com",
+    verdict: i < 2 ? { answer: i ? "yes" : "no", at: new Date() } : undefined,
+  })));
+  await Project.updateOne({ _id: project._id }, { $set: { "workbenchIssues.0.responseIds": [rows[0]._id] } });
+  const run = await publish();
+  const detail = (await api(`/pr/${project._id}/runs/${run._id}`)).data;
+  assert.deepEqual(detail.evidence.verdicts, { yes: 1, no: 1, waiting: 3 });
+  assert.equal(detail.evidence.reports.length, 5);
+  const body = calls.find(call => call.path === "/pulls").body.body;
+  assert.equal(body.match(/^> /gm).length, 5);
+  for (const report of detail.evidence.reports) {
+    assert.ok(report.text.length <= 320 && report.createdAt && body.includes(report.text));
+    assert.match(report.text, /save fail/);
+    assert.doesNotMatch(report.text, /Jane|Doe|private|555|example|@|#|[*<>]/);
+  }
+});

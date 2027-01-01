@@ -9,6 +9,7 @@ const { groqJson } = require("./groq-client");
 const { system, selectContext, sourceFile } = require("./pr-context");
 const { limits, fail, fingerprint, validateAssessment, applyPatch } = require("./pr-policy");
 const { scrub, failures, evidence, sameFailures, checkPages } = require("./pr-checks");
+const { publicText, reportsFor } = require("./pr-evidence");
 const schemas = require("./pr-ai-schemas");
 const working = ["assessing", "generating", "publishing"];
 const watched = ["awaiting_checks", "checks_passed", "ready_for_review", "needs_attention"];
@@ -38,7 +39,16 @@ async function event(d, filter, status, message, extra = {}, stage = eventStage(
   return d.Run.updateOne(filter, { $set: { status, message, ...extra }, $push: { events: { $each: [{ at: new Date(), status, message, stage, ...trace }], $slice: -100 } } });
 }
 function prBody(run) {
-  return `## Summary\n\n${run.issue.title}\n\n\`\`\`text\nfeedback issue -> bounded patch -> ${run.requiredCheck || "GitHub review"} -> human review\n\`\`\`\n\nAcceptance criteria:\n${run.acceptance}\n\n${run.assessment.plan.map(step => `- ${step}`).join("\n")}\n\n## Evidence\n\n- **Before:** source commit \`${run.baseSha}\`; issue and file hashes saved in Unified run \`${run._id}\`.\n- **After:** ${run.patch.length} exact replacements. CI has not been verified yet. Review the diff and any reported GitHub checks before merging.\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** UI\n\nAI-generated draft. No tests, dependencies or workflows were modified. Merging does not notify reporters; mark the issue shipped in Unified after release.\n`;
+  const quotes = (run.evidence?.reports || []).map(report => `> ${report.text}`).join("\n\n");
+  const test = run.evidence?.test;
+  return [
+    "## Summary", publicText(run.issue.title), "Acceptance criteria", publicText(run.acceptance, 4000),
+    run.assessment.plan.map(step => `- ${publicText(step, 1000)}`).join("\n"),
+    "## Evidence", quotes && "Reporter quotes (redacted)", quotes,
+    `Source commit \`${run.baseSha}\`. ${run.patch.length} exact replacements.`,
+    test?.reason || "No before and after test result is available.",
+    "Review the diff and GitHub checks before merging. Mark shipped after release to notify reporters.",
+  ].filter(Boolean).join("\n\n");
 }
 async function findPull(api, run) {
   const owner = run.repository.split("/")[0];
@@ -118,15 +128,16 @@ async function fixRun(run, d, filter) {
   const { patch, updated, review } = await proposePatch(run, d, files, trace);
   await liveProject(run, d);
   if ((await api(`/commits/${encodeURIComponent(run.baseBranch)}`)).sha !== run.baseSha) throw fail("The base branch changed during generation. Assess the issue again.");
+  run.evidence = { reports: await reportsFor(run, await liveProject(run, d)) };
   run.patch = patch;
   run.branch = `unified/fix-${run._id}`;
-  const saved = await event(d, filter, "publishing", "Patch validated. Opening a draft pull request.", { patch, branch: run.branch, review: { approved: true, reason: review.reason } });
+  const saved = await event(d, filter, "publishing", "Patch validated. Opening a draft pull request.", { patch, evidence: run.evidence, branch: run.branch, review: { approved: true, reason: review.reason } });
   if (!saved.matchedCount) return;
   // Persist the deterministic branch before any external write. A timeout can be reconciled by branch/PR identity.
   const existing = await api(`/git/ref/heads/${run.branch}`, { allow404: true });
   if (existing) throw fail("This run already has a branch. Refresh its GitHub status before retrying.");
   await event(d, filter, "publishing", "Preparing the Git tree and commit from the validated patch.", {}, "pr", { operation: "publish:commit", tool: "git", label: "Create commit", target: run.branch, state: "running" });
-  const commit = await createCommit(api, run.baseTree, updated, run.baseSha, `fix: ${run.issue.title.replace(/[\r\n]/g, " ").slice(0, 160)}`);
+  const commit = await createCommit(api, run.baseTree, updated, run.baseSha, `fix: ${publicText(run.issue.title, 160)}`);
   await event(d, filter, "publishing", `Created commit ${commit.sha.slice(0, 12)} for the proposed fix.`, {}, "pr", { operation: "publish:commit", tool: "git", label: "Create commit", target: run.branch, state: "complete" });
   // Recheck project ownership immediately before the first visible side effect.
   await liveProject(run, d);
@@ -134,7 +145,7 @@ async function fixRun(run, d, filter) {
   await d.Run.updateOne(filter, { $set: { headSha: commit.sha } });
   await event(d, filter, "publishing", "Creating the fix branch and opening a draft for human review.", {}, "pr", { operation: "publish:pr", tool: "git", label: "Open draft PR", target: run.repository, state: "running" });
   await api("/git/refs", { method: "POST", body: { ref: `refs/heads/${run.branch}`, sha: commit.sha } });
-  const pull = await findPull(api, run) || await api("/pulls", { method: "POST", body: { title: run.issue.title.slice(0, 180), body: prBody(run), head: run.branch, base: run.baseBranch, draft: true, maintainer_can_modify: true } });
+  const pull = await findPull(api, run) || await api("/pulls", { method: "POST", body: { title: publicText(run.issue.title, 180), body: prBody(run), head: run.branch, base: run.baseBranch, draft: true, maintainer_can_modify: true } });
   await event(d, filter, "awaiting_checks", "Draft PR created. Waiting for GitHub review and any automated checks.", { active: false, leaseUntil: null, prNumber: pull.number, prUrl: pull.html_url, headSha: commit.sha, publishedAt: new Date(), nextCheckAt: new Date(Date.now() + 60000) }, "pr", { operation: "publish:pr", tool: "git", label: "Open draft PR", target: `PR #${pull.number}`, state: "complete" });
 }
 function traceModel(run, d, owned, repair = false) {
@@ -396,7 +407,7 @@ async function recoverRun(id, overrides = {}) {
       }
       if (!run.headSha || branch.object?.sha !== run.headSha) throw fail("The recovery branch changed. Inspect it on GitHub before taking further action.");
       if (!await d.Run.exists({ ...filter, leaseUntil: { $gt: new Date() } })) return;
-      pull = await api("/pulls", { method: "POST", body: { title: run.issue.title.slice(0, 180), body: prBody(run), head: run.branch, base: run.baseBranch, draft: true, maintainer_can_modify: true } });
+      pull = await api("/pulls", { method: "POST", body: { title: publicText(run.issue.title, 180), body: prBody(run), head: run.branch, base: run.baseBranch, draft: true, maintainer_can_modify: true } });
     }
     await event(d, filter, "awaiting_checks", "Recovered the draft PR. GitHub status will refresh shortly.", { active: false, leaseUntil: null, prNumber: pull.number, prUrl: pull.html_url, publishedAt: run.publishedAt || new Date(), nextCheckAt: new Date() });
   } catch (error) { await event(d, filter, "failed", cleanError(error), { active: false, leaseUntil: null, failedStage: "pr" }); throw error; }

@@ -17,6 +17,10 @@ const schema = new mongoose.Schema({
   failedStage: String,
   workbenchManaged: { type: Boolean, default: false },
   workbenchPreviousStatus: String,
+  evidence: {
+    reports: { type: [{ _id: false, text: String, createdAt: Date }], default: undefined },
+    test: { status: String, path: String, reason: String, beforeUrl: String, afterUrl: String },
+  },
   notification: { status: String, total: Number, sent: Number, pending: Number, failed: Number, message: String },
   active: { type: Boolean, default: true },
   leaseUntil: Date,
