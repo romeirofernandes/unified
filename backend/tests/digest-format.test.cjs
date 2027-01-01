@@ -14,14 +14,29 @@ test("HTML digests escape feedback, preserve actions and link to responses and p
   assert.match(html, /background:#f5f5f5/);
   assert.match(html, /max-width:600px/);
 });
-test("Slack digests structure headers and actions while keeping all user content plain", () => {
-  const payload = slackDigest(input);
-  assert.equal(payload.blocks[0].type, "header");
-  assert.equal(payload.blocks[0].text.type, "plain_text");
-  assert.match(payload.blocks[1].elements[0].text, /4 new responses/);
-  const actions = payload.blocks.filter((block) => block.type === "section" && block.text.type === "plain_text");
-  assert.equal(actions.length, 3);
-  assert.match(actions[1].text.text, /01   Fix export/);
-  assert.equal(payload.blocks.at(-1).elements[0].text.text, "View responses");
-  assert.ok(payload.blocks.length < 50);
+test("Slack digests keep feedback as plain rich text, number every item and link to the inbox", () => {
+  const { blocks, text } = slackDigest(input);
+  assert.deepEqual([blocks[0].type, blocks[0].text.type], ["header", "plain_text"]);
+  assert.match(blocks[0].text.text, /^4 new responses on App/);
+  assert.doesNotMatch(text, /<script>/);
+  assert.equal(blocks[1].elements[0].elements[0].text, input.summary.tldr);
+  const list = blocks[2].elements[1];
+  assert.equal(list.style, "ordered");
+  assert.deepEqual(list.elements.map((item) => item.elements[0].text), ["Fix export", "Improve setup <unsafe>"]);
+  assert.deepEqual(blocks.at(-2).elements.map((button) => button.text.text), ["Open inbox", "View responses"]);
+  assert.match(blocks.at(-2).elements[0].url, /inbox\?project=project/);
+  // Only our own settings link may be parsed by Slack.
+  assert.equal(blocks.filter((block) => JSON.stringify(block).includes("mrkdwn")).length, 1);
+});
+test("long Slack digests keep every item and stay under the block limit", () => {
+  const { blocks } = slackDigest({ ...input, count: 1, summary: { tldr: "Overview", features: Array.from({ length: 45 }, (_, index) => `Item ${index}`) } });
+  const lists = blocks.flatMap((block) => block.type === "rich_text" ? block.elements : []).filter((element) => element.type === "rich_text_list");
+  assert.deepEqual(lists.map((list) => list.offset), [0, 10, 20, 30, 40]);
+  assert.equal(lists.flatMap((list) => list.elements).length, 45);
+  assert.match(blocks[0].text.text, /^1 new response on/);
+  assert.ok(blocks.length < 50);
+});
+test("recaps and samples say what they are", () => {
+  assert.match(slackDigest({ ...input, recap: true }).blocks[0].text.text, /^Your week on/);
+  assert.match(slackDigest({ ...input, test: true }).blocks[0].text.text, /^Sample digest for/);
 });

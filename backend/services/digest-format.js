@@ -4,7 +4,7 @@ function digestLinks(project) {
   const base = process.env.FRONTEND_URL || "http://localhost:5173";
   const origin = new URL(base);
   if (!["http:", "https:"].includes(origin.protocol)) throw new Error("Invalid frontend origin.");
-  return { responses: new URL(`/project/${encodeURIComponent(project._id)}/feedbacks`, origin).toString(), settings: new URL(`/dashboard/integrations?project=${encodeURIComponent(project._id)}`, origin).toString() };
+  return { responses: new URL(`/project/${encodeURIComponent(project._id)}/feedbacks`, origin).toString(), inbox: new URL(`/dashboard/inbox?project=${encodeURIComponent(project._id)}`, origin).toString(), settings: new URL(`/dashboard/integrations?project=${encodeURIComponent(project._id)}`, origin).toString() };
 }
 function digestHtml({ project, summary, count, test = false, recap = false }) {
   const links = digestLinks(project);
@@ -24,21 +24,29 @@ ${items ? `<p style="margin:0 0 4px;color:#6f6f6f;font:13px/20px Arial,sans-seri
 </td></tr><tr><td style="padding:20px 2px;color:#6f6f6f;font:12px/21px Arial,sans-serif">${recap ? "Your week in feedback." : test ? "This is a sample. Your scheduled digests use new feedback." : "New feedback, summarized for your team."}<br><a href="${e(links.settings)}" style="color:#6f6f6f;text-decoration:underline">Manage delivery preferences</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
+// Rich text is never parsed by Slack, so feedback can’t add links, mentions or emoji.
+const richText = (...elements) => ({ type: "rich_text", elements });
+const richLine = (value, style) => ({ type: "rich_text_section", elements: [{ type: "text", text: plain(value).slice(0, 2900) || " ", ...(style ? { style } : {}) }] });
 function slackDigest({ project, summary, count, test = false, recap = false }) {
   const links = digestLinks(project);
-  const text = (value, max = 2900) => ({ type: "plain_text", text: plain(value).slice(0, max), emoji: false });
+  const responses = `${count} new response${count === 1 ? "" : "s"}`;
+  const heading = `${test ? recap ? "Sample recap for" : "Sample digest for" : recap ? "Your week on" : `${responses} on`} ${project.name}`.slice(0, 150);
   const blocks = [
-    { type: "header", text: text(project.name, 150) },
-    { type: "context", elements: [text(`${recap ? test ? "Test weekly recap" : "Weekly recap" : test ? "Test digest" : "Feedback digest"} · ${count} new response${count === 1 ? "" : "s"}`)] },
-    { type: "divider" },
-    { type: "section", text: text(summary.tldr) },
+    { type: "header", text: { type: "plain_text", text: heading, emoji: false } },
+    richText(richLine(summary.tldr)),
   ];
-  if (summary.features.length) {
-    blocks.push({ type: "section", text: { type: "mrkdwn", text: recap ? "*Highlights*" : "*What to address*" } });
-    // Separate blocks preserve every action without truncating the entire digest.
-    for (const [index, feature] of summary.features.slice(0, 40).entries()) blocks.push({ type: "section", text: text(`${String(index + 1).padStart(2, "0")}   ${feature}`) });
-  }
-  blocks.push({ type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "View responses" }, url: links.responses }] });
-  return { text: `Unified ${recap ? "weekly recap" : "feedback digest"} · ${count} new responses`, blocks, unfurl_links: false, unfurl_media: false };
+  if (recap && !test) blocks.splice(1, 0, { type: "context", elements: [{ type: "plain_text", text: responses, emoji: false }] });
+  // Lists are split so a long digest keeps every item.
+  const features = summary.features.slice(0, 200);
+  for (let offset = 0; offset < features.length; offset += 10) blocks.push(richText(
+    ...(offset ? [] : [richLine(recap ? "Highlights" : "What to address", { bold: true })]),
+    { type: "rich_text_list", style: "ordered", offset, elements: features.slice(offset, offset + 10).map((feature) => richLine(feature)) },
+  ));
+  const button = (text, url) => ({ type: "button", text: { type: "plain_text", text }, url });
+  blocks.push(
+    { type: "actions", elements: [button("Open inbox", links.inbox), button("View responses", links.responses)] },
+    { type: "context", elements: [{ type: "mrkdwn", text: `<${links.settings}|Change when these arrive>` }] },
+  );
+  return { text: heading.replace(/[<>&]/g, (char) => escapeHtml(char)), blocks, unfurl_links: false, unfurl_media: false };
 }
 module.exports = { digestHtml, slackDigest, digestLinks };

@@ -127,7 +127,7 @@ router.post("/:id/:channel/test", async (req, res) => {
     if (channel === "email" && !emailReady()) return res.status(503).json({ message: "Email delivery is not configured on the server." });
     const project = await Project.findOneAndUpdate({ ...owner, $or: [{ [`${prefix}.testAfter`]: null }, { [`${prefix}.testAfter`]: { $lte: new Date() } }] }, { $set: { [`${prefix}.testAfter`]: new Date(Date.now() + 60000) } }, { returnDocument: "after" }).select("+slackWebhookEncrypted +slackBotTokenEncrypted +discordWebhookEncrypted").lean();
     if (!project) return res.status(429).json({ message: "Wait a minute before sending another test." });
-    await deliverDigest({ project, channel, count: 3, recipient: req.user.email, test: true, batchId: randomUUID(), summary: { tldr: "This is a sample digest. Your real digests will summarize new feedback for this project.", features: ["Review recurring requests", "Identify issues worth addressing"] } });
+    await deliverDigest({ project, channel, count: 3, recipient: req.user.email, test: true, batchId: randomUUID(), summary: { tldr: "This is a made-up example. Real ones sum up what people wrote since the last digest.", features: ["Search forgets the last filter, so people set it again every time.", "The export button is hard to find on phones.", "Two people asked for a dark theme."] } });
     res.json({ message: "Test digest sent. Check your destination." });
   } catch (error) {
     if (error.deliveryRejected) await Project.updateOne(accessFilter(req.user.id, req.params.id, "own"), { $unset: { [`${prefix}.testAfter`]: 1 } }).catch(() => {});
