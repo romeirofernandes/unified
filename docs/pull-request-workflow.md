@@ -1,17 +1,18 @@
 # feedback to draft PR
 
-Unified attempts small React UI and documentation fixes. an owner picks an issue, supplies acceptance criteria, connects a GitHub repository. GitHub checks are observed automatically when the repository reports them. assessment reads the repository before deciding whether to attempt a patch.
+Unified attempts React UI and documentation fixes, and splits bigger ones into steps. an owner picks an issue, supplies acceptance criteria, connects a GitHub repository. GitHub checks are observed automatically when the repository reports them. assessment reads the repository before deciding whether to attempt a patch.
 
 ```
 workbench issue + acceptance criteria
   -> repository tree at an immutable commit
   -> select and cache relevant files by blob SHA
-  -> assess scope against those files
+  -> assess scope and plan 1 to 6 steps
   -> owner chooses attempt
-  -> exact replacements in at most 3 existing files
+  -> exact replacements and a review for each step
+  -> one more review of the whole change
   -> deterministic patch validation
   -> optional test-only branch and check
-  -> fix commit + draft PR
+  -> a commit for each step + draft PR
   -> GitHub review + reported checks
   -> up to two repairs on the same draft if checks fail
   -> human review + merge
@@ -25,8 +26,10 @@ workbench issue + acceptance criteria
 - no customer code executes on the API server
 - no automatic merge or shipping notifications on PR creation or merge
 - no dependencies, secrets, backend, auth, payments, migrations, infrastructure or workflow edits
-- no deletions, renames, binary edits or changes to existing tests. the only new file allowed is one regression test beside an existing test
-- at most 8 context files, 48 KiB per file, 160 KiB combined, 3 edited files and 120 changed lines
+- no deletions, renames, binary edits or changes to existing tests. new files are limited to planned components, css or docs beside files the assessment read, plus one regression test beside an existing test
+- at most 16 context files, 512 KiB per file and 4 MiB combined. files too long for one request are sent as excerpts with their real line numbers, and edits are still checked against the full source
+- each step changes at most 3 files, 12 replacements and 120 lines. a whole run stops at 12 files, 60 replacements and 800 lines
+- at most 25,000 supported source files in the repository. trees GitHub truncates are read folder by folder, up to 40 requests
 - a changed base branch or issue requires a fresh assessment
 - a failed GitHub check can trigger one repair per head commit, twice at most per run. no checks means manual review, never a claim that tests passed
 
@@ -50,7 +53,7 @@ you need a GitHub App. repositories can use their existing CI, with no check-nam
 3. polling works with webhooks disabled. optional signed webhooks just schedule an earlier refresh. the worker reads the PR and checks from GitHub before taking action. leave “request user authorization during installation” off, authorization happens separately through our single-use state flow. an optional setup URL can point back to `/dashboard/pull-requests` on the frontend.
 4. generate the app's private key and set `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_APP_CALLBACK_URL` in the backend environment. the PEM key accepts literal `\n` line separators. set `FRONTEND_URL` to the dashboard origin and share `INTEGRATION_ENCRYPTION_KEY` across backend replicas.
 5. keep the existing Groq configuration. new jobs save the configured model so later changes to `GROQ_MODEL` do not silently change a queued run's model.
-6. use a MongoDB replica set, already required by feedback/account deletion. creating a run shares a transactional project lock with deletion. the queue worker starts with the backend, scans every 15 seconds and claims jobs atomically. expired 10-minute leases stop for recovery, they never replay publication automatically.
+6. use a MongoDB replica set, already required by feedback/account deletion. creating a run shares a transactional project lock with deletion. the queue worker starts with the backend, scans every 15 seconds and claims jobs atomically. leases last 10 minutes and are renewed while work continues. an expired one-step run stops for recovery. a run with several steps picks up at the unfinished step, or checks GitHub first if it had started publishing.
 7. open **Pull requests** and select a project. install the app using **Install GitHub App**, then choose **Connect GitHub**. choose **All repositories** in GitHub for future projects, or keep existing selections when adding a new repository. after authorization, choose a repository and press **Use repository**. other project connections remain unchanged. **Refresh repositories** updates the available list after GitHub access changes.
 8. existing CI can run on `pull_request` or matching `push` events for `unified/fix-*` branches. Unified observes the checks automatically. failed checks can trigger a repair. skipped, cancelled and timed out checks still need human attention. a repository without checks goes to manual review, and the UI makes the lack of automated verification explicit.
 
@@ -60,7 +63,7 @@ installation callbacks do not consume OAuth state. expired links return to the s
 
 ## using it
 
-open an issue in the workbench and choose **Assess for a PR**, or pick an issue from the new page. describe the exact behavior you want and how you expect a reviewer to verify the result. assessment selects files at an immutable source commit and explains whether the change fits our limits. successful assessments automatically queue the fix. you can inspect the file paths, hashes and execution trace while it runs. if an unpublished step fails, open its node and choose **Retry this run** to reassess the latest source. publication failures use **Recover publication** to avoid duplicate branches or PRs.
+open an issue in the workbench and choose **Assess for a PR**, or pick an issue from the new page. describe the exact behavior you want and how you expect a reviewer to verify the result. assessment selects files at an immutable source commit and explains whether the change fits our limits. successful assessments automatically queue the fix. you can inspect the file paths, hashes and execution trace while it runs. if an unpublished step fails, open its node and choose **Retry this run**. a one-step fix is reassessed against the latest source, and a bigger one continues from the step that failed. when a request limit is hit, the run waits and resumes by itself. publication failures use **Recover publication** to avoid duplicate branches or PRs.
 
 the worker generates an exact patch, checks its scope mechanically, and asks for a separate model preflight review. that review is not a test result. GitHub executes any existing CI after publication. inspect the proposed patch and actual CI output on GitHub before merging.
 
@@ -76,7 +79,7 @@ Missing setup, unclear results, a passing test or a timeout produce an unproven 
 
 the worker checks up to three pages each of check runs and commit statuses on the current draft commit. it waits for all relevant checks to finish, up to one hour. incomplete results require human review. a generic exit code alone cannot trigger a patch. before pushing, it verifies that the same checks still fail. it reads up to three failed checks, including their output titles, summaries, text and up to five annotations each. a failing commit status can supply a description. the worker strips obvious credentials and sends at most 2,400 characters of diagnostics to the model as untrusted data. it never downloads Actions logs or runs customer code. check names are redacted before saving. raw diagnostics stay out of the run history.
 
-the worker replays the saved replacements against the original blobs to reconstruct the current draft. it validates the repair against those files, then checks the whole sequence against the original base and asks for another scope review. the original limits of 3 files, 12 replacements and 120 lines apply across all commits. each repair adds a commit to the same branch with the failed commit as its parent. the worker uses [GitHub updateRefs](https://docs.github.com/en/graphql/reference/git#updaterefs) with the expected old commit and never force-pushes. if the PR still shows the previous commit after a push, the worker checks the branch ref before treating it as a human change.
+the worker replays the saved replacements against the original blobs to reconstruct the current draft. it validates the repair against those files, then checks the whole sequence against the original base and asks for another scope review. the run's limits apply across all commits, 3 files, 12 replacements and 120 lines for a one-step fix. each repair adds a commit to the same branch with the failed commit as its parent. the worker uses [GitHub updateRefs](https://docs.github.com/en/graphql/reference/git#updaterefs) with the expected old commit and never force-pushes. if the PR still shows the previous commit after a push, the worker checks the branch ref before treating it as a human change.
 
 the run list and detail include `repairs`. each entry records the attempt number, failed head, check names, reason, status, proposed commit and creation time. a queued attempt can survive a restart. if the failures change before publication, the worker discards the proposal and waits for fresh results without charging an attempt. it allows two such refreshes per head. before pushing, it renews the lease and verifies ownership. if a push times out or the lease expires during publication, it checks whether the saved commit reached GitHub before reporting a successful push. an observed human takeover permanently disables repairs, even if the branch later returns to the saved commit.
 
