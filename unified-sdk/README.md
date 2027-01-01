@@ -12,14 +12,14 @@ A beautiful and customizable feedback component for React applications. Collect,
 - 💫 Smooth animations
 - 🎭 Elegant UI components
 
-## automatic setup (2.3.0)
+## automatic setup (2.4.0)
 
 install the SDK and add the feedback widget from your frontend directory.
 
 from your Vite or Next.js frontend directory:
 
 ```bash
-npx unified-sdk@2.3.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
+npx unified-sdk@2.4.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
 ```
 
 get project ID from your project's **Preview & code** panel. omit the flags to enter them interactively. the project ID is public widget configuration, not an owner authentication credential.
@@ -50,12 +50,14 @@ npm pack
 then run it against your frontend (use absolute paths):
 
 ```bash
-npm install /path/to/unified-sdk/unified-sdk-2.3.0.tgz
+npm install /path/to/unified-sdk/unified-sdk-2.4.0.tgz
 npx unified-sdk init --project YOUR_PROJECT_ID --dry-run
 npx unified-sdk init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
 ```
 
 this installs our SDK and writes the integration. it does not copy all widget source into your app like a shadcn registry does, widget updates come through the SDK dependency.
+
+the covering and report link checks run in a real browser with `npm run test:capture`.
 
 ## Installation
 
@@ -86,6 +88,40 @@ function App() {
 | ----------- | ----------------- | -------- | --------------------------------------------------- |
 | projectId   | string            | Yes      | Your project ID from Unified dashboard              |
 | theme | "auto" \| "project" \| "light" \| "dark" | No | Follows the host app by default |
+| appVersion | string \| number | No | Sent with the page details, so you know which release a report is about |
+| privateSelector | string | No | CSS selector for anything else to cover in screenshots |
+
+## page details, screenshots and report links
+
+both of these are off until you turn them on for the project, and the person sending feedback sees exactly what goes out before it does.
+
+```jsx
+<UnifiedFeedback
+  projectId="your-project-id"
+  apiUrl="https://YOUR_BACKEND_HOST"
+  appVersion="4.2.0"
+  privateSelector=".account-number, .customer-name"
+/>
+```
+
+**page details** adds the page address (no query string or hash), browser, system, window size, language, your `appVersion` and the last 5 errors. errors come from the window `error` and `unhandledrejection` events only - your console and `fetch` are never patched. emails, tokens and query strings are removed first, and a checkbox leaves all of it out.
+
+**screenshots** start only when someone presses "Add a screenshot". in Chrome, Edge and other Chromium desktop browsers they share the current tab, the widget hides itself, and these are covered before anyone sees the picture:
+
+- every input, textarea, select and contenteditable, plus custom controls with a form role
+- every iframe
+- custom elements without an open shadow root, since a form could be hiding in there
+- anything with `data-unified-private`, or matching `privateSelector`
+
+```html
+<p data-unified-private>anything in here is covered</p>
+```
+
+if the page keeps moving and the covers can't be lined up, there is no picture. Safari, Firefox, phones and widgets inside an iframe get a file picker instead, and nothing is covered automatically there, so you drag over the private bits yourself. pictures are webp or jpeg, at most 1920px and 1 MB.
+
+one gap to know about: a closed shadow root on a plain element like a `div` can't be detected from outside, and text drawn on a canvas isn't covered. put `data-unified-private` on those.
+
+**report links** show up after sending when your backend returns a `reportUrl`. the panel then stays open with "Follow your report" and a copy button until it's closed. older backends don't send any of this, and the widget works like it always did.
 
 ## Usage
 
