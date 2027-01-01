@@ -1,3 +1,4 @@
+const { accessFilter, roleOf } = require("../services/project-access");
 const { listChannels, selectedChannel } = require("../services/slack-client");
 const express = require("express");
 const { randomUUID } = require("node:crypto");
@@ -19,15 +20,19 @@ function publicSettings(project, email) {
 router.get("/:id", async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    const project = await Project.findOne({ _id: req.params.id, userId: req.user.id }).select("+slackWebhookEncrypted +slackBotTokenEncrypted").lean();
+    const project = await Project.findOne(accessFilter(req.user.id, req.params.id)).select("+slackWebhookEncrypted +slackBotTokenEncrypted").lean();
     if (!project) return res.status(404).json({ message: "Project not found" });
-    res.json(publicSettings(project, req.user.email));
+    const settings = publicSettings(project, req.user.email);
+    if (roleOf(project, req.user.id) !== "owner") return res.json({
+      slackConnected: settings.slackConnected, slack: { enabled: settings.slack.enabled }, email: { enabled: settings.email.enabled },
+    });
+    res.json(settings);
   } catch { res.status(500).json({ message: "Could not load integrations." }); }
 });
 router.get("/:id/slack/channels", async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    const project = await Project.findOne({ _id: req.params.id, userId: req.user.id }).select("+slackBotTokenEncrypted").lean();
+    const project = await Project.findOne(accessFilter(req.user.id, req.params.id, "own")).select("+slackBotTokenEncrypted").lean();
     if (!project) return res.status(404).json({ message: "Project not found" });
     if (!project.slackBotTokenEncrypted) return res.status(409).json({ message: "Reconnect Slack to grant channel access." });
     const cursor = req.query.cursor || "";
@@ -37,10 +42,13 @@ router.get("/:id/slack/channels", async (req, res) => {
 });
 router.post("/:id/slack/install", async (req, res) => {
   res.set("Cache-Control", "no-store");
-  if (!slackOAuth.configured()) return res.status(503).json({ message: "Slack installation is not configured on the server yet." });
   try {
+    if (!slackOAuth.configured()) {
+      if (!await Project.exists(accessFilter(req.user.id, req.params.id, "own"))) return res.status(404).json({ message: "Project not found" });
+      return res.status(503).json({ message: "Slack installation is not configured on the server yet." });
+    }
     const { state, url } = slackOAuth.authorization();
-    const project = await Project.findOneAndUpdate({ _id: req.params.id, userId: req.user.id }, { $set: { slackOAuthStateHash: slackOAuth.stateHash(state), slackOAuthStateUntil: new Date(Date.now() + 10 * 60 * 1000) } });
+    const project = await Project.findOneAndUpdate(accessFilter(req.user.id, req.params.id, "own"), { $set: { slackOAuthStateHash: slackOAuth.stateHash(state), slackOAuthStateUntil: new Date(Date.now() + 10 * 60 * 1000) } });
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.json({ url });
   } catch { res.status(500).json({ message: "Could not start Slack installation." }); }
@@ -51,7 +59,7 @@ router.put("/:id/:channel", async (req, res) => {
   try {
     const { enabled, cadence, webhook, channelId, disconnect = false } = req.body;
     if (typeof enabled !== "boolean" || !["hourly", "daily"].includes(cadence) || typeof disconnect !== "boolean") return res.status(400).json({ message: "Choose whether to enable delivery and an hourly or daily schedule." });
-    const owner = { _id: req.params.id, userId: req.user.id };
+    const owner = accessFilter(req.user.id, req.params.id, "own");
     const project = await Project.findOne(owner).select("+slackWebhookEncrypted +slackBotTokenEncrypted").lean();
     if (!project) return res.status(404).json({ message: "Project not found" });
     if (channel === "email" && enabled && !emailReady()) return res.status(503).json({ message: "Email delivery needs a configured SMTP or Resend transport on the server." });
@@ -84,7 +92,7 @@ router.post("/:id/:channel/test", async (req, res) => {
   if (!["slack", "email"].includes(channel)) return res.status(400).json({ message: "Choose Slack or email." });
   const prefix = `notifications.${channel}`;
   try {
-    const owner = { _id: req.params.id, userId: req.user.id };
+    const owner = accessFilter(req.user.id, req.params.id, "own");
     const existing = await Project.findOne(owner).select("+slackWebhookEncrypted +slackBotTokenEncrypted").lean();
     if (!existing) return res.status(404).json({ message: "Project not found" });
     if (channel === "slack" && !existing.slackWebhookEncrypted && !existing.slackBotTokenEncrypted) return res.status(400).json({ message: "Save a Slack connection first." });
@@ -94,7 +102,7 @@ router.post("/:id/:channel/test", async (req, res) => {
     await deliverDigest({ project, channel, count: 3, recipient: req.user.email, test: true, batchId: randomUUID(), summary: { tldr: "This is a sample digest. Your real digests will summarize new feedback for this project.", features: ["Review recurring requests", "Identify issues worth addressing"] } });
     res.json({ message: "Test digest sent. Check your destination." });
   } catch (error) {
-    if (error.deliveryRejected) await Project.updateOne({ _id: req.params.id, userId: req.user.id }, { $unset: { [`${prefix}.testAfter`]: 1 } }).catch(() => {});
+    if (error.deliveryRejected) await Project.updateOne(accessFilter(req.user.id, req.params.id, "own"), { $unset: { [`${prefix}.testAfter`]: 1 } }).catch(() => {});
     const safe = /^(Email|Slack) delivery (failed|is not configured)/.test(error.message);
     res.status(502).json({ message: safe ? error.message : "The test delivery could not be confirmed. Check the destination before trying again." });
   }

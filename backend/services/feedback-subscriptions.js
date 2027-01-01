@@ -2,8 +2,7 @@ const { reportUrl } = require("./reporter-link");
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
 const { deliverOnce, hasDeliveryAttempt } = require("./deliver-once");
-const { emailReady, emailTransport, emailFrom, sendSmtp } = require("./email-transport");
-const { createHash } = require("node:crypto");
+const { emailReady, sendEmail } = require("./email-transport");
 
 function validateSubscription(value) {
   if (value === undefined || value === null || value === "") return undefined;
@@ -23,9 +22,7 @@ async function sendUpdate({ recipient, project, note, batchId, url }, request = 
 async function sendText({ recipient, subject, text, batchId }, request = fetch) {
   if (!emailReady()) throw Object.assign(new Error("Email delivery is not configured."), { deliveryRejected: true });
   recipient = validateSubscription(recipient);
-  if (emailTransport() === "smtp") return sendSmtp({ recipient, subject, text, batchId });
-  const response = await request("https://api.resend.com/emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Idempotency-Key": createHash("sha256").update(batchId).digest("hex") }, body: JSON.stringify({ from: emailFrom(), to: [recipient], subject, text }), signal: AbortSignal.timeout(20000), redirect: "error" });
-  if (!response.ok) throw Object.assign(new Error("Email delivery failed."), { deliveryRejected: response.status < 500 });
+  return sendEmail({ recipient, subject, text, batchId }, request);
 }
 function canReply(project, response) {
   if (!project.shippingUpdatesEnabled) return false;

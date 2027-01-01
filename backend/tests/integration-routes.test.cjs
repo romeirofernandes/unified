@@ -17,7 +17,7 @@ const response = () => ({ statusCode: 200, set() {}, status(value) { this.status
 const request = (channel = "slack", body = {}) => ({ params: { id: "project", channel }, user: { id: "owner", email: "owner@example.com" }, body });
 
 test("integration settings enforce ownership and omit stored secrets", async () => {
-  const handlers = routes({ findOne: (filter) => { assert.equal(filter.userId, "owner"); return query({ slackWebhookEncrypted: "secret", notifications: { slack: { enabled: true, lockToken: "private" } } }); } });
+  const handlers = routes({ findOne: (filter) => { assert.equal(filter.$or[0].userId, "owner"); return query({ userId: "owner", slackWebhookEncrypted: "secret", notifications: { slack: { enabled: true, lockToken: "private" } } }); } });
   const res = response();
   await handlers.get("get /:id")(request(), res);
   assert.equal(res.data.slackConnected, true);
@@ -90,7 +90,7 @@ test("install links are project-owned and persist only a short-lived hashed stat
 });
 
 test("email save returns channel settings separately from the recipient address", async () => {
-  const handlers = routes({ findOne: () => query({ notifications: { email: { enabled: true, cadence: "hourly" } } }) });
+  const handlers = routes({ findOne: () => query({ userId: "owner", notifications: { email: { enabled: true, cadence: "hourly" } } }) });
   const res = response();
   await handlers.get("get /:id")(request(), res);
   assert.equal(res.data.email.enabled, true);

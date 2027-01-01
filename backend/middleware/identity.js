@@ -11,6 +11,7 @@ function createIdentity({ verify = verifyIdToken, active = assertActiveIdentity,
       if (!resuming) {
         const account = await active(req.auth, token);
         req.auth.email = account.email;
+        req.auth.email_verified = account.emailVerified === true;
         req.auth.name = account.displayName;
         req.auth.picture = account.photoUrl;
       }

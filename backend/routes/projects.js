@@ -1,3 +1,4 @@
+const { accessFilter, listFilter, roleOf } = require("../services/project-access");
 const express = require("express");
 const router = express.Router();
 const Project = require("../models/Project");
@@ -82,7 +83,17 @@ router.use((error, req, res, next) => {
   next(error);
 });
 
-// Create project
+function projectFor(project, userId) {
+  const { members = [], notifications, ...data } = project.toObject ? project.toObject() : project;
+  const role = roleOf(project, userId);
+  if (role !== "owner") {
+    delete data.slackChannelId;
+    delete data.slackChannel;
+    delete data.slackWorkspace;
+  }
+  return { ...data, role, memberCount: members.length + 1 };
+}
+
 router.post("/", async (req, res) => {
   try {
     const { name, description, fields, theme } = req.body;
@@ -102,7 +113,7 @@ router.post("/", async (req, res) => {
       userId,
     });
 
-    res.status(201).json(project);
+    res.status(201).json(projectFor(project, req.user.id));
   } catch (error) {
     res.status(error.status || 500).json({
       message: error.status ? error.message : "Error creating project",
@@ -114,7 +125,7 @@ router.post("/", async (req, res) => {
 router.get("/", async (req, res) => {
   try {
     const userId = req.user.id;
-    const projects = await Project.find({ userId }).lean();
+    const projects = await Project.find(listFilter(userId)).lean();
     const counts = projects.length
       ? await Feedback.aggregate([
           {
@@ -130,14 +141,14 @@ router.get("/", async (req, res) => {
     );
     res.json(
       projects.map((project) => ({
-        ...project,
+        ...projectFor(project, userId),
         feedbackCount: countByProject.get(String(project._id)) || 0,
       })),
     );
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error fetching projects", error: error.message });
+      .json({ message: "Error fetching projects" });
   }
 });
 
@@ -145,7 +156,7 @@ router.get("/", async (req, res) => {
 router.get("/:id/submission-key", async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    const project = await Project.findOne({ _id: req.params.id, userId: req.user.id }).select("+submissionKeyEncrypted +submissionKeyHash");
+    const project = await Project.findOne(accessFilter(req.user.id, req.params.id, "own")).select("+submissionKeyEncrypted +submissionKeyHash");
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.json({ key: project.submissionKeyEncrypted ? require("../services/secret-storage").decrypt(project.submissionKeyEncrypted) : "", legacy: !!project.submissionKeyHash && !project.submissionKeyEncrypted });
   } catch { res.status(500).json({ message: "Could not retrieve submission key." }); }
@@ -154,7 +165,7 @@ router.post("/:id/submission-key", async (req, res) => {
   try {
     const { randomBytes, createHash } = require("node:crypto");
     const key = `uf_${randomBytes(32).toString("hex")}`;
-    const project = await Project.findOneAndUpdate({ _id: req.params.id, userId: req.user.id }, { $set: { submissionKeyHash: createHash("sha256").update(key).digest("hex"), submissionKeyEncrypted: require("../services/secret-storage").encrypt(key) } }, { new: true });
+    const project = await Project.findOneAndUpdate(accessFilter(req.user.id, req.params.id, "own"), { $set: { submissionKeyHash: createHash("sha256").update(key).digest("hex"), submissionKeyEncrypted: require("../services/secret-storage").encrypt(key) } }, { new: true });
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.set("Cache-Control", "no-store");
     res.json({ key });
@@ -162,7 +173,7 @@ router.post("/:id/submission-key", async (req, res) => {
 });
 router.delete("/:id/submission-key", async (req, res) => {
   try {
-    const project = await Project.findOneAndUpdate({ _id: req.params.id, userId: req.user.id }, { $unset: { submissionKeyHash: 1, submissionKeyEncrypted: 1 } });
+    const project = await Project.findOneAndUpdate(accessFilter(req.user.id, req.params.id, "own"), { $unset: { submissionKeyHash: 1, submissionKeyEncrypted: 1 } });
     if (!project) return res.status(404).json({ message: "Project not found" });
     res.json({ message: "Submission key revoked." });
   } catch { res.status(500).json({ message: "Could not revoke submission key." }); }
@@ -172,18 +183,15 @@ router.delete("/:id/submission-key", async (req, res) => {
 router.get("/:id", async (req, res) => {
   try {
     res.header("Content-Type", "application/json");
-    const project = await Project.findOne({
-      _id: req.params.id,
-      userId: req.user.id,
-    });
+    const project = await Project.findOne(accessFilter(req.user.id, req.params.id));
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
     }
-    res.json(project);
+    res.json(projectFor(project, req.user.id));
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error fetching project", error: error.message });
+      .json({ message: "Error fetching project" });
   }
 });
 
@@ -194,8 +202,14 @@ router.put("/:id", async (req, res) => {
     if (req.body.shippingUpdatesEnabled !== undefined && typeof req.body.shippingUpdatesEnabled !== "boolean") return res.status(400).json({ message: "Shipping updates must be enabled or disabled." });
     validateFields(fields);
     const appearance = validateAppearance(req.body.appearance);
+    const filter = accessFilter(req.user.id, req.params.id, "edit");
+    // Form saves include the current email setting even when it was not changed.
+    if (req.body.shippingUpdatesEnabled !== undefined) {
+      const unchanged = req.body.shippingUpdatesEnabled ? true : { $ne: true };
+      filter.$and = [{ $or: [{ userId: req.user.id }, { shippingUpdatesEnabled: unchanged }] }];
+    }
     const project = await Project.findOneAndUpdate(
-      { _id: req.params.id, userId: req.user.id },
+      filter,
       {
         name,
         description,
@@ -208,7 +222,7 @@ router.put("/:id", async (req, res) => {
       { new: true, runValidators: true },
     );
     if (!project) return res.status(404).json({ message: "Project not found" });
-    res.json(project);
+    res.json(projectFor(project, req.user.id));
   } catch (error) {
     res.status(error.status || 500).json({
       message: error.status ? error.message : "Error updating project",
@@ -219,13 +233,13 @@ router.put("/:id", async (req, res) => {
 // Delete project
 router.delete("/:id", async (req, res) => {
   try {
-    const deleted = await lifecycle.deleteProject({ _id: req.params.id, userId: req.user.id });
+    const deleted = await lifecycle.deleteProject(accessFilter(req.user.id, req.params.id, "own"));
     if (!deleted) return res.status(404).json({ message: "Project not found" });
     res.json({ message: "Project deleted successfully" });
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error deleting project", error: error.message });
+      .json({ message: "Error deleting project" });
   }
 });
 

@@ -670,3 +670,21 @@ test("generic exit-code evidence never reaches the repair model", async () => {
   assert.equal(answers.length, 2);
   assert.match((await Run.findById(run._id)).message, /no usable failure details/);
 });
+
+test("an editor can queue work on the owner's connection without gaining access to other repositories", async () => {
+  const editor = new mongoose.Types.ObjectId();
+  await Project.updateOne({ _id: project._id }, { $push: { members: { userId: editor, role: "editor" } } });
+  const path = `/pr/${project.id}`;
+  const result = await api(path + "/runs", { issueId: issue.id, acceptance: "Change the editor save label to Save changes." }, String(editor));
+  assert.equal(result.status, 202);
+  answers = [{ suitable: true, category: "ui_copy", reason: "Change one label.", plan: ["Replace the label."] }];
+  await workflow.processRun(result.data._id, dependencies);
+  const run = await Run.findById(result.data._id);
+  assert.equal(String(run.userId), String(owner));
+  assert.equal(run.status, "queued_fix");
+  const detail = path + "/runs/" + run.id;
+  assert.equal((await api(detail, null, String(editor))).status, 200);
+  await Project.updateOne({ _id: project._id }, { $pull: { members: { userId: editor } } });
+  assert.equal((await api(detail, null, String(editor))).status, 404);
+  assert.equal((await api(detail + "/cancel", {}, String(editor))).status, 404);
+});

@@ -1,3 +1,4 @@
+const { accessFilter } = require("../services/project-access");
 const express = require("express");
 const Connection = require("../models/PullRequestConnection");
 const Project = require("../models/Project");
@@ -40,12 +41,12 @@ function createRouter(overrides = {}) {
         return back("denied", connection.projectId);
       }
       if (typeof req.query.code !== "string" || req.query.code.length > 2000 || !req.query.code) throw new Error("Invalid code");
-      if (!await d.Project.exists({ _id: connection.projectId, userId: connection.userId }) || await d.Run.exists({ projectId: connection.projectId, active: true })) throw new Error("Project unavailable");
+      if (!await d.Project.exists(accessFilter(connection.userId, connection.projectId, "own")) || await d.Run.exists({ projectId: connection.projectId, active: true })) throw new Error("Project unavailable");
       const repository = await d.github.exchange(req.query.code, connection.pendingRepository);
       if (Array.isArray(repository.repositories)) {
         await d.Access.init();
         await mongoose.connection.transaction(async session => {
-          const project = await d.Project.findOneAndUpdate({ _id: connection.projectId, userId: connection.userId }, { $inc: { writeVersion: 1 } }, { session });
+          const project = await d.Project.findOneAndUpdate(accessFilter(connection.userId, connection.projectId, "own"), { $inc: { writeVersion: 1 } }, { session });
           if (!project) throw new Error("Project removed during authorization");
           const updated = await d.Connection.updateOne({ _id: connection._id, returnStateHash: hash }, { $set: { returnStateResult: "repositories" }, $unset: { pendingRepository: 1, pendingCheck: 1 } }, { session });
           if (!updated.matchedCount) throw new Error("Authorization superseded");
