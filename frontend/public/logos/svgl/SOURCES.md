@@ -13,3 +13,4 @@ Downloaded from [SVGL](https://svgl.app/). Logos belong to their respective owne
 - https://svgl.app/library/nodejs.svg
 - https://svgl.app/library/github_light.svg
 - https://svgl.app/library/github_dark.svg
+- https://svgl.app/library/discord.svg
