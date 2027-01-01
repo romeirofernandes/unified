@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import Brand from "@/components/shared/Brand";
 import ThemeToggle from "@/components/landing/ThemeToggle";
 import FallbackAvatar from "@/components/fallback-avatar";
+import { SharedLayoutBg } from "@/components/ui/shared-layout-bg";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 const navigation = [
@@ -64,7 +65,7 @@ function NavigationLink({ path, label, icon, collapsed }) {
       aria-current={active ? "page" : undefined}
       aria-label={collapsed ? label : undefined}
       onClick={() => setOpenMobile(false)}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-popover font-medium text-foreground shadow-(--shadow-control)" : "text-muted-foreground hover:bg-hover hover:text-foreground active:bg-active"}`}
+      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-popover font-medium text-foreground shadow-(--shadow-control)" : "text-muted-foreground hover:text-foreground active:bg-active"}`}
     >
       <HugeiconsIcon icon={icon} size={18} strokeWidth={1.6} aria-hidden="true" className={`shrink-0 ${active ? "text-fluid-accent" : ""}`} />
       {!collapsed && <span className="truncate">{label}</span>}
@@ -75,11 +76,11 @@ function NavigationLink({ path, label, icon, collapsed }) {
 
 function WorkspaceNavigation({ collapsed }) {
   const group = (items) => (
-    <ul className="space-y-0.5">
+    <SharedLayoutBg as="ul" inset={0} pillClassName="rounded-lg bg-hover" className="gap-0.5">
       {items.map((item) => (
         <li key={item.path}><NavigationLink {...item} collapsed={collapsed} /></li>
       ))}
-    </ul>
+    </SharedLayoutBg>
   );
   return (
     <nav aria-label="Workspace" className="flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto overscroll-contain p-2">
@@ -171,7 +172,7 @@ export default function DashboardLayout({ children }) {
   return (
     <SidebarProvider
       width="232px"
-      className={`${bounded ? "h-dvh overflow-hidden" : "min-h-svh"} bg-background text-foreground`}
+      className={`workspace ${bounded ? "h-dvh overflow-hidden" : "min-h-svh"} bg-background text-foreground`}
     >
       <a
         href="#workspace-content"
@@ -184,7 +185,7 @@ export default function DashboardLayout({ children }) {
         <Background
           className="relative isolate flex min-h-0 w-full flex-1 flex-col [&>canvas]:-z-10 [&>canvas]:opacity-45 dark:[&>canvas]:opacity-40"
           style={{ overflow: "visible" }}
-          {...(background === "glyph" ? { viewport: true, fontSize: 12, glowColor: "#ff7a45", shapeColor: "#ff7a45" } : {})}
+          {...(background === "glyph" ? { viewport: true, fontSize: 12 } : {})}
         >
           {background === "cursor" && reducedMotion === false && (
             <PixelTrail
@@ -202,9 +203,9 @@ export default function DashboardLayout({ children }) {
               style={{ position: "absolute", inset: 0, zIndex: -1 }}
             />
           )}
-          <SidebarInsetTopbar className="sticky top-0 z-20 h-14 border-b border-border bg-background px-3 sm:px-4">
+          <SidebarInsetTopbar className="workspace-gutter sticky top-0 z-20 h-14 border-b border-border bg-background [&>button:first-child]:-ms-3">
             <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-              <ol className="flex min-w-0 items-center gap-2 text-sm">
+              <ol className="flex min-w-0 items-center gap-2 text-[15px]">
                 {projectId && (
                   <>
                     <li className="shrink-0">
@@ -218,17 +219,17 @@ export default function DashboardLayout({ children }) {
                     <li aria-hidden="true" className="text-muted-foreground/60">/</li>
                   </>
                 )}
-                <li aria-current="page" className="flex min-w-0 text-foreground">
+                <li aria-current="page" className="flex min-w-0 font-medium text-foreground">
                   {projectId ? <ProjectCrumb projectId={projectId} /> : title}
                 </li>
               </ol>
             </nav>
-            <ThemeToggle compact />
+            <div className="-me-[11px]"><ThemeToggle compact /></div>
           </SidebarInsetTopbar>
           <div
             id="workspace-content"
             tabIndex={-1}
-            className={`mx-auto w-full max-w-[1280px] px-4 py-6 outline-none sm:px-8 sm:py-8 ${bounded ? "flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col gap-6 overflow-hidden" : "space-y-6"}`}
+            className={`workspace-gutter w-full py-5 outline-none sm:py-6 ${bounded ? "flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col gap-5 overflow-hidden" : "space-y-6"}`}
           >
             {children}
           </div>

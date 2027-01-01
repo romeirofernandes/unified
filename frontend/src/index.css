@@ -648,6 +648,27 @@ button {
   [data-slot="sidebar"] { display: none !important; width: 0 !important; transition: none !important; }
 }
 
+/* Inside the dashboard the page is a quiet gray and the cards sit on top of it. */
+.workspace {
+  --background: #f7f7f7;
+  --panel: rgb(0 0 0 / 2.5%);
+  --sidebar: #f7f7f7;
+}
+.dark .workspace {
+  --background: #0c0c0c;
+  --card: #171717;
+  --popover: #1f1f1f;
+  --panel: rgb(255 255 255 / 2.5%);
+  --sidebar: #0c0c0c;
+}
+/* The top bar and the page share one gutter, so their edges always line up. */
+.workspace-gutter {
+  padding-inline: max(1rem, calc((100% - 1600px) / 2));
+}
+@media (min-width: 640px) {
+  .workspace-gutter { padding-inline: max(2rem, calc((100% - 1600px) / 2)); }
+}
+
 /* The page frame: dotted rails, dotted rules, and a light hatch behind the drawings. */
 .rails {
   --dot: radial-gradient(circle, var(--rail) 0.8px, transparent 1px);

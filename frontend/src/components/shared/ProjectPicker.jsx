@@ -4,7 +4,7 @@ import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/u
 
 export default function ProjectPicker({ projects, value, onChange, className, triggerClassName = "" }) {
   const id = useId();
-  return <div className={cn("w-full min-w-0 sm:w-56", className)}>
+  return <div data-project-picker="" className={cn("w-full min-w-0 sm:w-56", className)}>
     <span id={id} className="sr-only">Project</span>
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger aria-labelledby={id} className={cn("h-10 w-full rounded-lg bg-card", triggerClassName)} />
@@ -15,5 +15,5 @@ export default function ProjectPicker({ projects, value, onChange, className, tr
 
 // Holds the picker's place while projects load.
 export function PickerSpace() {
-  return <div aria-hidden="true" className="h-10 w-full sm:w-56" />;
+  return <div data-project-picker="" aria-hidden="true" className="h-10 w-full sm:w-56" />;
 }
