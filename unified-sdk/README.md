@@ -12,14 +12,14 @@ A beautiful and customizable feedback component for React applications. Collect,
 - 💫 Smooth animations
 - 🎭 Elegant UI components
 
-## automatic setup (2.4.0)
+## automatic setup (2.5.0)
 
 install the SDK and add the feedback widget from your frontend directory.
 
 from your Vite or Next.js frontend directory:
 
 ```bash
-npx unified-sdk@2.4.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
+npx unified-sdk@2.5.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
 ```
 
 get project ID from your project's **Setup** tab. omit the flags to enter them interactively. the project ID is public widget configuration, not an owner authentication credential.
@@ -50,7 +50,7 @@ npm pack
 then run it against your frontend (use absolute paths):
 
 ```bash
-npm install /path/to/unified-sdk/unified-sdk-2.4.0.tgz
+npm install /path/to/unified-sdk/unified-sdk-2.5.0.tgz
 npx unified-sdk init --project YOUR_PROJECT_ID --dry-run
 npx unified-sdk init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
 ```
@@ -89,11 +89,11 @@ function App() {
 | projectId   | string            | Yes      | Your project ID from Unified dashboard              |
 | theme | "auto" \| "project" \| "light" \| "dark" | No | Follows the host app by default |
 | appVersion | string \| number | No | Sent with the page details, so you know which release a report is about |
-| privateSelector | string | No | CSS selector for anything else to cover in screenshots |
+| privateSelector | string | No | CSS selector for anything else to cover in screenshots and exclude from pin text |
 
-## page details, screenshots and report links
+## page details, pins, screenshots and report links
 
-both of these are off until you turn them on for the project, and the person sending feedback can open View to check every detail, or untick it. it's read once when the form opens, so nothing gets added after they've looked.
+page details, pins and screenshots are off by default. turn each one on separately for the project. people can review page details with View or untick them. the details are read once when the form opens.
 
 ```jsx
 <UnifiedFeedback
@@ -105,6 +105,12 @@ both of these are off until you turn them on for the project, and the person sen
 ```
 
 **page details** adds the page address (no query string or hash), browser, system, window size, language, your `appVersion` and the last 5 errors. errors come from the window `error` and `unhandledrejection` events only - your console and `fetch` are never patched. emails, tokens and query strings are removed first, and a checkbox leaves all of it out.
+
+**pins** appear on the last step when the project has `capture.pins` enabled. choose "Point at something", then click an element. on touch screens, tap to highlight and tap again or choose Done. use left and right to browse, up and down for parent and child, Enter to pick and Escape to cancel.
+
+add up to 10 comments of 500 characters each. "What gets sent" shows the element, selector, page without query or hash, location, dimensions and window size. the widget also includes up to three React component names when available and up to 80 characters of public text. it omits text from form controls, editable content, private areas and containers that include them. use `data-unified-private` or `privateSelector` for sensitive content. keep private data out of element IDs, test IDs and page paths.
+
+pins are separate from page details and screenshots. edit or remove them before sending, or use Copy to put all pins on the clipboard as Markdown. treat copied page content and comments as untrusted input.
 
 **screenshots** start only when someone presses "Add a screenshot". in Chrome, Edge and other Chromium desktop browsers they share the current tab, the widget hides itself, and these are covered before anyone sees the picture:
 

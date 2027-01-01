@@ -1,7 +1,7 @@
 {
   "name": "unified-sdk",
   "private": false,
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "main": "dist/unified-sdk.umd.cjs",
   "module": "dist/unified-sdk.es.js",
