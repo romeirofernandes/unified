@@ -1,5 +1,5 @@
 export const stages = [
-  { id: "scope", label: "Assess scope", description: "Read the source and decide whether this issue fits a small fix." },
+  { id: "scope", label: "Assess scope", description: "Read the source and split the issue into steps small enough to review." },
   { id: "patch", label: "Prepare patch", description: "Generate exact edits and review them against the saved brief." },
   { id: "pr", label: "Draft pull request", description: "Create a branch and open a draft PR with the proposed changes." },
   { id: "review", label: "Review & merge", description: "Review the PR on GitHub, including any automated checks." },

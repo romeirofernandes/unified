@@ -4,6 +4,7 @@ import RepositoryConnection from "@/components/pull-requests/RepositoryConnectio
 import ExecutionTrace from "@/components/pull-requests/ExecutionTrace";
 import FilePill from "@/components/pull-requests/FilePill";
 import FixPipeline from "@/components/pull-requests/FixPipeline";
+import RunSteps from "@/components/pull-requests/RunSteps";
 import RunEvidence from "@/components/pull-requests/RunEvidence";
 import RepairAttempts from "@/components/pull-requests/RepairAttempts";
 import PageHeader from "@/components/shared/PageHeader";
@@ -73,6 +74,7 @@ function RunDetail({ runId, projectId, uid, canEdit, refreshList }) {
   return <section aria-label="Selected run" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:px-6"><div className="min-w-0"><h2 className="break-words text-base font-semibold">{run.issue.title}</h2><p role="status" className="mt-1 text-xs text-muted-foreground">{runLabels[status] || status}</p></div><div className="flex gap-2">{run.prUrl && <Button asChild variant="secondary"><a href={run.prUrl} target="_blank" rel="noreferrer">PR #{run.prNumber}</a></Button>}</div></header>
     <FixPipeline run={run} selectedStage={stage.id} onSelect={id => { setSelected(id); setDetailOpen(true); }} />
+    <RunSteps steps={run.steps} repository={run.repository} />
     <RunEvidence evidence={run.evidence} />
     <RepairAttempts repairs={run.repairs} repository={run.repository} />
     {activeStatuses.includes(status) && !detailOpen && <div className="border-t border-border bg-card p-5 sm:p-6"><ExecutionTrace key={current.id} embedded defaultExpanded={false} events={stageEvents(run, current.id)} state={current.state} run={run} stageId={current.id} live={live} /></div>}
@@ -141,5 +143,5 @@ export default function PullRequests() {
   const [params, setParams] = useSearchParams();
   const projects = data || [];
   const project = projects.find(item => item._id === params.get("project")) || projects[0];
-  return <><PageHeader title="Pull requests" description="Turn a small feedback issue into a draft you can review." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={value => setParams({ project: value })} />} />{loading ? <LoadingState variant="pull-requests" /> : error ? <LoadError onRetry={reload}>{error}</LoadError> : !project ? <EmptyState title="Create a project first" description="Connect a repository once your project has feedback to work on." /> : <ProjectPullRequests key={project._id} project={project} uid={user?.uid} params={params} setParams={setParams} />}</>;
+  return <><PageHeader title="Pull requests" description="Turn an issue into a draft pull request you can review." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={value => setParams({ project: value })} />} />{loading ? <LoadingState variant="pull-requests" /> : error ? <LoadError onRetry={reload}>{error}</LoadError> : !project ? <EmptyState title="Create a project first" description="Connect a repository once your project has feedback to work on." /> : <ProjectPullRequests key={project._id} project={project} uid={user?.uid} params={params} setParams={setParams} />}</>;
 }
