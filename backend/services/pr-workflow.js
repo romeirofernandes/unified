@@ -182,8 +182,15 @@ async function generateSteps(run, d, api, filter, files, trace) {
     earlier.push({ title: step.title, summary: step.reason.slice(0, 200) });
   }
   const updated = applyPatch(files, patch, budget);
-  const review = run.size === "large" ? await reviewCombined(run, d, files, patch, earlier)
-    : { approved: true, reason: run.steps[0].reason };
+  let review = { approved: true, reason: run.steps[0].reason };
+  if (run.size === "large") {
+    if (run.review?.approved && run.patch?.length === patch.length) review = run.review;
+    else {
+      review = await reviewCombined(run, d, files, patch, earlier);
+      const saved = await d.Run.updateOne(filter, { $set: { review } });
+      if (!saved.matchedCount) throw fail("Worker lease lost.");
+    }
+  }
   return { updated, patch, review };
 }
 
@@ -228,8 +235,9 @@ async function fixRun(run, d, filter) {
   const trace = (message, detail) => event(d, filter, "generating", message, {}, "patch", detail);
   const files = await loadFiles(run, d, api, trace);
   const { patch, review } = await generateSteps(run, d, api, filter, files, trace);
-  if (run.requiredCheck && run.testLocation) await event(d, filter, "generating", "Writing one regression test.", { "evidence.test": { status: "writing" } });
-  const { content, lines, ...test } = await proof.prepareTest(run, d, api, files, patch, system);
+  if (run.requiredCheck && run.testLocation && !run.steps?.[0]?.commitSha) await event(d, filter, "generating", "Writing one regression test.", { "evidence.test": { status: "writing" } });
+  const { content, lines, ...test } = run.steps?.[0]?.commitSha && run.evidence?.test?.status === "unproven"
+    ? run.evidence.test : await proof.prepareTest(run, d, api, files, patch, system);
   const project = await liveProject(run, d);
   await checkBase(run, d, api);
   run.evidence = { test, reports: await reportsFor(run, project) };
@@ -253,7 +261,9 @@ async function fixRun(run, d, filter) {
     const staged = await event(d, owned(), "publishing", test.reason, {
       branch: run.branch, headSha: commit.sha, proof: { tree: commit.tree, lines, testSha: commit.sha }, publishedAt: new Date(),
     });
-    if (!staged.matchedCount || !await d.Run.exists(owned())) return;
+    if (!staged.matchedCount) return;
+    await checkBase(run, d, api);
+    if (!await d.Run.exists(owned())) return;
     await api("/git/refs", { method: "POST", body: { ref: `refs/heads/${run.branch}`, sha: commit.sha } });
     await event(d, owned(), "awaiting_checks", test.reason, { active: false, leaseUntil: null, nextCheckAt: new Date() });
     return;
