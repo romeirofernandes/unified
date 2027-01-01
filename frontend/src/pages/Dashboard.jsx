@@ -1,6 +1,5 @@
 import { forgetResource } from "@/lib/resource-cache";
 import { useState } from "react";
-import ProjectPreview from "@/components/dashboard/ProjectPreview";
 import ProjectModal from "@/components/dashboard/ProjectModal";
 import ProjectCard from "@/components/dashboard/ProjectCard";
 import PageHeader from "@/components/shared/PageHeader";
@@ -21,7 +20,8 @@ export default function Dashboard() {
     "/projects",
     user?.uid,
   );
-  const [previewing, setPreviewing] = useState(null);
+  // The cards still work without this, so its errors stay quiet.
+  const { data: overview } = useApiResource("/insights/overview", user?.uid);
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
   const [creationKey, setCreationKey] = useState(0);
@@ -107,7 +107,7 @@ export default function Dashboard() {
               <ProjectCard
                 key={project._id}
                 project={project}
-                onPreview={setPreviewing}
+                stats={overview?.projects?.[project._id]}
                 onEdit={(project) => {
                   setEditing(project);
                   setCreationKey((previous) => previous + 1);
@@ -130,7 +130,6 @@ export default function Dashboard() {
           />
         ))
       )}
-      {previewing && <ProjectPreview isOpen project={previewing} onClose={() => setPreviewing(null)} />}
       <ProjectModal
         key={creationKey}
         isOpen={creating}
