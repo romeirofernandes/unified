@@ -128,6 +128,6 @@ module.exports = function outbound(router, publicSettings) {
       return true;
     });
     if (!queued) return limited(res);
-    res.json({ message: "Test webhook queued." });
+    res.json({ message: "Test on its way. It can take a few seconds." });
   }));
 };

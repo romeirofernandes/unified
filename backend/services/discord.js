@@ -7,9 +7,11 @@ function validateDiscordWebhook(value) {
   return value;
 }
 
+// Escaping the link would break it, so only the text before it is escaped.
 function discordPayload(text) {
-  const content = redact(text).replace(/[\\`*_~|>[\]()<#\-+.!]/g, "\\$&");
-  return { content: content.slice(0, 2000).replace(/[\ud800-\udbff]$/, ""), allowed_mentions: { parse: [] }, flags: 4 };
+  const [, body, link = ""] = redact(text).match(/^([\s\S]*?)(\n\nView responses: https?:\/\/\S+)?$/);
+  const content = body.replace(/[\\`*_~|>[\]()<#\-+.!]/g, "\\$&").slice(0, 2000 - link.length).replace(/(?:[\ud800-\udbff]|(?<!\\)(?:\\\\)*\\)$/, "");
+  return { content: content + link, allowed_mentions: { parse: [] }, flags: 4 };
 }
 
 module.exports = { validateDiscordWebhook, discordPayload };

@@ -36,7 +36,7 @@ router.get("/:id", async (req, res) => {
     if (!project) return res.status(404).json({ message: "Project not found" });
     const settings = publicSettings(project, req.user.email);
     if (roleOf(project, req.user.id) !== "owner") return res.json({
-      slackConnected: settings.slackConnected, slack: { enabled: settings.slack.enabled }, email: { enabled: settings.email.enabled },
+      slackConnected: settings.slackConnected, slack: { enabled: settings.slack.enabled }, email: { enabled: settings.email.enabled }, discord: { enabled: settings.discord.enabled },
     });
     res.json(settings);
   } catch { res.status(500).json({ message: "Could not load integrations." }); }

@@ -199,3 +199,11 @@ test("weekly recap mail includes escaped HTML and plain text for the owner", asy
     });
   } finally { delete process.env.RESEND_API_KEY; delete process.env.DIGEST_EMAIL_FROM; }
 });
+
+test("Discord keeps the response link usable on hosts with dots and dashes", () => {
+  const { discordPayload } = require("../services/discord");
+  const link = "View responses: https://feedback-app.example.com/project/1/feedbacks";
+  assert.equal(discordPayload(`a.b [x](y)\n\n${link}`).content, `a\\.b \\[x\\]\\(y\\)\n\n${link}`);
+  const long = discordPayload(`${"a.".repeat(3000)}\n\n${link}`).content;
+  assert.ok(long.length <= 2000 && long.endsWith(link));
+});
