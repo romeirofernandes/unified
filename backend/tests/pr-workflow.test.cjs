@@ -400,10 +400,10 @@ test("repairs cannot bypass cumulative line limits or the preflight review", asy
     pull = null;
     const run = await failingDraft();
     await workflow.syncRun(run._id, dependencies);
-    answers = review ? [repairAnswers()[0], { approved: false, reason: "Rejected" }] : repairAnswers("Save changes", "x\n".repeat(118));
+    answers = review ? Array(3).fill([repairAnswers()[0], { approved: false, reason: "Rejected" }]).flat() : repairAnswers("Save changes", "x\n".repeat(198));
     await workflow.processRepair(run._id, dependencies);
     const saved = await Run.findById(run._id);
-    assert.match(saved.message, review ? /scope review/ : /120-line/);
+    assert.match(saved.message, review ? /scope review/ : /200-line/);
     assert.equal(saved.repairs[0].status, "stopped");
     assert.equal(saved.patch.length, 1);
     await Run.deleteOne({ _id: run._id });
@@ -874,7 +874,7 @@ test("test paths and budgets stay inside the same boundary as the fix", () => {
   for (const path of ["backend/Button.test.tsx", ".github/test.spec.js", "src/Button.jsx", "auth/Button.spec.jsx"])
     assert.equal(testLocation([{ ...sample, path }], "123"), undefined);
   const edit = { path: "src/Button.tsx", before: "old", after: "new" };
-  assert.throws(() => checkBudget([edit], 119));
+  assert.throws(() => checkBudget([edit], 199));
   assert.throws(() => checkBudget([edit, { ...edit, path: "a" }, { ...edit, path: "b" }], 1));
   assert.throws(() => checkBudget(Array(12).fill(edit), 1));
 });

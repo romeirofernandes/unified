@@ -32,7 +32,7 @@ const schema = new mongoose.Schema({
   assessment: { suitable: Boolean, category: String, reason: String, plan: [String] },
   size: { type: String, enum: ["small", "large"] },
   steps: { type: [{ _id: false, title: String, files: [String], status: String, reason: String, commitSha: String }], default: undefined },
-  progress: { type: [{ _id: false, changes: [String], end: Number, tree: String, parent: String }], select: false, default: undefined },
+  progress: { type: [{ _id: false, changes: [String], end: Number, tree: String, parent: String, tries: Number, problem: String, note: String }], select: false, default: undefined },
   resumeAt: { type: Date, select: false },
   review: { approved: Boolean, reason: String },
   files: [{ _id: false, path: String, sha: String, size: Number, newFile: Boolean }],

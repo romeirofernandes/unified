@@ -1,5 +1,6 @@
 const { words, hints } = require("./pr-ranking");
 const { fail } = require("./pr-policy");
+const { contextBytes } = require("./groq-client");
 const { modelText } = require("./pr-evidence");
 const schemas = require("./pr-ai-schemas");
 
@@ -41,22 +42,23 @@ function excerpt(file, query, limit) {
   return { path: file.path, excerpts };
 }
 
-function fitRequest(options, model, pins) {
+function fitRequest(options, model, pins, scale = 1) {
   const input = JSON.parse(options.messages[1].content);
   input.issue = { title: modelText(input.issue.title, 2000), description: modelText(input.issue.description, 4000) };
   input.acceptance = modelText(input.acceptance, 4000);
   if (pins?.length) input.pins = pins;
-  const budget = model === "qwen/qwen3.8-27b" ? 36000 - options.maxTokens * 3 : 22000;
+  const budget = Math.floor(scale * (contextBytes() ? contextBytes() - options.maxTokens * 3 : model === "qwen/qwen3.8-27b" ? 36000 - options.maxTokens * 3 : 22000));
   const fits = () => {
     options.messages[1].content = JSON.stringify(input);
     return Buffer.byteLength(JSON.stringify(options.messages)) <= budget;
   };
   if (fits()) return;
+  while (input.otherPaths?.length > 15) { input.otherPaths = input.otherPaths.slice(0, -10); if (fits()) return; }
   if (options.schema === schemas.selection) {
     while (input.files.length > 1) { input.files.pop(); if (fits()) return; }
   } else if (input.files?.length) {
     const files = input.files;
-    const query = hints({ ...input, issue: { ...input.issue, title: [input.issue.title, input.step?.title, input.untrustedDiagnostics].join(" ") } });
+    const query = hints({ ...input, issue: { ...input.issue, title: [input.issue.title, input.step?.title, input.step?.note, input.problem, input.untrustedDiagnostics].join(" ") } });
     input.files = [];
     if (!fits()) throw Object.assign(fail("Split this change into smaller reviews."), { code: "context_limit" });
     const available = budget - Buffer.byteLength(JSON.stringify(options.messages));

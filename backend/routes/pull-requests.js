@@ -133,7 +133,9 @@ function createRouter(overrides = {}) {
     if (!issue || fingerprint(issue) !== run.issue.fingerprint) throw fail("The issue changed. Start a fresh assessment.", 409);
     if (await d.Run.exists({ ...owner(req), issueId: issue._id, _id: { $ne: run._id }, branch: { $exists: true }, status: { $nin: ["closed", "shipped", "cancelled"] } })) throw fail("Another run already has a branch for this issue.", 409);
     await consumeLimit(`pr-retry:${req.user.id}`, 6);
-    if (run.size === "large" && run.steps?.length) {
+    // A plan whose correction was also turned down needs a new plan, not the same review again.
+    const spent = run.steps?.at(-1)?.title === workflow.finalStep && run.steps.every(step => step.status === "complete");
+    if (run.size === "large" && run.steps?.length && !spent) {
       await mongoose.connection.transaction(async session => {
         const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: "failed", active: false, branch: { $exists: false }, updatedAt: run.updatedAt }, {
           $set: { status: "queued_fix", active: true, failedStage: "", message: "Resuming the saved plan.", workbenchManaged: issue.status === "todo", workbenchPreviousStatus: issue.status },
