@@ -28,6 +28,7 @@ app.post(["/api/widget/:projectId", "/api/submissions/:projectId"], express.json
   if (error.status === 400) return res.status(400).json({ message: "Invalid submission JSON." });
   next(error);
 });
+app.use("/api/mcp", require("./routes/mcp"));
 app.use(express.json());
 
 // Routes
@@ -37,7 +38,6 @@ app.use("/api/submissions", require("./routes/submissions"));
 app.use("/api/auth", authRoutes);
 app.use("/api/reports", require("./routes/reports"));
 app.use("/api/v1", require("./routes/api-v1"));
-app.use("/api/mcp", require("./routes/mcp"));
 app.use("/api/invites", authMiddleware, require("./routes/invites"));
 app.use("/api/members", authMiddleware, require("./routes/members"));
 app.use("/api/insights", authMiddleware, require("./routes/insights"));
