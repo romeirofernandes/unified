@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import ProofCheck from "./ProofCheck";
 import { apiRequest } from "@/lib/api";
+import { forgetResource } from "@/lib/resource-cache";
 
 const messages = {
   expired: "That link expired. Refresh repositories to reconnect with GitHub.",
@@ -31,6 +32,7 @@ export default function RepositoryConnection({ projectId, uid, data, busy, reloa
         window.location.assign(response.url); return;
       }
       await apiRequest(`/pull-requests/${projectId}/connection${action === "save" ? "/repository" : ""}`, { uid, method: action === "save" ? "PUT" : "DELETE", ...(action === "save" ? { body: { repositoryId: Number(selected) } } : {}) });
+      forgetResource(`/pull-requests/${projectId}/checks`, uid);
       setDisconnecting(false); reload();
     } catch (error) { setError(error.message); }
     finally { guard.current = false; setPending(false); }

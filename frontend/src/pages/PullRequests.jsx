@@ -54,7 +54,7 @@ function RunDetail({ runId, projectId, uid, canEdit, refreshList }) {
   const guard = useRef(false);
   const status = run?.status;
   const live = useRunLive(path, uid, activeStatuses.includes(status) || watchedStatuses.includes(status), setData);
-  const polling = live ? 0 : activeStatuses.includes(status) ? 8000 : watchedStatuses.includes(status) ? 8000 : status === "shipped" && ["pending", "failed"].includes(run.notification?.status) ? 15000 : 0;
+  const polling = live ? 0 : activeStatuses.includes(status) ? 8000 : watchedStatuses.includes(status) ? 8000 : status === "shipped" && ["pending", "failed"].includes(run.notification?.status) ? 15000 : status === "shipped" && run.evidence?.verdicts?.waiting ? 30000 : 0;
   useEffect(() => { if (!polling) return; const timer = setInterval(reload, polling); return () => clearInterval(timer); }, [polling, reload]);
   useEffect(() => { if (status) refreshList(); }, [status, refreshList]);
   async function act(action) {

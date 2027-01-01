@@ -1,4 +1,4 @@
-import { forgetResource } from "@/lib/resource-cache";
+import { forgetProject } from "@/lib/resource-cache";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import ProjectModal from "@/components/dashboard/ProjectModal";
@@ -84,8 +84,7 @@ export default function Dashboard() {
       setData((previous) =>
         previous.filter((project) => project._id !== deleting._id),
       );
-      forgetResource(`/projects/${deleting._id}`, user.uid);
-      forgetResource(`/feedback/project/${deleting._id}`, user.uid);
+      forgetProject(deleting._id, user.uid, { quiet: true });
       setDeleting(null);
     } catch (error) {
       setDeleteError(error.message);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { cacheResource, prefetchResource, readResource } from "@/lib/resource-cache";
+import { cacheResource, prefetchResource, readResource, watchResource } from "@/lib/resource-cache";
 
 // Keep recently loaded content on navigation and during background refreshes.
 export function useApiResource(path, uid) {
@@ -14,6 +14,9 @@ export function useApiResource(path, uid) {
     );
     return () => { current = false; };
   }, [path, uid, revision]);
+  useEffect(() => uid ? watchResource(path, uid, (entry) => {
+    if (entry) setResource({ path, uid, data: entry.data, error: "" }); else setRevision((value) => value + 1);
+  }) : undefined, [path, uid]);
   const current = resource.path === path && resource.uid === uid;
   const data = current ? resource.data : readResource(path, uid)?.data ?? null;
   const error = current ? resource.error : "";

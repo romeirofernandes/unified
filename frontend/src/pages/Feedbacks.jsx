@@ -12,7 +12,7 @@ import SummaryCard from "@/components/feedback/SummaryCard";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { apiRequest } from "@/lib/api";
-import { forgetResource, forgetResourcePrefix } from "@/lib/resource-cache";
+import { forgetProject, forgetResourcePrefix } from "@/lib/resource-cache";
 
 function ProjectFeedback({ projectId }) {
   const { user } = useAuth();
@@ -47,10 +47,9 @@ function ProjectFeedback({ projectId }) {
     resetGuard.current = true; setResetPending(true); setResetError("");
     try {
       const result = await apiRequest(`/feedback/project/${projectId}/reset`, { uid: user.uid, method: "POST", body: { confirm: true } });
+      forgetProject(projectId, user.uid);
       feedback.setData([]);
       project.setData({ ...project.data, feedbackSummary: null, feedbackGeneration: result.feedbackGeneration });
-      forgetResource("/projects", user.uid);
-      forgetResourcePrefix(`/workbench/${projectId}`, user.uid);
       setResetting(false); setNotice("Responses and summary reset. Your form is ready for new feedback.");
       project.reload(); feedback.reload();
     } catch (error) { setResetError(error.message); }

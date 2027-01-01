@@ -12,7 +12,7 @@ import { InputCopy } from "@/components/ui/input-copy";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { apiRequest } from "@/lib/api";
-import { forgetResource } from "@/lib/resource-cache";
+import { forgetProject } from "@/lib/resource-cache";
 
 const roles = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
@@ -59,8 +59,7 @@ export default function TeamSection({ project, uid, email }) {
   });
   const remove = () => run("remove", async () => {
     await apiRequest(`${path}/${removing.userId}`, { uid, method: "DELETE" });
-    forgetResource("/projects", uid);
-    if (removing.self) { navigate("/dashboard", { replace: true }); return; }
+    if (removing.self) { forgetProject(project._id, uid, { quiet: true }); navigate("/dashboard", { replace: true }); return; }
     setData((previous) => ({ ...previous, members: previous.members.filter((item) => item.userId !== removing.userId) }));
     setRemoving(null);
   });
