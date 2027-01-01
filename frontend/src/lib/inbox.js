@@ -13,6 +13,8 @@ export const savedOutcome = (item) => ({
   state: stateOf(item),
   note: item.outcome?.note || "",
   owner: item.outcome?.owner || "",
+  ownerId: item.ownerId || null,
+  dueAt: stateOf(item) === "planned" ? item.dueAt?.slice(0, 10) || null : null,
 });
 
 // The words people wrote lead; ratings, choices and dates support them.
@@ -46,9 +48,12 @@ export function placeItems(page, filter, changed, previous = changed) {
   return { ...page, items, counts };
 }
 
-export function withOutcome(item, { state, note = "", owner = "" }, now = new Date()) {
+export function withOutcome(item, { state, note = "", owner = "", ownerId = null, dueAt = null }, now = new Date()) {
   return {
     ...item,
+    proposal: null,
+    ownerId: state === "open" ? null : ownerId,
+    dueAt: state === "planned" ? dueAt : null,
     outcome: state === "open" ? null : { state, note: note.trim(), owner: owner.trim(), decidedAt: now.toISOString(), notifiedAt: null },
   };
 }
@@ -68,14 +73,14 @@ export function nextSelection(items, currentId, leaving) {
   return (after || before)?._id || "";
 }
 
-// The API replaces note and owner on every write, so only responses that share them can go together.
+// Every write replaces the note, owner and date, so only responses that share them can go together.
 export function outcomeGroups(changes) {
   const groups = new Map();
-  for (const { id, state, note = "", owner = "" } of changes) {
-    const key = JSON.stringify([state, note, owner]);
+  for (const { id, state, note = "", owner = "", ownerId = null, dueAt = null } of changes) {
+    const key = JSON.stringify([state, note, owner, ownerId, dueAt]);
     let group = groups.get(key)?.at(-1);
     if (!group || group.feedbackIds.length === bulkLimit) {
-      group = { feedbackIds: [], state, note, owner };
+      group = { feedbackIds: [], state, note, owner, ownerId, ...(state === "planned" ? { dueAt } : {}) };
       groups.set(key, [...(groups.get(key) || []), group]);
     }
     group.feedbackIds.push(id);

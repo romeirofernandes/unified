@@ -49,7 +49,7 @@ test("a save moves the response at once, then undo returns it", async () => {
   release({ item: { ...row("b", 2), outcome: { state: "planned", note: "Soon", owner: "", decidedAt: "2026-02-01T00:00:00.000Z" } }, counts: { open: 2, planned: 7, fixed: 0, declined: 0 }, notification: "skipped" });
   const { saved } = await saving;
   assert.equal(list().counts.planned, 7, "server counts win once nothing is pending");
-  assert.deepEqual(calls[0], ["/outcomes/project-1/b", { state: "planned", note: "Soon", owner: "", notify: false }]);
+  assert.deepEqual(calls[0], ["/outcomes/project-1/b", { state: "planned", note: "Soon", owner: "", ownerId: null, dueAt: null, notify: false }]);
 
   const undoing = render().save(saved.map(({ item, current }) => ({ item: current, ...savedOutcome(item) })));
   assert.deepEqual(ids(), ["a", "b", "c"]);
@@ -86,7 +86,7 @@ test("a bulk save uses one request, never asks for email, and keeps only what su
   });
   const [a, b, c] = list().items;
   await render().save([{ item: a, state: "fixed" }, { item: b, state: "fixed" }]);
-  assert.deepEqual(calls, [["/outcomes/project-1", { feedbackIds: ["a", "b"], state: "fixed", note: "", owner: "" }]]);
+  assert.deepEqual(calls, [["/outcomes/project-1", { feedbackIds: ["a", "b"], state: "fixed", note: "", owner: "", ownerId: null }]]);
   assert.deepEqual(ids(), ["c"]);
   seed();
   const partial = await render().save([{ item: a, state: "fixed" }, { item: c, state: "fixed", note: "Different" }]);

@@ -27,8 +27,9 @@ test("editing a note keeps the row where it was", () => {
   assert.equal(next.counts.planned, 2);
 });
 test("reopening clears the outcome", () => {
-  const planned = withOutcome(row("a", 1), { state: "planned", owner: "Support" });
-  assert.deepEqual(savedOutcome(planned), { state: "planned", note: "", owner: "Support" });
+  const planned = withOutcome(row("a", 1), { state: "planned", owner: "Support", ownerId: "u", dueAt: "2026-03-01" });
+  assert.deepEqual(savedOutcome(planned), { state: "planned", note: "", owner: "Support", ownerId: "u", dueAt: "2026-03-01" });
+  assert.deepEqual(savedOutcome(withOutcome(planned, { state: "fixed", dueAt: "2026-03-01" })).dueAt, null);
   assert.equal(withOutcome(planned, { state: "open" }).outcome, null);
 });
 test("selection moves forward, then back, and stays when its response stays", () => {

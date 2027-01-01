@@ -1,5 +1,6 @@
 import { forgetResource } from "@/lib/resource-cache";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import ProjectModal from "@/components/dashboard/ProjectModal";
 import ProjectCard from "@/components/dashboard/ProjectCard";
 import PageHeader from "@/components/shared/PageHeader";
@@ -29,6 +30,14 @@ export default function Dashboard() {
   const [pending, setPending] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const projects = data || [];
+  const [params, setParams] = useSearchParams();
+
+  // Other pages can send someone here to start a project.
+  useEffect(() => {
+    if (!params.has("new")) return;
+    setCreating(true);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   function openCreate() {
     setEditing(null);

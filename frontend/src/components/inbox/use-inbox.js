@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { apiRequest } from "@/lib/api";
-import { forgetResource, prefetchResource, readResource } from "@/lib/resource-cache";
+import { forgetResource, forgetResourcePrefix, prefetchResource, readResource } from "@/lib/resource-cache";
 import { appendPage, inboxPath, inboxStates, outcomeGroups, placeItems, withOutcome } from "@/lib/inbox";
 
 export function useInbox(projectId, uid, filter) {
@@ -39,6 +39,9 @@ export function useInbox(projectId, uid, filter) {
     if (!pending.current && state !== filter) void prefetchResource(inboxPath(projectId, state), uid).catch(() => {});
   };
 
+  // A dismissed suggestion leaves the answer itself alone.
+  const clearProposal = (id) => updatePage(path, (current) => ({ ...current, items: current.items.map((item) => item._id === id ? { ...item, proposal: null } : item) }));
+
   async function loadMore() {
     const cursor = page?.nextCursor;
     if (!cursor || loadingCursor.current === cursor) return;
@@ -52,7 +55,7 @@ export function useInbox(projectId, uid, filter) {
     finally { loadingCursor.current = ""; setLoadingMore(false); }
   }
 
-  // Each change is { item, state, note, owner }. The list moves first; failed writes move back.
+  // Each change is { item, state, note, owner, ownerId, dueAt }. The list moves first; failed writes move back.
   async function save(changes, { notify = false } = {}) {
     const { path: target, filter: shown } = active.current;
     const optimistic = new Map(changes.map((change) => [change.item._id, withOutcome(change.item, change)]));
@@ -73,6 +76,8 @@ export function useInbox(projectId, uid, filter) {
         latest = response.counts;
         if (response.notification) result.notification = response.notification;
         if (response.item) updatePage(target, (current) => ({ ...current, items: current.items.map((item) => item._id === response.item._id ? response.item : item) }));
+        forgetResource("/insights/overview", uid);
+        forgetResourcePrefix(`/insights/${projectId}`, uid);
         result.saved.push(...members.map(({ item }) => ({ item, current: response.item || optimistic.get(item._id) })));
       } catch (error) {
         result.error = error.message;
@@ -95,5 +100,5 @@ export function useInbox(projectId, uid, filter) {
     return result;
   }
 
-  return { page, counts, error, refresh, loadMore, loadingMore, moreError, prefetchFilter, save };
+  return { page, counts, error, refresh, loadMore, loadingMore, moreError, prefetchFilter, save, clearProposal };
 }

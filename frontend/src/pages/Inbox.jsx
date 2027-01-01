@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Skeleton } from "skullet/react";
 import InboxDetail from "@/components/inbox/InboxDetail";
 import InboxEmpty from "@/components/inbox/InboxEmpty";
@@ -15,12 +15,14 @@ import ToastNotice from "@/components/shared/ToastNotice";
 import { Button } from "@/components/ui/button";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useAuth } from "@/hooks/use-auth";
+import { apiRequest } from "@/lib/api";
 import { inboxShortcut, inboxStates, nextSelection, outcomeLabels, outcomeNotice, savedOutcome, stateOf } from "@/lib/inbox";
 
 function ProjectInbox({ project, uid, params, setParams }) {
   const filter = inboxStates.includes(params.get("state")) ? params.get("state") : "open";
   const inbox = useInbox(project._id, uid, filter);
   const { page, counts } = inbox;
+  const canEdit = project.role !== "viewer";
   const fields = project.fields || [];
   const items = page?.items || [];
   const explicit = items.some((item) => item._id === params.get("response"));
@@ -47,7 +49,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
   const move = (step) => { const next = items[index + step]; if (next) select(next._id); };
 
   const form = selected && { ...savedOutcome(selected), send: false, ...drafts[selected._id] };
-  const edit = (change) => setDrafts((previous) => ({ ...previous, [selected._id]: { note: form.note, owner: form.owner, send: form.send, ...change } }));
+  const edit = (change) => setDrafts((previous) => ({ ...previous, [selected._id]: { note: form.note, owner: form.owner, ownerId: form.ownerId, dueAt: form.dueAt, send: form.send, ...change } }));
   const dropDrafts = (ids) => setDrafts((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => !ids.includes(id))));
 
   async function save(changes, { notify = false } = {}) {
@@ -73,24 +75,29 @@ function ProjectInbox({ project, uid, params, setParams }) {
     else if (failed.length) announce(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
     else if (notify) announce(outcomeNotice(state, 1, { emailed: true, notification }));
   }
+  async function dismissProposal(item) {
+    try { await apiRequest(`/tokens/${project._id}/proposals/${item._id}`, { uid, method: "DELETE" }); inbox.clearProposal(item._id); }
+    catch (error) { announce(`Couldn’t dismiss that. ${error.message}`); }
+  }
+
   function choose(state) {
     if (checked.size) {
-      const changes = items.filter((item) => checked.has(item._id) && stateOf(item) !== state).map((item) => ({ item, state, note: item.outcome?.note, owner: item.outcome?.owner }));
+      const changes = items.filter((item) => checked.has(item._id) && stateOf(item) !== state).map((item) => ({ ...savedOutcome(item), item, state }));
       if (changes.length) void save(changes);
       return;
     }
     if (!selected) return;
     const saved = savedOutcome(selected);
     const notify = state === "fixed" && form.send && selected.canReply && !selected.outcome?.notifiedAt;
-    const edited = form.note.trim() !== saved.note || form.owner.trim() !== saved.owner;
+    const edited = form.note.trim() !== saved.note || form.owner !== saved.owner || form.ownerId !== saved.ownerId || form.dueAt !== saved.dueAt;
     if (state === saved.state && !notify && (state === "open" || !edited)) return;
-    void save([{ item: selected, state, ...(state === "open" ? {} : { note: form.note.trim(), owner: form.owner.trim() }) }], { notify });
+    void save([{ item: selected, state, ...(state === "open" ? {} : { note: form.note.trim(), owner: form.owner, ownerId: form.ownerId, ...(state === "planned" ? { dueAt: form.dueAt } : {}) }) }], { notify });
   }
 
   useEffect(() => {
     handleKey.current = (event) => {
       const action = inboxShortcut(event);
-      if (!action || !selected) return;
+      if (!action || !selected || (action.state && !canEdit)) return;
       // On small screens the list can be showing without its response. Don’t answer something unseen.
       if (action.state && !checked.size && !detail.current?.getClientRects().length) return;
       event.preventDefault();
@@ -105,7 +112,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  const wantsMore = !!page?.nextCursor && !inbox.loadingMore && !inbox.moreError && (items.length < 8 || index >= items.length - 3);
+  const wantsMore = !!page?.nextCursor && !inbox.loadingMore && !inbox.moreError && (items.length < 8 || index >= items.length - 3 || (!explicit && !!params.get("response")));
   const loadMore = useRef(inbox.loadMore);
   useEffect(() => { loadMore.current = inbox.loadMore; });
   useEffect(() => { if (wantsMore) void loadMore.current(); }, [wantsMore]);
@@ -138,7 +145,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
               <OutcomeActions current={filter} onChoose={choose} />
               <Button variant="ghost" onClick={() => setMarked(new Set())}>Clear selection</Button>
             </section> : selected && <section ref={detail} aria-label="Selected response" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
-              <InboxDetail item={selected} fields={fields} projectId={project._id} form={form} onEdit={edit} onChoose={choose} onSave={() => choose(stateOf(selected))}
+              <InboxDetail key={selected._id} uid={uid} canEdit={canEdit} onDismiss={() => dismissProposal(selected)} item={selected} fields={fields} projectId={project._id} form={form} onEdit={edit} onChoose={choose} onSave={() => choose(stateOf(selected))}
                 onBack={() => select("")} onMove={move} first={index === 0} last={index === items.length - 1} />
             </section>}
           </div>}
@@ -149,12 +156,13 @@ export default function Inbox() {
   const { user } = useAuth();
   const { data, loading, error, reload } = useApiResource("/projects", user?.uid);
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const projects = data || [];
   const project = projects.find((item) => item._id === params.get("project")) || projects[0];
   return <>
     <PageHeader title="Inbox" description="Every response gets an answer." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value })} />} />
     {loading ? <LoadingState variant="inbox" /> : error && !data ? <LoadError onRetry={reload}>{error}</LoadError>
-      : !project ? <EmptyState title="Create a project first" description="Its responses will arrive here, ready for an answer." />
+      : !project ? <EmptyState drawing={{ figure: "mailbox", name: "unified", message: "Hello", note: "Your first response" }} title="Start with a project" description="Create a form, add it to your app, and its feedback arrives here ready for an answer." action="Create a project" onAction={() => navigate("/dashboard?new=1")} />
         : <ProjectInbox key={`${user?.uid}:${project._id}`} project={project} uid={user?.uid} params={params} setParams={setParams} />}
   </>;
 }
