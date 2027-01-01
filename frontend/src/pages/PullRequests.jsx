@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { GithubIcon } from "@hugeicons/core-free-icons";
+import GithubMark from "@/components/shared/GithubMark";
 import NewFix from "@/components/pull-requests/NewFix";
 import RepositoryConnection from "@/components/pull-requests/RepositoryConnection";
 import RunDetail from "@/components/pull-requests/RunDetail";
@@ -37,7 +36,7 @@ function ProjectPullRequests({ project, uid, params, setParams }) {
   const connection = <RepositoryConnection key={`${data.connection?.connectedAt || "new"}-${result || ""}`} projectId={project._id} uid={uid} data={data} busy={busy} reload={reload} result={result} />;
   if (!data.connection) return <div className={`${panel} items-center justify-center overflow-y-auto px-5 py-12`}>
     {isOwner ? <div className="w-full max-w-md space-y-6 text-center">
-      <span aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-xl bg-muted"><HugeiconsIcon icon={GithubIcon} size={24} strokeWidth={1.6} /></span>
+      <span aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-xl bg-muted"><GithubMark className="size-6" /></span>
       <div className="space-y-1.5"><h2 className="font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance">Connect a repository</h2><p className="text-sm leading-6 text-pretty text-muted-foreground">We’ll open draft pull requests there for the issues you choose. You always review and merge them yourself.</p></div>
       <div className="text-start">{connection}</div>
     </div> : <EmptyState title="No repository yet" description="The project owner can connect one on this page." />}

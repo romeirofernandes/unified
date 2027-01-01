@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { GithubIcon, SourceCodeIcon } from "@hugeicons/core-free-icons";
+import { SourceCodeIcon } from "@hugeicons/core-free-icons";
 import DigestChannel from "@/components/integrations/DigestChannel";
 import WebhookCard from "@/components/integrations/WebhookCard";
 import WeeklyRecap from "@/components/integrations/WeeklyRecap";
 import { IntegrationCard } from "@/components/integrations/parts";
+import GithubMark from "@/components/shared/GithubMark";
 import PageHeader from "@/components/shared/PageHeader";
 import { LoadingState, EmptyState, LoadError } from "@/components/shared/PageState";
 import ProjectPicker from "@/components/shared/ProjectPicker";
@@ -42,7 +43,7 @@ function ProjectConnections({ project, uid }) {
     <section aria-labelledby="tools" className="space-y-3">
       <h2 id="tools" className="text-sm font-medium text-muted-foreground">Your tools</h2>
       <div className={cards}>
-        <LinkCard icon={GithubIcon} title="GitHub" description="Turn an issue into a draft pull request." to={`/dashboard/pull-requests?project=${project._id}`} action="Open" />
+        <LinkCard logo={<GithubMark className="size-5" />} title="GitHub" description="Turn an issue into a draft pull request." to={`/dashboard/pull-requests?project=${project._id}`} action="Open" />
         <LinkCard icon={SourceCodeIcon} title="Code editor" description="Read feedback and suggest answers while you work." to={`/project/${project._id}/setup`} action="Open" />
         <WebhookCard {...shared} />
       </div>

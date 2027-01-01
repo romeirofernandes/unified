@@ -8,7 +8,7 @@ export function IntegrationCard({ icon, logo, title, description, connected = fa
   const id = useId();
   return <section aria-labelledby={id} className="@container/card min-w-0 rounded-xl border border-border bg-card">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
-      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background">{logo ? <img src={logo} alt="" className="size-5" /> : <HugeiconsIcon icon={icon} size={20} strokeWidth={1.6} />}</span>
+      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background">{typeof logo === "string" ? <img src={logo} alt="" className="size-5" /> : logo || <HugeiconsIcon icon={icon} size={20} strokeWidth={1.6} />}</span>
       <div className="order-last min-w-0 basis-full @lg/card:order-none @lg/card:flex-1 @lg/card:basis-56">
         <h3 id={id} className="flex items-center gap-2 text-[15px] leading-6 font-semibold">{title}{connected && <span className="size-1.5 rounded-full bg-success"><span className="sr-only">Connected</span></span>}</h3>
         <p className="text-pretty text-[13px] leading-5 text-muted-foreground">{description}</p>
