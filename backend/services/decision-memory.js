@@ -6,14 +6,17 @@ const stop = new Set(("the and are for from when with have has was this that the
   + "app issue problem help thanks thank email private").split(" "));
 
 function clean(text) {
-  return redact(text || "").replace(/https?:\/\/\S+|\S{0,128}@\S+|\+?\d[\d ().-]{6,}\d/gi, "[private]");
+  return redact(text || "")
+    .replace(/\S+/g, token => token.includes("@") || /^https?:\/\//i.test(token) ? "[private]" : token)
+    .replace(/\+?\d[\d ().-]{6,}\d/g, "[private]")
+    .replace(/\b(?:my name is|name:|address:)\s*[^,;.!?\n]+/gi, "[private]");
 }
 
-function message(project, row) {
+function messageReader(project) {
   const hidden = new Set(project.fields.filter(field => !["text", "textarea"].includes(field.type)
-    || /\b(name|email|phone|address|contact|handle)\b/i.test(field.label)).map(field => String(field._id)));
-  return Object.entries(row.formAnswers || {})
-    .filter(([key, value]) => !hidden.has(key) && !key.includes("@") && typeof value === "string")
+    || /\b(name|email|phone number|address|contact|handle)\b|^phone$/i.test(field.label)).map(field => String(field._id)));
+  return row => Object.entries(row.formAnswers || {})
+    .filter(([key, value]) => !hidden.has(key) && !/@|^(name|email|phone|address|contact|handle)$/i.test(key) && typeof value === "string")
     .map(([, value]) => clean(value)).join("\n").trim().slice(0, 3000);
 }
 
@@ -50,7 +53,8 @@ function rank(project, text, candidates) {
 }
 
 async function decisionMemory(project, response) {
-  const text = message(project, response);
+  const message = messageReader(project);
+  const text = message(response);
   const rows = await Feedback.find({ projectId: project._id, _id: { $ne: response._id }, "outcome.decidedAt": { $lte: new Date() } })
     .sort({ "outcome.decidedAt": -1, _id: -1 }).limit(500).select("formAnswers timestamp issueIds outcome verdict").lean();
   const issues = new Set(response.issueIds?.map(String));
@@ -67,7 +71,7 @@ async function decisionMemory(project, response) {
   // Resolve issue links once, instead of scanning every issue for every candidate.
   const withoutIssues = { ...project, workbenchIssues: [] };
   const candidates = rows.map(row => {
-    const value = message(project, row);
+    const value = message(row);
     return {
       linked: related.has(String(row._id)) || row.issueIds?.some(id => issues.has(String(id))),
       terms: words(value), row, value,

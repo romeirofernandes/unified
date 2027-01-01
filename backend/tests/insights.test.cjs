@@ -137,3 +137,49 @@ test("a shared issue links differently worded feedback and matches are capped", 
   assert.equal(matches.length, 5);
   assert.ok(matches.every(m => m.score === 1));
 });
+
+const groq = require("../services/groq-client");
+const post = (open, status, user = editor) => request("/draft/" + open._id, status, user, "POST");
+const answer = past => ({ state: "planned", note: "We're working on this.", reason: "The team planned the same change.", basedOn: [String(past._id)] });
+
+test("drafts require edit access and evidence, omit contact details and never write feedback", async t => {
+  const email = "private@example.invalid";
+  const text = "Export is missing on phones";
+  const open = await Feedback.create(report(text, { subscriptionEmail: email, formAnswers: { text: text + " " + email, [project.fields[1]._id]: "secret" } }));
+  const mock = t.mock.method(groq, "groqJson", async () => { throw new Error("Unexpected call"); });
+  await post(open, 404, viewer);
+  await post(open, 409);
+  assert.equal(mock.mock.callCount(), 0);
+  const past = await Feedback.create(report(text, { outcome: { ...decision, owner: "secret", note: email + " 555-555-5555" } }));
+  mock.mock.mockImplementation(async () => answer(past));
+  assert.deepEqual(await post(open, 200), answer(past));
+  const [{ messages, schema }] = mock.mock.calls[0].arguments;
+  assert.doesNotMatch(JSON.stringify(messages), /secret|example.invalid|555-555/);
+  assert.match(messages[0].content, /untrusted/);
+  assert.deepEqual(schema.properties.basedOn.items.enum, [String(past._id)]);
+  const stored = await Feedback.findById(open._id).lean();
+  assert.equal(stored.outcome, undefined);
+  assert.equal(stored.proposal, undefined);
+});
+
+test("drafts fail closed for unrelated ids, provider errors and a concurrent decision", async t => {
+  const [open, past] = await Feedback.insertMany([report("CSV export freezes"), report("CSV export freezes", { outcome: decision })]);
+  const mock = t.mock.method(groq, "groqJson", async () => answer(open));
+  await post(open, 502);
+  mock.mock.mockImplementation(async () => { throw new Error("private@example.invalid"); });
+  assert.doesNotMatch(JSON.stringify(await post(open, 502)), /example.invalid/);
+  mock.mock.mockImplementation(async () => {
+    await Feedback.updateOne({ _id: open._id }, { $set: { outcome: decision } });
+    return answer(past);
+  });
+  await post(open, 409);
+});
+
+test("drafts stop at the per-user rate limit", async t => {
+  const [open, past] = await Feedback.insertMany([report("CSV export freezes"), report("CSV export freezes", { outcome: decision })]);
+  const mock = t.mock.method(groq, "groqJson", async () => answer(past));
+  t.mock.method(Date, "now", () => +new Date("2030-01-01T00:00Z"));
+  for (let i = 0; i < 10; i++) await post(open, 200, owner);
+  await post(open, 429, owner);
+  assert.equal(mock.mock.callCount(), 10);
+});

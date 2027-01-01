@@ -3,6 +3,8 @@ const Project = require("../models/Project");
 const { accessFilter, listFilter } = require("../services/project-access");
 const { createHash } = require("node:crypto");
 const Feedback = require("../models/Feedback");
+const { draft } = require("../services/decision-draft");
+const { consumeLimit } = require("../services/rate-limit");
 const { decisionMemory } = require("../services/decision-memory");
 const { itemFor } = require("../services/feedback-item");
 const { overview, health, filters } = require("../services/project-health");
@@ -93,7 +95,26 @@ router.get("/:projectId/similar/:feedbackId", openResponse, async (req, res) => 
   res.json({ matches });
 });
 
+router.post("/:projectId/draft/:feedbackId", openResponse, async (req, res) => {
+  await consumeLimit("decision-draft:" + req.user.id, 10);
+  const memory = await decisionMemory(req.project, req.responseRow);
+  if (!memory.matches.length) return res.status(409).json({ message: "No similar answers were found." });
+  let answer;
+  try {
+    answer = await draft(memory);
+  } catch (error) {
+    return res.status(error.status === 503 ? 503 : 502).json({ message: "Could not draft an answer. Please try again later." });
+  }
+  const projectId = req.project._id;
+  if (!await Project.exists(accessFilter(req.user.id, projectId, "edit"))) return res.status(404).json({ message: "Project not found." });
+  if (!await Feedback.exists({ projectId, _id: req.responseRow._id, outcome: null })) {
+    return res.status(409).json({ message: "This response is no longer open." });
+  }
+  res.json(answer);
+});
+
 router.use((error, req, res, next) => {
+  if (error.status === 429) return res.status(429).json({ message: "Too many requests. Please try again in a minute." });
   res.status(500).json({ message: "Could not load feedback insights." });
 });
 
