@@ -117,3 +117,98 @@ test("account and project deletion clean up memberships and invites", async () =
   await deleteProject({ _id: project._id });
   assert.equal(await Invite.countDocuments({ projectId: project.id }), 0);
 });
+
+for (const role of ["owner", "editor", "viewer", "stranger"]) {
+  test("project route permissions for " + role, async () => {
+    const permitted = { own: role === "owner", edit: ["editor", "owner"].includes(role), view: role !== "stranger" };
+    const check = (need, method, path, body, status = 200) => call(role, method, path, permitted[need] ? status : 404, body);
+    const id = project.id, owner = users.owner.id;
+    const detail = "/projects/" + id, members = "/members/" + id, feedback = "/feedback/project/" + id;
+    const integrations = "/integrations/" + id, board = "/workbench/" + id, pr = "/pr/" + id;
+    const card = project.workbenchIssues[1], ticket = board + "/" + card.id;
+    const response = await require("../models/Feedback").create({ projectId: id, formAnswers: {}, subscriptionEmail: "private@example.invalid" });
+    await Project.updateOne({ _id: id }, { $set: { feedbackSummary: { schemaVersion: 2, responseIds: [response.id], evidence: [] } } });
+    const created = await call(role, "POST", "/projects", 201, form);
+    assert.equal(created.role, "owner");
+    assert.equal(created.memberCount, 1);
+    assert.ok(!("members" in created));
+    const list = await call(role, "GET", "/projects", 200);
+    const listed = list.find(item => item._id === id);
+    assert.equal(Boolean(listed), permitted.view);
+    const read = await check("view", "GET", detail);
+    const saved = await check("edit", "PUT", detail, { ...form, fields: project.fields });
+    for (const value of [listed, read, saved].filter(value => value?._id)) {
+      assert.equal(value.role, role);
+      assert.equal(value.memberCount, 3);
+      assert.ok(!("members" in value));
+      assert.ok(!JSON.stringify(value).includes("private"));
+    }
+    for (const method of ["POST", "GET", "DELETE"]) await check("own", method, detail + "/submission-key");
+    const rows = await check("view", "GET", feedback);
+    assert.ok(!JSON.stringify(rows).includes("subscriptionEmail"));
+    await check("edit", "POST", feedback + "/summary");
+    await check("edit", "POST", "/feedback", { projectId: id, formAnswers: { [project.fields[0].id]: "A comment" } }, 201);
+    await check("view", "GET", "/outcomes/" + id);
+    await check("edit", "PATCH", "/outcomes/" + id, { feedbackIds: [response.id], state: "planned" });
+    await check("edit", "PATCH", "/outcomes/" + id + "/" + response.id, { state: "open" });
+    await check("own", "POST", feedback + "/reset", { confirm: true });
+
+    const pending = await send();
+    const team = await check("view", "GET", members);
+    if (permitted.view) {
+      assert.equal(team.role, role);
+      assert.equal(team.members[0].role, "owner");
+      assert.equal(team.invites.length, permitted.own ? 1 : 0);
+    }
+    await check("own", "POST", members + "/invites", { email: users.other.email, role: "viewer" }, 201);
+    await check("own", "DELETE", members + "/invites/" + pending.invite._id);
+    await check("own", "PATCH", members + "/" + users.viewer.id, { role: "editor" });
+    await check("own", "DELETE", members + "/" + users.other.id, undefined, 404);
+    await check("own", "DELETE", members + "/" + (role === "viewer" ? users.editor.id : users.viewer.id));
+
+    await Project.updateOne({ _id: id }, { $set: { slackWebhookEncrypted: "private", slackChannelId: "private" } });
+    const config = await check("view", "GET", integrations);
+    if (!permitted.own) assert.ok(!JSON.stringify(config).includes("private"));
+    await check("own", "GET", integrations + "/slack/channels", undefined, 409);
+    await check("own", "POST", integrations + "/slack/install", undefined, 503);
+    for (const channel of ["email", "slack"]) {
+      await check("own", "PUT", integrations + "/" + channel, { enabled: false, cadence: "daily", disconnect: true });
+      await check("own", "POST", integrations + "/" + channel + "/test", {}, channel === "email" ? 503 : 400);
+    }
+    await check("view", "GET", board);
+    await check("view", "GET", ticket + "/evidence");
+    await check("edit", "POST", board + "/load-unresolved");
+    await check("edit", "POST", board, issue, 201);
+    await check("edit", "PUT", ticket, issue);
+
+    const connection = { userId: owner, repository: "team/product", repositoryId: 1, installationId: 2, connectedAt: new Date(), defaultBranch: "main" };
+    await Connection.create({ ...connection, projectId: id, pendingRepository: "private/repo" });
+    await Connection.create({ ...connection, projectId: created._id, userId: users[role].id, repositoryId: 3, repository: "private/other" });
+    const overview = await check("view", "GET", pr);
+    if (permitted.view && !permitted.own) {
+      assert.deepEqual(overview.repositories, []);
+      assert.equal(overview.connection.repository, "team/product");
+      assert.ok(!JSON.stringify(overview).includes("private"));
+    }
+    await check("own", "POST", pr + "/connect", {});
+    await check("own", "PUT", pr + "/connection/repository", { repositoryId: 1 });
+    const acceptance = "Find the correct result when searching by title.";
+    const started = await check("edit", "POST", pr + "/runs", { issueId: card.id, acceptance }, 202);
+    const run = permitted.edit ? await Run.findById(started._id) : await Run.create({ projectId: id, userId: owner, issueId: card.id, acceptance, status: "queued" });
+    assert.equal(String(run.userId), owner);
+    const path = pr + "/runs/" + run.id;
+    await check("view", "GET", path);
+    await check("view", "GET", path + "/events");
+    await check("edit", "POST", path + "/cancel");
+    await Run.updateOne({ _id: run.id }, { status: "failed", active: false });
+    await check("edit", "POST", path + "/retry", {}, 202);
+    await Run.updateOne({ _id: run.id }, { status: "eligible", active: false });
+    await check("edit", "POST", path + "/attempt", {}, 202);
+    await Run.updateOne({ _id: run.id }, { status: "merged", active: false, branch: "fix" });
+    for (const action of ["refresh", "recover", "shipped"]) await check("edit", "POST", path + "/" + action);
+    await check("own", "DELETE", pr + "/connection");
+    await check("edit", "DELETE", ticket);
+    await check("edit", "DELETE", board + "/columns/todo", { confirm: true });
+    await check("own", "DELETE", detail);
+  });
+}
