@@ -232,7 +232,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
                 {...rest}
                 className={cn(
                   container ? "absolute" : "fixed",
-                  "inset-0 z-50 bg-black/40 dark:bg-black/80"
+                  "inset-0 z-50 bg-black/40 dark:bg-black/60"
                 )}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: exiting ? 0 : 1 }}
@@ -275,11 +275,12 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
                   "left-1/2 z-50 w-[calc(100%-2rem)]",
                   position === "top" ? "top-[12dvh]" : "top-1/2",
                   surfaceClasses(dialogLevel),
+                  "bg-(--dialog) shadow-(--shadow-dialog)",
                   "p-6 focus:outline-none",
                   size === "sm" && (compact ? "max-w-[360px]" : "max-w-[400px]"),
                   size === "lg" && (compact ? "max-w-[480px]" : "max-w-[540px]"),
                   size === "xl" && (compact ? "max-w-[800px]" : "max-w-[880px]"),
-                  shape.container,
+                  shape.variant === "pill" ? shape.container : "rounded-2xl",
                   className
                 )}
                 style={{

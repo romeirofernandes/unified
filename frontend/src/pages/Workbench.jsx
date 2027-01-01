@@ -7,7 +7,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import ProjectPicker from "@/components/shared/ProjectPicker";
 import FormField from "@/components/shared/FormField";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
-import { ErrorMessage, LoadingState, EmptyState } from "@/components/shared/PageState";
+import { ErrorMessage, LoadingState, EmptyState, LoadError } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
@@ -59,7 +59,7 @@ function IssueEvidence({ projectId, issueId, uid }) {
   </section>;
 }
 
-function IssueEditor({ issue, projectId, uid, pending, error, onClose, onSave }) {
+function IssueEditor({ issue, projectId, uid, pending, readOnly, error, onClose, onSave }) {
   const statusId = useId();
   const formId = useId();
   const [title, setTitle] = useState(issue.title || "");
@@ -69,22 +69,22 @@ function IssueEditor({ issue, projectId, uid, pending, error, onClose, onSave })
     <DialogContent size={issue._id ? "xl" : "lg"} showCloseButton={!pending} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden bg-background p-0 text-foreground">
       <DialogHeader className="mb-0 shrink-0 border-b border-border px-5 py-5 pe-14 sm:px-6 sm:pe-14">
         <DialogTitle>{issue._id ? "Issue details" : "Create issue"}</DialogTitle>
-        <DialogDescription>{issue._id ? "Review the feedback and decide what happens next." : "Add a task to your workbench."}</DialogDescription>
+        <DialogDescription>{readOnly ? "The feedback behind this issue." : issue._id ? "Review the feedback and decide what happens next." : "Add a task to your workbench."}</DialogDescription>
       </DialogHeader>
       <div className={`min-h-0 overflow-y-auto ${issue._id ? "md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : ""}`}>
         <form id={formId} className="min-w-0 space-y-6 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); onSave({ title, description, status }); }}>
           <div className="space-y-1"><h3 className="text-sm font-semibold">Issue</h3><p className="text-xs leading-5 text-muted-foreground">{issue.sourceKey ? "Suggested from your feedback summary" : "Created in Workbench"}</p></div>
-          <FormField label="Title" as={Textarea} rows={2} className="h-auto min-h-20 resize-none" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={2000} required autoFocus disabled={pending} />
-          <div className="space-y-2"><label htmlFor={statusId} className="block text-sm text-muted-foreground">Status</label><StatusSelect id={statusId} value={status} onChange={setStatus} disabled={pending} label="Status" /></div>
-          <FormField label="Description" as={Textarea} rows={4} className="h-auto bg-card" placeholder="Add context or a plan for this issue…" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={10000} disabled={pending} />
+          <FormField label="Title" as={Textarea} rows={2} className="h-auto min-h-20 resize-none" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={2000} required autoFocus disabled={pending || readOnly} />
+          <div className="space-y-2"><label htmlFor={statusId} className="block text-sm text-muted-foreground">Status</label><StatusSelect id={statusId} value={status} onChange={setStatus} disabled={pending || readOnly} label="Status" /></div>
+          <FormField label="Description" as={Textarea} rows={4} className="h-auto bg-card" placeholder="Add context or a plan for this issue…" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={10000} disabled={pending || readOnly} />
           <ErrorMessage>{error}</ErrorMessage>
         </form>
         {issue._id && <div className="min-w-0 border-t border-border bg-muted/30 md:border-s md:border-t-0"><IssueEvidence projectId={projectId} issueId={issue._id} uid={uid} /></div>}
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border bg-background px-5 py-4 sm:px-6">
-        {issue._id && issue.status !== "done" && <Button asChild variant="ghost" disabled={pending}><Link to={`/dashboard/pull-requests?project=${projectId}&issue=${issue._id}`}>Assess for a PR</Link></Button>}
-        <Button type="button" variant="ghost" disabled={pending} onClick={onClose}>Cancel</Button>
-        <Button type="submit" form={formId} loading={pending} disabled={!title.trim()}>{issue._id ? "Save changes" : "Create issue"}</Button>
+        {!readOnly && issue._id && issue.status !== "done" && <Button asChild variant="ghost" disabled={pending}><Link to={`/dashboard/pull-requests?project=${projectId}&issue=${issue._id}`}>Assess for a PR</Link></Button>}
+        <Button type="button" variant="ghost" disabled={pending} onClick={onClose}>{readOnly ? "Close" : "Cancel"}</Button>
+        {!readOnly && <Button type="submit" form={formId} loading={pending} disabled={!title.trim()}>{issue._id ? "Save changes" : "Create issue"}</Button>}
       </footer>
     </DialogContent>
   </Dialog>;
@@ -93,6 +93,7 @@ function IssueEditor({ issue, projectId, uid, pending, error, onClose, onSave })
 function ProjectBoard({ project, uid, renderHeader }) {
   const path = `/workbench/${project._id}`;
   const { data, loading, error: loadError, reload, setData } = useApiResource(path, uid);
+  const readOnly = project.role === "viewer";
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [deletingColumn, setDeletingColumn] = useState(null);
@@ -127,15 +128,15 @@ function ProjectBoard({ project, uid, renderHeader }) {
   }
   function create(status = "todo") { setError(""); setEditing({ status }); }
   if (loading) return <>{renderHeader()}<LoadingState variant="workbench" /></>;
-  if (loadError) return <>{renderHeader()}<div className="space-y-3"><ErrorMessage>{loadError}</ErrorMessage><Button onClick={reload}>Try again</Button></div></>;
+  if (loadError) return <>{renderHeader()}<LoadError onRetry={reload}>{loadError}</LoadError></>;
   return <>
-    {renderHeader(<><Button variant="secondary" disabled={pending} onClick={() => mutate("POST", { _id: "load-unresolved" })}>Load unresolved</Button><Button className="gap-2" disabled={pending} onClick={() => create()}><HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />New issue</Button></>)}
+    {renderHeader(!readOnly && <><Button variant="secondary" disabled={pending} onClick={() => mutate("POST", { _id: "load-unresolved" })}>Load unresolved</Button><Button disabled={pending} onClick={() => create()}><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />New issue</span></Button></>)}
     <div className="flex min-h-0 flex-1 flex-col gap-5">
     <p role="status" className="sr-only">{announcement}</p>
     {!editing && !deleting && <ErrorMessage>{error}</ErrorMessage>}
-    <WorkbenchBoard issues={issues} pending={pending} onEdit={(issue) => { setError(""); setEditing(issue); }} onDelete={(issue) => { setError(""); setDeleting(issue); }} onDeleteColumn={(column) => { setError(""); setDeletingColumn(column); }} onMove={move} />
+    <WorkbenchBoard issues={issues} pending={pending} readOnly={readOnly} onEdit={(issue) => { setError(""); setEditing(issue); }} onDelete={(issue) => { setError(""); setDeleting(issue); }} onDeleteColumn={(column) => { setError(""); setDeletingColumn(column); }} onMove={move} />
     <ConfirmDialog open={!!deletingColumn} onClose={() => setDeletingColumn(null)} title={`Delete all tickets in ${deletingColumn?.label || "this column"}?`} description="All tickets currently in this column will be removed. Feedback issues are only resolved when their last status is Done." confirmLabel="Delete tickets" pending={pending} error={error} onConfirm={() => mutate("DELETE", { _id: `columns/${deletingColumn.id}` }, { confirm: true })} />
-    {editing && <IssueEditor issue={editing} projectId={project._id} uid={uid} pending={pending} error={error} onClose={() => setEditing(null)} onSave={(body) => mutate(editing._id ? "PUT" : "POST", editing, body)} />}
+    {editing && <IssueEditor issue={editing} projectId={project._id} uid={uid} pending={pending} readOnly={readOnly} error={error} onClose={() => setEditing(null)} onSave={(body) => mutate(editing._id ? "PUT" : "POST", editing, body)} />}
     <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete issue?" description="This issue will be removed from your board. Use Load unresolved to restore it if its last status was not Done." pending={pending} error={error} onConfirm={() => mutate("DELETE", deleting)} />
     </div>
   </>;
@@ -147,12 +148,12 @@ export default function Workbench() {
   const [params, setParams] = useSearchParams();
   const projects = data || [];
   const project = projects.find((item) => item._id === params.get("project")) || projects[0];
-  const renderHeader = (action) => <PageHeader title="Workbench" description="Turn feedback into action. Track your project’s issues through to completion." action={project && <div className="flex w-full items-end gap-3 sm:w-auto">
-    <ProjectPicker className="min-w-0 flex-1" projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value }, { replace: true })} />
+  const renderHeader = (action) => <><PageHeader title="Workbench" description="Turn feedback into action. Track your project’s issues through to completion." action={project && <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+    <ProjectPicker className="min-w-0 max-sm:basis-full sm:flex-1" projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value }, { replace: true })} />
     {action}
-  </div>} />;
+  </div>} /></>;
   if (loading) return <>{renderHeader()}<LoadingState variant="workbench" /></>;
-  if (error) return <>{renderHeader()}<div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button onClick={reload}>Try again</Button></div></>;
+  if (error) return <>{renderHeader()}<LoadError onRetry={reload}>{error}</LoadError></>;
   if (!project) return <>{renderHeader()}<EmptyState title="Create a project first" description="Your project’s feedback issues will appear here once a summary is generated." /></>;
   return <ProjectBoard key={project._id} project={project} uid={user?.uid} renderHeader={renderHeader} />;
 }

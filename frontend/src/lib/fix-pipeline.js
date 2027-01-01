@@ -1,5 +1,5 @@
 export const stages = [
-  { id: "scope", label: "Assess scope", description: "Read the source and decide whether this issue fits a small fix." },
+  { id: "scope", label: "Assess scope", description: "Read the source and split the issue into steps small enough to review." },
   { id: "patch", label: "Prepare patch", description: "Generate exact edits and review them against the saved brief." },
   { id: "pr", label: "Draft pull request", description: "Create a branch and open a draft PR with the proposed changes." },
   { id: "review", label: "Review & merge", description: "Review the PR on GitHub, including any automated checks." },
@@ -15,7 +15,10 @@ export function pipelineStates(run) {
     let state = i < index ? "complete" : i === index ? "active" : "waiting";
     let detail = stage.description;
     if (stage.id === "scope" && run.assessment?.reason) detail = run.assessment.reason;
-    if (stage.id === "patch" && run.patch?.length) detail = `${new Set(run.patch.map(edit => edit.path)).size} files changed. ${run.review?.reason || "Exact replacements validated."}`;
+    if (stage.id === "patch" && run.patch?.length) {
+      const files = new Set(run.patch.map(edit => edit.path)).size;
+      detail = `${files} ${files === 1 ? "file" : "files"} changed. ${run.review?.reason || "Exact replacements validated."}`;
+    }
     if (stage.id === "pr" && run.prUrl) detail = `Draft PR #${run.prNumber || ""} created on ${run.repository}.`;
     if (i === index && run.message) detail = run.message;
     if (status === "eligible" && i === 0) state = "complete";

@@ -26,11 +26,15 @@
 .uf-panel { box-sizing: border-box; width: min(380px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--uf-border); border-radius: 20px; background: var(--uf-background); color: var(--uf-text); box-shadow: 0 16px 56px -20px rgb(0 0 0 / .25), 0 2px 8px rgb(0 0 0 / .05); scrollbar-width: thin; }
 .unified-feedback-root[data-theme="dark"] .uf-panel { box-shadow: 0 18px 64px -16px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .02); }
 .uf-morph-surface { position: relative; overflow: hidden; }
+/* The inner panel scrolls, so the painted background stays behind long forms. */
+.uf-panel-scroll { max-height: calc(100dvh - 42px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .uf-morph-surface.uf-panel, .uf-morph-surface.uf-launcher-surface { background: transparent; }
 .uf-surface-paint { position: absolute; inset: 0; border-radius: inherit; background: var(--uf-background); pointer-events: none; }
 .uf-launcher-surface { background: var(--uf-launcher-bg, var(--uf-accent)); color: var(--uf-launcher-text, var(--uf-accentText)); box-shadow: 0 6px 18px -4px rgb(0 0 0 / .18); }
 .uf-launcher-content { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .unified-feedback-root { --primary: var(--uf-accent); --primary-foreground: var(--uf-accentText); --foreground: var(--uf-text); --background: var(--uf-background); --muted-foreground: var(--uf-muted); --ring: var(--uf-accent); --color-primary: var(--uf-accent); --color-primary-foreground: var(--uf-accentText); --color-foreground: var(--uf-text); --color-background: var(--uf-background); --color-muted-foreground: var(--uf-muted); --color-ring: var(--uf-accent); }
+/* @property defaults do not reach a shadow root, and without this one borders have no style. */
+@layer base { :where(.unified-feedback-root) * { --tw-border-style: solid; } }
 .uf-form-content { padding: 24px; }
 .uf-heading-row, .uf-eyebrow, .uf-question-meta, .uf-form-footer { display: flex; align-items: center; justify-content: space-between; }
 .uf-eyebrow { justify-content: flex-start; gap: 8px; color: var(--uf-muted); font-size: 12px; font-weight: 500; line-height: 20px; }
@@ -72,11 +76,53 @@
 .uf-success { padding: 36px 24px 24px; text-align: center; }
 .uf-success-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 18px; border: 1px solid var(--uf-border); border-radius: 50%; background: var(--uf-surface); color: var(--uf-accent); }
 .uf-success .uf-button { margin-top: 24px; width: 100%; }
+.uf-report { display: grid; gap: 8px; margin-top: 24px; }
+.uf-success .uf-report .uf-button { margin: 0; text-decoration: none; }
+.uf-report-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.uf-report-link { margin-top: 4px; text-align: left; }
+.uf-report-link p { margin: 0 0 8px; }
+.uf-button-secondary { border-color: var(--uf-border); background: var(--uf-surface); color: var(--uf-text); }
+.uf-button-plain { background: transparent; color: var(--uf-muted); }
+.uf-button-wide { width: 100%; height: 42px; }
+.uf-extra { margin-top: 16px; }
+.uf-extra .uf-error { margin-top: 10px; }
+.uf-details-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.uf-text-button { flex: none; min-height: 28px; margin: 0 -6px 0 0; border: 0; border-radius: 6px; padding: 0 6px; background: transparent; color: var(--uf-muted); font: 500 12px/1.4 var(--uf-font, Inter, system-ui, sans-serif); text-decoration: underline; text-decoration-color: var(--uf-border); text-underline-offset: 3px; cursor: pointer; }
+.uf-text-button:disabled { opacity: .55; cursor: not-allowed; }
+.uf-pick { margin: 8px 0 0 -6px; }
+.uf-details-clip { overflow: hidden; }
+.uf-details { box-sizing: border-box; margin: 10px 0 0; border: 1px solid var(--uf-border); border-radius: 9px; padding: 10px 12px; max-height: 190px; overflow-y: auto; scrollbar-width: thin; background: var(--uf-surface); color: var(--uf-muted); font-size: 12px; line-height: 1.6; }
+.uf-details > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; padding: 2px 0; }
+.uf-details dd { margin: 0; color: var(--uf-text); overflow-wrap: anywhere; }
+.uf-details ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.uf-details time { display: block; color: var(--uf-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.uf-attachment { display: flex; align-items: center; gap: 4px; border: 1px solid var(--uf-border); border-radius: 9px; padding: 8px; background: var(--uf-surface); }
+.uf-attachment .uf-icon-button { flex: none; width: 32px; height: 32px; margin: 0; }
+.uf-thumbnail { flex: none; box-sizing: border-box; width: 64px; height: 44px; border: 1px solid var(--uf-border); border-radius: 6px; object-fit: cover; object-position: top; }
+.uf-attachment p { display: grid; flex: 1; min-width: 0; margin: 0 8px; font-size: 13px; line-height: 1.45; }
+.uf-attachment p span + span { color: var(--uf-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.uf-editor { box-sizing: border-box; width: min(960px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; border: 1px solid var(--uf-border); border-radius: 20px; padding: 20px; background: var(--uf-background); color: var(--uf-text); font-family: var(--uf-font, Inter, system-ui, sans-serif); text-align: left; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 24px 80px -16px rgb(0 0 0 / .45); }
+.uf-editor::backdrop { background: rgb(0 0 0 / .5); }
+.uf-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.uf-editor h2 { margin: 0; outline: none; font: 600 18px/1.35 var(--uf-font, Inter, system-ui, sans-serif); letter-spacing: -.02em; }
+.uf-editor p { margin: 4px 0 16px; color: var(--uf-muted); font-size: 13px; line-height: 1.6; }
+.uf-stage-frame { border: 1px solid var(--uf-border); border-radius: 12px; padding: 10px; background: var(--uf-surface); }
+.uf-stage { position: relative; width: min(100%, calc((100dvh - 264px) * var(--uf-ratio))); min-width: min(100%, 120px); margin: 0 auto; border-radius: 4px; outline: 1px solid var(--uf-border); overflow: hidden; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.uf-stage canvas { display: block; width: 100%; height: 100%; }
+.uf-cover { position: absolute; box-shadow: 0 0 0 1px rgb(255 255 255 / .55); }
+.uf-cover[data-draft] { opacity: .8; pointer-events: none; }
+.uf-cover button { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 24px; height: 24px; translate: -50% -50%; border: 0; border-radius: 50%; padding: 0; background: #fff; color: #1d1d20; cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.uf-cover:focus-within { z-index: 1; box-shadow: 0 0 0 2px var(--uf-accent), 0 0 0 4px var(--uf-accentText); }
+.uf-cover button:focus-visible { outline: 2px solid var(--uf-accent); outline-offset: 2px; }
+.uf-editor-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.uf-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .uf-spinner { width: 13px; height: 13px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; }
-.uf-button:focus-visible, .uf-icon-button:focus-visible, .uf-trigger:focus-visible { outline: 2px solid var(--uf-accent); outline-offset: 3px; }
+.uf-button:focus-visible, .uf-icon-button:focus-visible, .uf-trigger:focus-visible, .uf-text-button:focus-visible, .uf-details:focus-visible { outline: 2px solid var(--uf-accent); outline-offset: 3px; }
 @media (hover: hover) {
-  .uf-icon-button:not(:disabled):hover, .uf-button-back:not(:disabled):hover { background: var(--uf-surface); color: var(--uf-text); }
+  .uf-icon-button:not(:disabled):hover, .uf-button-back:not(:disabled):hover, .uf-button-plain:not(:disabled):hover { background: var(--uf-surface); color: var(--uf-text); }
   .uf-button-primary:not(:disabled):hover { filter: brightness(1.08); }
+  .uf-button-secondary:not(:disabled):hover { border-color: var(--uf-muted); }
+  .uf-text-button:not(:disabled):hover { color: var(--uf-text); }
   .uf-trigger:hover { filter: brightness(1.06); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -86,6 +132,12 @@
   .uf-button:not(:disabled):active, .uf-icon-button:not(:disabled):active { scale: .96; }
   .uf-spinner { animation: uf-spin .7s linear infinite; }
 }
+@media (max-width: 480px) {
+  .uf-editor { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); padding: 16px; }
+  .uf-stage { width: min(100%, calc((100dvh - 312px) * var(--uf-ratio))); }
+  .uf-editor-footer .uf-button { flex: 1; }
+  .uf-editor-footer .uf-button-primary { flex: 1 0 100%; height: 44px; }
+}
 @keyframes uf-spin { to { transform: rotate(360deg); } }
 
 .unified-feedback-root.uf-theme-swap *, .unified-feedback-root.uf-theme-swap *::before, .unified-feedback-root.uf-theme-swap *::after { transition: none !important; }
@@ -93,3 +145,30 @@
 .uf-fragment { position: fixed; z-index: 2147483004; overflow: hidden; pointer-events: none; }
 .uf-fragment-face { position: absolute; max-width: none; box-shadow: none; pointer-events: none; }
 .uf-dust-fallback { position: fixed; z-index: 2147483004; pointer-events: none; }
+
+.uf-pins { display: grid; gap: 8px; font-size: 12px; color: var(--uf-muted); }
+.uf-pins .uf-attachment p { overflow-wrap: anywhere; color: var(--uf-text); white-space: pre-wrap; }
+.uf-pin-number { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--uf-accent); color: var(--uf-accentText); font: 600 12px/1 var(--uf-font, system-ui); }
+.uf-pin-layer { position: fixed; inset: 0; z-index: 2147483002; pointer-events: none; overflow: hidden; font: 500 13px/1.45 var(--uf-font, system-ui); }
+.uf-pin-layer[data-picking] { pointer-events: auto; cursor: crosshair; z-index: 2147483647; }
+.uf-pin-layer > .uf-pin-number { position: absolute; box-shadow: 0 0 0 2px var(--uf-background), 0 2px 10px #0004; pointer-events: none; }
+.uf-pin-outline { position: absolute; outline: 2px solid var(--uf-accent); border-radius: 5px; background: color-mix(in srgb, var(--uf-accent) 9%, transparent); pointer-events: none; }
+.uf-pin-outline span { position: absolute; max-width: 170px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 6px; padding: 4px 8px; background: var(--uf-accent); color: var(--uf-accentText); font: 500 11px/16px ui-monospace, monospace; }
+.uf-pin-tools { position: absolute; display: flex; gap: 10px; max-width: calc(100vw - 24px); border: 1px solid var(--uf-border); border-radius: 16px; background: var(--uf-background); color: var(--uf-text); box-shadow: 0 12px 44px -10px #0004, 0 2px 6px #0001; outline: none; cursor: auto; }
+.uf-pin-bar { bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; width: max-content; translate: -50% 0; align-items: center; padding: 10px 10px 10px 16px; gap: 4px; }
+.uf-pin-bar p { margin-right: 8px; }
+.uf-pin-bar span, .uf-pin-comment details { display: block; color: var(--uf-muted); font-size: 12px; font-weight: 400; }
+.uf-pin-comment { flex-direction: column; width: 320px; overflow: auto; overscroll-behavior: contain; padding: 14px; overflow-wrap: anywhere; }
+.uf-pin-title { display: flex; gap: 8px; align-items: center; }
+.uf-pin-comment .uf-input { flex: none; height: 88px; resize: vertical; }
+.uf-pin-comment summary { width: max-content; cursor: pointer; padding: 3px 0; list-style: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--uf-border); }
+.uf-pin-comment summary::-webkit-details-marker { display: none; }
+@media (max-width: 500px) {
+  .uf-pin-bar span { display: none; }
+  .uf-pin-comment .uf-input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .uf-pin-outline { transition: left 110ms ease-out, top 110ms ease-out, width 110ms ease-out, height 110ms ease-out; }
+  .uf-pin-tools { animation: uf-pin-in 150ms ease-out; }
+}
+@keyframes uf-pin-in { from { opacity: 0; transform: translateY(5px); } }

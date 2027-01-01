@@ -1,5 +1,5 @@
-export const tactileButtonBase = "cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border font-normal shadow-md ring-0 transition-[filter] duration-200 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#7c99d7] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 inset-shadow-2xs inset-shadow-white/25";
+export const tactileButtonBase = "cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-heading font-medium transition-[background-color,box-shadow,color,scale] duration-150 ease-out enabled:active:scale-[0.97] [a&]:active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
-export const tactilePrimaryButton = "bg-linear-to-b from-[#5674ad] to-[#4b699f] text-white [text-shadow:0_1px_0_#405783] border-[#30456d]/50 shadow-[#26385b]/20 dark:bg-linear-to-t dark:from-[#5674ad] dark:to-[#4b699f] dark:border-[#30456d]/60";
+export const tactilePrimaryButton = "bg-(image:--button-primary-gradient) text-white shadow-(--shadow-primary) hover:shadow-(--shadow-primary-hover)";
 
-export const tactileSecondaryButton = "bg-linear-to-b from-[#fffefa]/85 to-[#e4e1d9] text-[#383631] [text-shadow:0_1px_0_#ffffff] border-[#b9b6ad] shadow-[#4e4b43]/20 dark:bg-linear-to-t dark:from-[#484848] dark:to-[#303030] dark:text-[#fafafa] dark:border-white/10 dark:[text-shadow:0_1px_0_#171716]";
+export const tactileSecondaryButton = "bg-popover text-foreground shadow-(--shadow-control) hover:bg-muted";

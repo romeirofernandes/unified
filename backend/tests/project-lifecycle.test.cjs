@@ -20,6 +20,7 @@ async function fixture() {
 }
 test("concurrent submissions and deletion cannot leave orphan responses", async () => {
   const { user, project, answers } = await fixture();
+  await Feedback.create({ projectId: project._id, formAnswers: answers, outcome: { state: "planned", decidedAt: new Date() } });
   await Promise.allSettled([
     ...Array.from({ length: 5 }, () => submitFeedback({ _id: project._id }, answers)),
     deleteProject({ _id: project._id, userId: user._id }),
@@ -73,7 +74,7 @@ test("public widget exposes only form configuration and cannot use UID headers a
   await Project.updateOne({ _id: project._id }, { $set: { slackWorkspace: "private-workspace", submissionKeyHash: "private-hash" } });
   const config = await fetch(`${base}/api/widget/${project._id}`);
   assert.equal(config.status, 200);
-  assert.deepEqual(Object.keys(await config.json()).sort(), ["appearance", "fields", "name", "shippingUpdatesEnabled", "theme"]);
+  assert.deepEqual(Object.keys(await config.json()).sort(), ["appearance", "capture", "fields", "name", "shippingUpdatesEnabled", "theme"]);
   const denied = await fetch(`${base}/api/private`, { headers: { "firebase-uid": user.firebaseUid } });
   assert.equal(denied.status, 401);
   const post = (formAnswers) => fetch(`${base}/api/widget/${project._id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ formAnswers }) });

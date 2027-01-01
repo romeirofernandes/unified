@@ -1,7 +1,6 @@
-import { cycleWorkspaceBackground } from "@/lib/workspace-background";
-import { changeTheme } from "@/lib/theme-transition";
 import { useEffect, type ReactNode } from "react";
 import { ThemeProvider, useTheme } from "next-themes";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { FluidRoot } from "@/components/fluid-root";
 import { AuthProvider } from "@/context/AuthContext";
 
@@ -17,7 +16,7 @@ function AppearanceShortcut() {
           ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
       if (
-        !["d", "b"].includes(event.key.toLowerCase()) ||
+        event.key.toLowerCase() !== "d" ||
         event.defaultPrevented ||
         event.isComposing ||
         event.repeat ||
@@ -31,11 +30,8 @@ function AppearanceShortcut() {
       }
 
       event.preventDefault();
-      if (event.key.toLowerCase() === "b") {
-        cycleWorkspaceBackground();
-      } else {
-        changeTheme(setTheme, resolvedTheme === "dark" ? "light" : "dark");
-      }
+      // A keyboard toggle is instant; the button cross-fades.
+      setTheme(resolvedTheme === "dark" ? "light" : "dark");
     }
 
     window.addEventListener("keydown", handleKeyDown);
@@ -47,10 +43,12 @@ function AppearanceShortcut() {
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <FluidRoot>
-        <AppearanceShortcut />
-        <AuthProvider>{children}</AuthProvider>
+        <TooltipProvider delayDuration={400}>
+          <AppearanceShortcut />
+          <AuthProvider>{children}</AuthProvider>
+        </TooltipProvider>
       </FluidRoot>
     </ThemeProvider>
   );

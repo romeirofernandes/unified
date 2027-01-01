@@ -1,19 +1,22 @@
-import { forgetResource } from "@/lib/resource-cache";
-import { useState } from "react";
-import ProjectPreview from "@/components/dashboard/ProjectPreview";
+import { forgetProject } from "@/lib/resource-cache";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import ProjectModal from "@/components/dashboard/ProjectModal";
 import ProjectCard from "@/components/dashboard/ProjectCard";
 import PageHeader from "@/components/shared/PageHeader";
 import {
   EmptyState,
-  ErrorMessage,
+  LoadError,
   LoadingState,
 } from "@/components/shared/PageState";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { controlClass } from "@/components/shared/FormField";
 import { useAuth } from "@/hooks/use-auth";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { apiRequest } from "@/lib/api";
+
+const searchFrom = 9;
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -21,7 +24,8 @@ export default function Dashboard() {
     "/projects",
     user?.uid,
   );
-  const [previewing, setPreviewing] = useState(null);
+  // The cards still work without this, so its errors stay quiet.
+  const { data: overview } = useApiResource("/insights/overview", user?.uid);
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
   const [creationKey, setCreationKey] = useState(0);
@@ -29,6 +33,18 @@ export default function Dashboard() {
   const [pending, setPending] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const projects = data || [];
+  const [query, setQuery] = useState("");
+  const searchable = projects.length >= searchFrom;
+  const term = searchable ? query.trim().toLowerCase() : "";
+  const matches = term ? projects.filter((project) => project.name.toLowerCase().includes(term)) : projects;
+  const [params, setParams] = useSearchParams();
+
+  // Other pages can send someone here to start a project.
+  useEffect(() => {
+    if (!params.has("new")) return;
+    setCreating(true);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   function openCreate() {
     setEditing(null);
@@ -75,8 +91,7 @@ export default function Dashboard() {
       setData((previous) =>
         previous.filter((project) => project._id !== deleting._id),
       );
-      forgetResource(`/projects/${deleting._id}`, user.uid);
-      forgetResource(`/feedback/project/${deleting._id}`, user.uid);
+      forgetProject(deleting._id, user.uid, { quiet: true });
       setDeleting(null);
     } catch (error) {
       setDeleteError(error.message);
@@ -88,33 +103,28 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        title="Your projects"
-        description="Collect feedback, follow the conversation, and make the next release clearer."
+        title="Projects"
+        description={data ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}` : "Loading your projects"}
         action={
           <Button onClick={openCreate} disabled={loading}>
             Create project
           </Button>
         }
       />
-      {error && (
-        <div className="space-y-3">
-          <ErrorMessage>{error}</ErrorMessage>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </div>
-      )}
+      <LoadError onRetry={reload}>{error}</LoadError>
       {loading ? (
         <LoadingState variant="projects" />
       ) : (
-        !error &&
-        (projects.length ? (
-          <div className="grid items-stretch gap-5 lg:grid-cols-2 xl:grid-cols-3">
-            {projects.map((project) => (
+        data &&
+        (projects.length ? (<>
+          {searchable && <input type="search" aria-label="Search projects" maxLength={120} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects…" className={`${controlClass} sm:max-w-md [&::-webkit-search-cancel-button]:appearance-none`} />}
+          {!matches.length && <p role="status" className="text-sm text-muted-foreground">No projects match “{query.trim()}”.</p>}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {matches.map((project) => (
               <ProjectCard
                 key={project._id}
                 project={project}
-                onPreview={setPreviewing}
+                stats={overview?.projects?.[project._id]}
                 onEdit={(project) => {
                   setEditing(project);
                   setCreationKey((previous) => previous + 1);
@@ -127,16 +137,16 @@ export default function Dashboard() {
               />
             ))}
           </div>
-        ) : (
+        </>) : (
           <EmptyState
-            title="Make room for your first conversation."
-            description="Create a project, choose your questions, and add the feedback widget to your app."
-            action="Create your first project"
+            drawing={{ figure: "switchboard", hub: "unified", apps: ["Website", "App", "Docs", "", "", ""] }}
+            title="No projects yet"
+            description="Create one, choose your questions and add the widget to your app."
+            action="Create project"
             onAction={openCreate}
           />
         ))
       )}
-      {previewing && <ProjectPreview isOpen project={previewing} onClose={() => setPreviewing(null)} />}
       <ProjectModal
         key={creationKey}
         isOpen={creating}

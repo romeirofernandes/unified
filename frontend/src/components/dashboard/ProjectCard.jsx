@@ -1,62 +1,64 @@
+import { Link, useNavigate } from "react-router-dom";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Delete01Icon, MoreHorizontalIcon, PencilEdit01Icon, SourceCodeIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownTrigger, DropdownContent, DropdownSeparator } from "@/components/ui/dropdown";
+import { MenuItem } from "@/components/ui/menu-item";
 import { useAuth } from "@/hooks/use-auth";
 import { prefetchResource } from "@/lib/resource-cache";
 import { preloadPage } from "@/lib/preload-page";
-import { Link } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete01Icon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { raisedCardSurface } from "@/components/ui/cardStyles";
+import FormThumbnail from "./FormThumbnail";
 
-export default function ProjectCard({ project, onEdit, onDelete, onPreview }) {
+const icon = (source) => function MenuIcon({ size = 16, className }) {
+  return <HugeiconsIcon icon={source} size={size} strokeWidth={1.6} className={className} aria-hidden="true" />;
+};
+const EditIcon = icon(PencilEdit01Icon), SetupIcon = icon(SourceCodeIcon), TeamIcon = icon(UserGroupIcon), DeleteIcon = icon(Delete01Icon);
+
+function Status({ responses, waiting }) {
+  if (!responses) return <span className="text-muted-foreground">No responses yet</span>;
+  if (waiting === undefined) return <span className="text-muted-foreground">{responses} {responses === 1 ? "response" : "responses"}</span>;
+  return waiting
+    ? <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-fluid-accent" />{waiting} waiting for an answer</span>
+    : <span className="flex items-center gap-2 text-muted-foreground"><span aria-hidden="true" className="size-1.5 rounded-full bg-success" />All answered</span>;
+}
+
+export default function ProjectCard({ project, stats, onEdit, onDelete }) {
   const { user } = useAuth();
-  const prepare = () => { preloadPage(`/project/${project._id}/feedbacks`); void prefetchResource(`/feedback/project/${project._id}`, user?.uid).catch(() => {}); };
-  const count = project.feedbackCount ?? 0;
+  const navigate = useNavigate();
+  const base = `/project/${project._id}`;
+  const responses = project.feedbackCount ?? 0;
+  const canEdit = project.role !== "viewer";
+  const isOwner = !project.role || project.role === "owner";
+  const prepare = () => {
+    preloadPage(`${base}/feedbacks`);
+    void prefetchResource(`/feedback/project/${project._id}`, user?.uid).catch(() => {});
+  };
+  const items = [
+    canEdit && { icon: EditIcon, label: "Edit form", onSelect: () => onEdit(project) },
+    { icon: SetupIcon, label: "Setup", onSelect: () => navigate(`${base}/setup`) },
+    { icon: TeamIcon, label: "Team", onSelect: () => navigate(`${base}/team`) },
+  ].filter(Boolean);
   return (
-    <Card
-      className={`${raisedCardSurface} relative flex h-full min-h-36 min-w-0 flex-col p-4 transition-colors hover:border-fluid-accent/50`}
-    >
-      <div className="absolute end-3 top-3 z-10 flex gap-2">
-        <Button
-          variant="secondary"
-          size="icon-compact"
-          onClick={() => onEdit(project)}
-          aria-label={`Edit ${project.name}`}
-          title="Edit project"
-        >
-          <HugeiconsIcon icon={PencilEdit01Icon} size={15} aria-hidden="true" />
-        </Button>
-        <Button
-          variant="destructive"
-          size="icon-compact"
-          onClick={() => onDelete(project)}
-          aria-label={`Delete ${project.name}`}
-          title="Delete project"
-        >
-          <HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" />
-        </Button>
+    <article className="group/project relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors has-[a:hover]:border-foreground/25">
+      <FormThumbnail project={project} />
+      <div className="flex items-start gap-2 p-4 pe-2.5">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] leading-6 font-semibold">
+            <Link to={`${base}/feedbacks`} onPointerEnter={prepare} onFocus={prepare} className="block truncate outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">{project.name}</Link>
+          </h2>
+          <p className="mt-0.5 text-[13px] leading-5"><Status responses={responses} waiting={stats?.waiting} /></p>
+        </div>
+        <div className="relative z-10">
+          <DropdownMenu>
+            <DropdownTrigger render={<Button variant="ghost" size="icon-compact" aria-label={`Actions for ${project.name}`}><HugeiconsIcon icon={MoreHorizontalIcon} size={18} aria-hidden="true" /></Button>} />
+            <DropdownContent align="end" className="min-w-44">
+              {items.map((item, index) => <MenuItem key={item.label} index={index} {...item} />)}
+              {isOwner && <DropdownSeparator />}
+              {isOwner && <MenuItem index={items.length} icon={DeleteIcon} label="Delete project" className="text-destructive" onSelect={() => onDelete(project)} />}
+            </DropdownContent>
+          </DropdownMenu>
+        </div>
       </div>
-      <h2 className="pe-20 text-lg leading-7">
-        <Link
-          to={`/project/${project._id}/feedbacks`}
-          onMouseEnter={prepare}
-          onFocus={prepare}
-          className="break-words outline-none focus-visible:underline after:absolute after:inset-0 after:rounded-md"
-        >
-          {project.name}
-        </Link>
-      </h2>
-      {project.description && (
-        <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
-          {project.description}
-        </p>
-      )}
-      <div className="relative z-10 mt-auto flex items-center justify-between gap-3 pt-3">
-        <button type="button" className="h-8 rounded-md border border-dashed border-border bg-transparent px-3 text-xs text-foreground transition-colors duration-200 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none" onClick={() => onPreview(project)}>Preview</button>
-        <span className="rounded-full border border-[#30456d]/40 bg-[#5575b4] px-2.5 py-1 text-xs font-medium tabular-nums text-white">
-          {count} {count === 1 ? "response" : "responses"}
-        </span>
-      </div>
-    </Card>
+    </article>
   );
 }

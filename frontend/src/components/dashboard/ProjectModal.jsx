@@ -2,14 +2,14 @@ import { Checkbox } from "@/components/motion/checkbox";
 import { projectDraftKey } from "@/lib/project-draft";
 import { useTheme } from "next-themes";
 import { usePreviewTheme } from "@/hooks/use-preview-theme";
-import AnimatedEditorBody from "@/components/projects/AnimatedEditorBody";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/motion/tabs";
-import { lazy, Suspense, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ErrorMessage } from "@/components/shared/PageState";
 import FormField from "@/components/shared/FormField";
 import ProjectFormPreview from "@/components/projects/ProjectFormPreview";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -30,12 +29,18 @@ import {
   serializeFields,
 } from "@/lib/project-fields";
 
-const FormAppearance = lazy(
-  () => import("@/components/projects/FormAppearance"),
-);
-const VoiceFormBuilder = lazy(
-  () => import("@/components/projects/VoiceFormBuilder"),
-);
+const loadAppearance = () => import("@/components/projects/FormAppearance");
+const loadVoice = () => import("@/components/projects/VoiceFormBuilder");
+const FormAppearance = lazy(loadAppearance);
+const VoiceFormBuilder = lazy(loadVoice);
+
+function Extra({ label, checked, onChange, disabled, children }) {
+  const helpId = useId();
+  return <div className="space-y-1.5">
+    <Checkbox label={label} checked={checked} onCheckedChange={onChange} disabled={disabled} aria-describedby={helpId} />
+    <p id={helpId} className="text-pretty text-[13px] leading-5 text-muted-foreground">{children}</p>
+  </div>;
+}
 
 export default function ProjectModal({
   isOpen,
@@ -46,11 +51,11 @@ export default function ProjectModal({
   const { resolvedTheme } = useTheme();
   const [previewTheme, setPreviewTheme] = usePreviewTheme(isOpen);
   const formId = useId();
-  const headerRef = useRef(null);
-  const modalRef = useRef(null);
+  const isOwner = !project?.role || project.role === "owner";
   const [step, setStep] = useState(1);
   const [name, setName] = useState(project?.name || "");
-  const [shippingUpdatesEnabled, setShippingUpdatesEnabled] = useState(project?.shippingUpdatesEnabled === true);
+  const [shippingUpdatesEnabled, setShippingUpdatesEnabled] = useState(project ? project.shippingUpdatesEnabled === true : true);
+  const [capture, setCapture] = useState({ pins: project ? project.capture?.pins === true : true, details: project?.capture?.details === true, screenshot: project?.capture?.screenshot === true });
   const [description, setDescription] = useState(project?.description || "");
   const [theme, setTheme] = useState(() =>
     project?.theme || (resolvedTheme === "dark" ? "dark" : "light"),
@@ -78,13 +83,29 @@ export default function ProjectModal({
     theme,
     appearance,
     shippingUpdatesEnabled,
+    capture,
     fields,
   });
   const [initialDraftKey] = useState(() => draftKey);
-  const hasChanges = !project || draftKey !== initialDraftKey;
+  const edited = draftKey !== initialDraftKey;
+  const hasChanges = !project || edited;
+  const [discarding, setDiscarding] = useState(false);
   const [expanded, setExpanded] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+
+  // Fetch the other tabs while the first one is being filled in.
+  useEffect(() => {
+    if (!isOpen) return;
+    void loadAppearance().catch(() => {});
+    void loadVoice().catch(() => {});
+  }, [isOpen]);
+
+  function requestClose() {
+    if (pending) return;
+    if (edited) setDiscarding(true);
+    else onClose();
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -110,6 +131,7 @@ export default function ProjectModal({
         theme,
         appearance,
         shippingUpdatesEnabled,
+        capture,
         fields: serializeFields(fields),
       });
       onClose();
@@ -124,16 +146,14 @@ export default function ProjectModal({
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+        if (!open) requestClose();
       }}
     >
       <DialogContent
-        ref={modalRef}
-        className="flex h-[min(900px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-md border border-border bg-background p-0 text-foreground sm:max-w-[1060px]"
+        className="flex h-[min(900px,calc(100dvh-2rem))] flex-col overflow-hidden bg-background p-0 text-foreground sm:max-w-[1040px]"
         size="xl"
         showCloseButton={!pending}
       >
-        <div className="flex min-h-0 flex-1 flex-col">
         <Tabs
           value={String(step)}
           onValueChange={(value) => {
@@ -145,202 +165,177 @@ export default function ProjectModal({
           variant="underline"
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div ref={headerRef} className="shrink-0">
-            <DialogHeader className="mb-0 px-5 pb-0 pt-5 sm:px-6">
-              <div className="flex flex-col gap-4 pe-10 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 space-y-1.5">
-                  <DialogTitle>
-                    {project ? "Edit project" : "Create a project"}
-                  </DialogTitle>
-                  <DialogDescription>
-                    Set up your project, questions, and appearance.
-                  </DialogDescription>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <Button
-                    type="submit"
-                    form={formId}
-                    disabled={!name.trim() || pending || !hasChanges}
-                    loading={pending}
-                  >
-                    {project ? "Save changes" : "Create project"}
-                  </Button>
-                </div>
-              </div>
-              <TabsList
-                className="mt-4 w-full gap-0 border-b border-border"
-                aria-label="Project editor"
-              >
-                {["Project details", "Questions", "Appearance"].map(
-                  (label, index) => (
-                    <TabsTrigger
-                      key={label}
-                      value={String(index + 1)}
-                      disabled={pending}
-                      indicatorClassName="h-0.5 bg-fluid-accent"
-                      className="min-h-11 min-w-0 flex-1 justify-center px-2 pb-3 pt-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-sm"
-                    >
-                      {label}
-                    </TabsTrigger>
-                  ),
-                )}
-              </TabsList>
-            </DialogHeader>
-          </div>
+          <DialogHeader className="mb-0 shrink-0 gap-0 px-5 pt-5 sm:px-6">
+            <DialogTitle>{project ? "Edit project" : "Create a project"}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Set up your project, questions and appearance.
+            </DialogDescription>
+            <TabsList
+              className="mt-2 w-full gap-5 border-b border-border"
+              aria-label="Project editor"
+            >
+              {["Details", "Questions", "Appearance"].map((label, index) => (
+                <TabsTrigger
+                  key={label}
+                  value={String(index + 1)}
+                  disabled={pending}
+                  className="rounded-sm px-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {label}
+                  {index === 1 && <span className="ms-1.5 text-xs font-normal tabular-nums text-muted-foreground">{fields.length}</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </DialogHeader>
           <form
             id={formId}
             noValidate
             onSubmit={handleSubmit}
-            className="flex min-h-0 flex-1 flex-col"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
           >
-            <AnimatedEditorBody headerRef={headerRef}>
-              <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-                <fieldset disabled={pending} className="min-w-0 space-y-5">
-                  <TabsContent value="1" className="mt-0 space-y-5">
-                    <FormField
-                      label="Project name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      required
-                      maxLength={120}
-                      autoFocus
-                      placeholder="My product"
-                    />
-                    <FormField
-                      as="textarea"
-                      label="Description"
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value)}
-                      rows={3}
-                      maxLength={1000}
-                      placeholder="What are you collecting feedback on?"
-                    />
-                  </TabsContent>
-                  <TabsContent value="2" className="mt-0 space-y-4">
-                    <div className="space-y-2 rounded-md border border-border p-4">
-                      <Checkbox label="Offer email updates when requests ship" checked={shippingUpdatesEnabled} onCheckedChange={setShippingUpdatesEnabled} aria-describedby={`${formId}-shipping-help`} />
-                      <p id={`${formId}-shipping-help`} className="text-sm text-muted-foreground">Let people opt in when submitting feedback. They’ll get an email when a linked issue is marked done. Turning this off also pauses shipping emails.</p>
-                    </div>
-                    <div className="mb-4">
-                      {
-                        <Suspense
-                          fallback={
-                            <p className="text-sm text-muted-foreground">
-                              Opening voice input…
-                            </p>
-                          }
-                        >
-                          <VoiceFormBuilder
-                            active={isOpen && !pending && step === 2}
-                            onApply={(draft) => {
-                              if (fields.length + draft.fields.length > 50) {
-                                setError(
-                                  "A form can contain up to 50 questions.",
-                                );
-                                return;
-                              }
-                              const added = draft.fields.map((field) => ({
-                                ...createField(field.type),
-                                ...field,
-                                options: (field.options || []).map(
-                                  (option) => ({
-                                    ...option,
-                                    id: crypto.randomUUID(),
-                                  }),
-                                ),
-                              }));
-                              setFields((previous) => [...previous, ...added]);
-                              if (!name.trim()) setName(draft.name);
-                              if (!description.trim())
-                                setDescription(draft.description);
-                              setExpanded(added[0]?.id || null);
-                              setStep(2);
-                            }}
-                          />
-                        </Suspense>
+            <div className="min-w-0 lg:overflow-y-auto lg:overscroll-contain">
+            <fieldset disabled={pending} className="min-w-0 p-5 sm:p-6">
+              <TabsContent value="1" className="mt-0 space-y-5">
+                <FormField
+                  label="Project name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  maxLength={120}
+                  autoFocus
+                  placeholder="My product"
+                />
+                <FormField
+                  as="textarea"
+                  label="Description (optional)"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="What are you collecting feedback on?"
+                />
+              </TabsContent>
+              <TabsContent value="2" className="mt-0 space-y-5">
+                <Suspense fallback={<div className="shimmer-block h-[46px] rounded-xl" role="status" aria-label="Loading form builder" />}>
+                  <VoiceFormBuilder
+                    active={isOpen && !pending && step === 2}
+                    onApply={(draft) => {
+                      if (fields.length + draft.fields.length > 50) {
+                        setError("A form can contain up to 50 questions.");
+                        return;
                       }
-                    </div>
-
-                    <div className="space-y-3">
-                      {fields.map((field, index) => (
-                        <FieldEditor
-                          key={field.id}
-                          field={field}
-                          index={index}
-                          open={expanded === field.id}
-                          onOpenChange={(open) =>
-                            setExpanded(open ? field.id : null)
-                          }
-                          onChange={(patch) =>
-                            setFields((previous) =>
-                              previous.map((item) =>
-                                item.id === field.id
-                                  ? { ...item, ...patch }
-                                  : item,
-                              ),
-                            )
-                          }
-                          onRemove={() =>
-                            setFields((previous) =>
-                              previous.filter((item) => item.id !== field.id),
-                            )
-                          }
-                        />
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <Button
-                        disabled={fields.length >= 50}
-                        onClick={() => {
-                          const field = createField();
-                          setFields((previous) => [...previous, field]);
-                          setExpanded(field.id);
-                        }}
-                      >
-                        <HugeiconsIcon
-                          icon={Add01Icon}
-                          size={16}
-                          aria-hidden="true"
-                        />{" "}
-                        Add question
-                      </Button>
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="3" className="mt-0">
-                    {step === 3 && (
-                      <Suspense
-                        fallback={
-                          <p className="text-sm text-muted-foreground">
-                            Opening theme controls…
-                          </p>
-                        }
-                      >
-                        <FormAppearance
-                          appearance={appearance}
-                          onChange={setAppearance}
-                          mode={previewTheme}
-                        />
-                      </Suspense>
-                    )}
-                  </TabsContent>
-                  <ErrorMessage>{error}</ErrorMessage>
-                </fieldset>
-                <div className="min-w-0 lg:sticky lg:top-0 lg:max-h-[var(--editor-height)] lg:overflow-y-auto lg:overscroll-contain">
-                  <ProjectFormPreview
-                    name={name}
-                    shippingUpdatesEnabled={shippingUpdatesEnabled}
-                    fields={fields}
-                    theme={previewTheme}
-                    appearance={appearance}
-                    onThemeChange={(mode) => { setPreviewTheme(mode); setTheme(mode); }}
-                    disabled={pending}
+                      const added = draft.fields.map((field) => ({
+                        ...createField(field.type),
+                        ...field,
+                        options: (field.options || []).map((option) => ({
+                          ...option,
+                          id: crypto.randomUUID(),
+                        })),
+                      }));
+                      setFields((previous) => [...previous, ...added]);
+                      if (!name.trim()) setName(draft.name);
+                      if (!description.trim()) setDescription(draft.description);
+                      setExpanded(added[0]?.id || null);
+                      setStep(2);
+                    }}
                   />
-                </div>
-              </div>
-            </AnimatedEditorBody>
+                </Suspense>
+
+                {fields.length > 0 && (
+                  <div className="divide-y divide-border rounded-xl border border-border bg-card">
+                    {fields.map((field, index) => (
+                      <FieldEditor
+                        key={field.id}
+                        field={field}
+                        index={index}
+                        open={expanded === field.id}
+                        onOpenChange={(open) => setExpanded(open ? field.id : null)}
+                        onChange={(patch) =>
+                          setFields((previous) =>
+                            previous.map((item) =>
+                              item.id === field.id ? { ...item, ...patch } : item,
+                            ),
+                          )
+                        }
+                        onRemove={() =>
+                          setFields((previous) =>
+                            previous.filter((item) => item.id !== field.id),
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  disabled={fields.length >= 50}
+                  onClick={() => {
+                    const field = createField();
+                    setFields((previous) => [...previous, field]);
+                    setExpanded(field.id);
+                  }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+                    Add question
+                  </span>
+                </Button>
+                <fieldset className="space-y-4 border-t border-border pt-5">
+                  <legend className="sr-only">Extras</legend>
+                  <Extra label="Offer email updates when requests ship" checked={shippingUpdatesEnabled} onChange={setShippingUpdatesEnabled} disabled={!isOwner}>People can opt in when they respond, and get an email when a linked issue is done. Turning this off pauses those emails.</Extra>
+                  <Extra label="Let people point at the page" checked={capture.pins} onChange={(pins) => setCapture((value) => ({ ...value, pins }))}>They pick the button or section they mean and write a comment on it. You get the component and where it is.</Extra>
+                  <Extra label="Include page and browser details" checked={capture.details} onChange={(details) => setCapture((value) => ({ ...value, details }))}>Adds the page, browser, screen size and recent errors, so you don’t have to ask. People can check it or leave it out.</Extra>
+                  <Extra label="Let people attach a screenshot" checked={capture.screenshot} onChange={(screenshot) => setCapture((value) => ({ ...value, screenshot }))}>Form fields are covered when they capture the tab. Uploaded pictures are theirs to cover. Pictures are deleted after 90 days.</Extra>
+                </fieldset>
+              </TabsContent>
+              <TabsContent value="3" className="mt-0">
+                {step === 3 && (
+                  <Suspense fallback={<div className="shimmer-block h-64 rounded-xl" role="status" aria-label="Loading appearance controls" />}>
+                    <FormAppearance
+                      appearance={appearance}
+                      onChange={setAppearance}
+                      mode={previewTheme}
+                    />
+                  </Suspense>
+                )}
+              </TabsContent>
+            </fieldset>
+            </div>
+            <div className="min-w-0 border-t border-border bg-muted/50 p-5 sm:p-6 lg:overflow-y-auto lg:overscroll-contain lg:border-s lg:border-t-0">
+              <ProjectFormPreview
+                name={name}
+                shippingUpdatesEnabled={shippingUpdatesEnabled}
+                fields={fields}
+                theme={previewTheme}
+                appearance={appearance}
+                onThemeChange={(mode) => { setPreviewTheme(mode); setTheme(mode); }}
+                disabled={pending}
+              />
+            </div>
           </form>
         </Tabs>
-        </div>
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3 sm:px-6">
+          {error && <p role="alert" className="me-auto min-w-0 text-[13px] text-destructive">{error}</p>}
+          <Button type="button" variant="ghost" disabled={pending} onClick={requestClose}>Cancel</Button>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={!name.trim() || pending || !hasChanges}
+            loading={pending}
+          >
+            {project ? "Save changes" : "Create project"}
+          </Button>
+        </footer>
+        <ConfirmDialog
+          open={discarding}
+          onClose={() => setDiscarding(false)}
+          onConfirm={() => { setDiscarding(false); onClose(); }}
+          title="Discard your changes?"
+          description="What you’ve changed in this project won’t be saved."
+          confirmLabel="Discard"
+        />
       </DialogContent>
     </Dialog>
   );

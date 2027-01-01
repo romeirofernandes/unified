@@ -27,7 +27,7 @@ function createWebhook({ Run: Runs = Run, secret = () => process.env.GITHUB_APP_
     try {
       // Queue the existing durable worker. It reads canonical GitHub state before changing a run.
       // Replayed deliveries only schedule the same read; they cannot ship a fix or send email.
-      await Runs.updateMany(filter, { $set: { nextCheckAt: new Date() } });
+      await Runs.updateMany(filter, { $set: { nextCheckAt: new Date() } }, { timestamps: false });
       return res.sendStatus(202);
     } catch { return res.sendStatus(503); }
   };

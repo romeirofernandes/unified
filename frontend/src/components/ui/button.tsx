@@ -22,10 +22,9 @@ const buttonVariants = cva(
     // whitespace-nowrap: a label never breaks onto 2 lines. It also makes
     // the label the button's narrowest width, so a tight row moves the
     // button (or overflows) instead of squeezing it.
-    "group relative isolate inline-flex items-center justify-center outline-none cursor-pointer select-none whitespace-nowrap",
+    "group relative isolate inline-flex items-center justify-center cursor-pointer select-none whitespace-nowrap",
     tactileButtonBase,
     "disabled:opacity-50 disabled:pointer-events-none",
-    "focus-visible:ring-1 focus-visible:ring-[color:var(--focus-ring,#6B97FF)]",
   ],
   {
     variants: {
@@ -34,16 +33,17 @@ const buttonVariants = cva(
         secondary: tactileSecondaryButton,
         tertiary: "text-foreground",
         ghost: "text-muted-foreground hover:text-foreground",
-        destructive: "bg-linear-to-b from-[#bf4b46] to-[#a83f3b] border-[#963b38] text-white shadow-black/20",
-        "destructive-ghost": "text-destructive hover:text-destructive",
+        destructive: "bg-(image:--button-destructive-gradient) text-white shadow-(--shadow-danger) hover:brightness-93",
+        "destructive-outline": "bg-destructive/8 text-destructive shadow-[inset_0_0_0_1px_var(--destructive-border)] hover:bg-destructive/15",
+        "destructive-ghost": "text-muted-foreground hover:text-destructive",
       },
       // The two-step size ladder shared by every control — see /docs/sizes.
       // default = 36px control height, compact = 28px for dense surfaces.
       size: {
         default: "h-10 px-4 text-[length:var(--fs-body,13px)] leading-[var(--lh-body,20px)] gap-2",
-        compact: "h-10 px-4 text-[13px] leading-5 gap-2",
+        compact: "h-8 px-3 text-[13px] leading-5 gap-1.5 rounded-md pointer-coarse:h-10",
         icon: "h-10 w-10 p-0 [&_svg]:h-4 [&_svg]:w-4",
-        "icon-compact": "h-7 w-7 p-0 [&_svg]:h-3.5 [&_svg]:w-3.5",
+        "icon-compact": "h-7 w-7 rounded-md pointer-coarse:h-10 pointer-coarse:w-10 p-0 [&_svg]:h-3.5 [&_svg]:w-3.5",
       },
       iconLeft: { true: "" },
       iconRight: { true: "" },
@@ -113,15 +113,9 @@ interface ButtonProps
    same-color box-shadow spread fills it back out to the full bounds.
    Pressing collapses the spread, shrinking the surface by exactly 1px per
    side at any width — a scale would warp (2% of a 400px button is 8px
-   sideways but under 1px vertically). Primary's fills are opaque
-   color-mix()es. Secondary's are see-through (--tint), so it takes on the
-   surface or tinted banner under it; its fill and spread ring still never
-   double up, since an outer shadow renders only outside the surface box. */
+   sideways but under 1px vertically). Filled variants paint their own root
+   and have no entry here. */
 const bgVariants: Record<string, string> = {
-  primary:
-    "bg-[image:var(--button-primary-gradient)] shadow-[0_0_0_1px_var(--button-primary-border)] group-hover:brightness-110 group-active:brightness-95 group-active:shadow-[0_0_0_0px_var(--button-primary-border)]",
-  secondary:
-    "bg-[image:var(--button-secondary-gradient)] shadow-[0_0_0_1px_var(--button-secondary-border)] group-hover:brightness-105 group-active:brightness-95 group-active:shadow-[0_0_0_0px_var(--button-secondary-border)]",
   // The border ring is an outer 1px shadow at rest that hands off to an
   // inset 1px shadow when pressed, so the ring moves inward with the
   // surface. The translucent fill only ever reaches the ring's inner edge
@@ -132,27 +126,19 @@ const bgVariants: Record<string, string> = {
   // render only outside the surface box.
   ghost:
     "bg-transparent shadow-[0_0_0_1px_transparent] group-hover:bg-hover group-hover:shadow-[0_0_0_1px_var(--hover)] group-active:bg-active group-active:shadow-[0_0_0_0px_var(--active)]",
-  destructive:
-    "bg-[image:var(--button-destructive-gradient)] shadow-[0_0_0_1px_var(--button-destructive-border)] group-hover:brightness-110 group-active:brightness-95 group-active:shadow-[0_0_0_0px_var(--button-destructive-border)]",
   "destructive-ghost":
-    "bg-transparent shadow-[0_0_0_1px_transparent] group-hover:bg-destructive/10 group-hover:shadow-[0_0_0_1px_var(--destructive-border)] group-active:bg-destructive/15 group-active:shadow-[0_0_0_0px_var(--destructive-border)]",
+    "bg-transparent shadow-[0_0_0_1px_transparent] group-hover:bg-destructive/10 group-active:bg-destructive/15",
 };
 
 /* Forced-active (`active` prop): pressed colors at full size; the
    geometric press-collapse still reacts on top. */
 const activeBgVariants: Record<string, string> = {
-  primary:
-    "bg-[image:var(--button-primary-gradient)] shadow-[0_0_0_1px_var(--button-primary-border)] group-active:brightness-95 group-active:shadow-[0_0_0_0px_var(--button-primary-border)]",
-  secondary:
-    "bg-[image:var(--button-secondary-gradient)] shadow-[0_0_0_1px_var(--button-secondary-border)] group-active:brightness-95 group-active:shadow-[0_0_0_0px_var(--button-secondary-border)]",
   tertiary:
     "bg-active shadow-[0_0_0_1px_var(--border),inset_0_0_0_0px_var(--border)] group-active:shadow-[0_0_0_0px_var(--border),inset_0_0_0_1px_var(--border)]",
   ghost:
     "bg-active shadow-[0_0_0_1px_var(--active)] group-active:shadow-[0_0_0_0px_var(--active)]",
-  destructive:
-    "bg-[image:var(--button-destructive-gradient)] shadow-[0_0_0_1px_var(--button-destructive-border)] group-active:brightness-95 group-active:shadow-[0_0_0_0px_var(--button-destructive-border)]",
   "destructive-ghost":
-    "bg-destructive/10 shadow-[0_0_0_1px_var(--destructive-border)] group-active:bg-destructive/15 group-active:shadow-[0_0_0_0px_var(--destructive-border)]",
+    "bg-destructive/10 shadow-[0_0_0_1px_transparent] group-active:bg-destructive/15",
 };
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -217,7 +203,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     // proportionate across sizes.
     const spinnerSizeClass = isCompact ? "h-3.5 w-3.5" : "h-4 w-4";
 
-    const bgClass = active
+    const bgClass: string | undefined = active
       ? activeBgVariants[variant ?? "primary"]
       : bgVariants[variant ?? "primary"];
 
@@ -227,7 +213,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           aria-hidden
           className={cn(
             "absolute inset-px rounded-[inherit] transition-[box-shadow,background-color,filter] [transition-duration:180ms,80ms,200ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1),ease,ease] group-active:[transition-duration:80ms,80ms,80ms]",
-            ["primary", "secondary", "destructive"].includes(variant ?? "primary") ? "hidden" : bgClass
+            bgClass ?? "hidden"
           )}
         />
         <span className="relative inline-flex flex-row flex-nowrap items-center justify-center gap-[inherit] whitespace-nowrap">
@@ -247,7 +233,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
               </span>
             </>
           ) : isIconOnly ? (
-            <span className="[&_svg]:stroke-[1.5] [&_svg]:transition-[stroke-width] [&_svg]:duration-80 group-hover:[&_svg]:stroke-[2]">
+            <span className="[&_svg]:stroke-[1.6]">
               {label}
             </span>
           ) : (
@@ -255,8 +241,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
               {LeadingIcon && (
                 <LeadingIcon
                   size={iconSize}
-                  strokeWidth={1.5}
-                  className="transition-[stroke-width] duration-80 group-hover:stroke-[2]"
+                  strokeWidth={1.6}
                 />
               )}
               {/* Trim plain text only; composed icon/text content needs its own flex alignment. */}
@@ -264,8 +249,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
               {TrailingIcon && (
                 <TrailingIcon
                   size={iconSize}
-                  strokeWidth={1.5}
-                  className="transition-[stroke-width] duration-80 group-hover:stroke-[2]"
+                  strokeWidth={1.6}
                 />
               )}
             </>

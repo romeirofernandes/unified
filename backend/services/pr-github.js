@@ -20,7 +20,12 @@ async function request(path, token, { method = "GET", body, allow404 = false } =
   if (!response.ok) { await response.body?.cancel(); throw fail(response.status === 401 || response.status === 403 ? "GitHub access was denied. Check the app permissions and reconnect the repository." : response.status === 429 ? "GitHub is rate limited. Try again later." : "GitHub could not complete this operation. Refresh the run before retrying.", 502); }
   if (response.status === 204) return null;
   const chunks = []; let bytes = 0;
-  for await (const chunk of response.body) { bytes += chunk.length; if (bytes > 2 * 1024 * 1024) throw fail("This repository response exceeds the supported size."); chunks.push(chunk); }
+  const tree = method === "GET" && path.includes("/git/trees/");
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    if (bytes > (tree ? 16 : 2) * 1024 * 1024) throw Object.assign(fail("This repository response exceeds the supported size."), { code: tree ? "tree_limit" : "response_limit" });
+    chunks.push(chunk);
+  }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 function jwt() {
@@ -80,6 +85,24 @@ async function repositoryClient(connection) {
   const api = (path, options) => request(root + path, token, options);
   const repo = await api("");
   if (repo.id !== connection.repositoryId || repo.archived || repo.disabled) throw fail("Repository identity or availability changed. Reconnect it.");
-  return { api, repo };
+  // A non-forced REST update can still overwrite a human reset to an
+  // ancestor. Check the old OID atomically with the branch update.
+  async function updateBranch(branch, beforeOid, afterOid) {
+    if (!repo.node_id || !/^[a-f0-9]{40}$/.test(afterOid) || /^0+$/.test(afterOid) || !/^[a-f0-9]{40}$/.test(beforeOid)) throw fail("Invalid repair commit or repository.");
+    const result = await request("/graphql", token, { method: "POST", body: {
+      query: "mutation Repair($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+      variables: { input: { repositoryId: repo.node_id, refUpdates: [
+        { name: `refs/heads/${branch}`, beforeOid, afterOid, force: false },
+      ] } },
+    } });
+    if (result.errors?.length || !result.data?.updateRefs) throw fail("GitHub did not confirm the branch update. Review the latest draft commit.");
+  }
+  async function search(term) {
+    if (!/^[a-z0-9]{3,60}$/i.test(term)) return [];
+    const q = encodeURIComponent(`${term} repo:${connection.repository}`);
+    const result = await request(`/search/code?q=${q}&per_page=20`, token);
+    return result.items.filter(item => item.repository?.id === repo.id).map(item => item.path);
+  }
+  return { api, repo, updateBranch, search };
 }
 module.exports = { configured, stateHash, authorization, exchange, repositoryClient, request };

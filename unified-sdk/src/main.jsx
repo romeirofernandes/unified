@@ -8,7 +8,8 @@ const originalFetch = window.fetch.bind(window);
 window.fetch = async (input, options) => {
   if (String(input).startsWith(apiUrl)) {
     await new Promise(resolve => setTimeout(resolve, options?.method === "POST" ? 700 : 100));
-    return new Response(JSON.stringify(options?.method === "POST" ? { id: "demo" } : {
+    return new Response(JSON.stringify(options?.method === "POST" ? { id: "demo", reportUrl: "https://local-demo.invalid/report" } : {
+      capture: { details: true, screenshot: true },
       appearance: { preset: "unified", launcher: JSON.parse(localStorage.getItem("unified-demo-launcher") || "{}") },
       name: "Help us improve",
       shippingUpdatesEnabled: true,
@@ -45,14 +46,14 @@ export function Demo() {
         <label>Launcher <select value={launcher.style || "pill"} onChange={event => configure({ style: event.target.value })} style={{ marginLeft: 8, padding: 8, color: "#181818", background: "white" }}>{["pill", "rounded", "icon", "text", "tab"].map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Icon <select value={launcher.icon || "chat"} onChange={event => configure({ icon: event.target.value })} style={{ marginLeft: 8, padding: 8, color: "#181818", background: "white" }}>{["chat", "mail", "star", "none"].map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Label <input value={launcher.label || "Feedback"} maxLength={32} onChange={event => configure({ label: event.target.value })} style={{ width: 140, padding: 8, marginLeft: 8, color: "#181818", background: "white", border: "1px solid #ddd", borderRadius: 6 }} /></label>
-        <label>Button color <input type="color" value={launcher.colors?.[theme]?.background || "#5575b4"} onChange={event => configure({ colors: { ...launcher.colors, [theme]: { ...launcher.colors?.[theme], background: event.target.value } } })} style={{ verticalAlign: "middle", marginLeft: 8 }} /></label>
+        <label>Button color <input type="color" value={launcher.colors?.[theme]?.background || "#d2440c"} onChange={event => configure({ colors: { ...launcher.colors, [theme]: { ...launcher.colors?.[theme], background: event.target.value } } })} style={{ verticalAlign: "middle", marginLeft: 8 }} /></label>
         <label>Text color <input type="color" value={launcher.colors?.[theme]?.text || "#ffffff"} onChange={event => configure({ colors: { ...launcher.colors, [theme]: { ...launcher.colors?.[theme], text: event.target.value } } })} style={{ verticalAlign: "middle", marginLeft: 8 }} /></label>
         <label>Theme <select value={theme} onChange={event => setTheme(event.target.value)} style={{ marginLeft: 8, padding: 8, color: "#181818", background: "white" }}><option>light</option><option>dark</option></select></label>
         <button onClick={restore} style={{ padding: "9px 14px", border: "1px solid #aaa", borderRadius: 8, background: "white", color: "#181818", cursor: "pointer" }}>Restore widget</button>
       </div>
       <p style={{ marginTop: 32, fontSize: 13, color: "#888" }}>Demo responses stay here. Nothing is sent to your backend.</p>
     </div>
-    <UnifiedFeedback key={version} projectId="local-demo" apiUrl={apiUrl} theme={theme} />
+    <UnifiedFeedback key={version} projectId="local-demo" apiUrl={apiUrl} theme={theme} appVersion="demo" />
   </main>;
 }
 

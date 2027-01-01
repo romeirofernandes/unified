@@ -8,7 +8,7 @@
       "text": "#171717",
       "muted": "#626262",
       "border": "#d4d4d4",
-      "accent": "#5575b4"
+      "accent": "#d2440c"
     },
     "dark": {
       "background": "#171717",
@@ -16,7 +16,7 @@
       "text": "#fafafa",
       "muted": "#b3b3b3",
       "border": "#454545",
-      "accent": "#9bb3e3"
+      "accent": "#ff7a45"
     }
   },
   {

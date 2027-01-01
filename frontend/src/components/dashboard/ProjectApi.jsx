@@ -1,5 +1,5 @@
-import { AlertDialog } from "@animate-ui/react/primitives/base-ui/alert-dialog";
-import { HugeiconsIcon } from "@hugeicons/react";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import IconButton from "@/components/shared/IconButton";
 import { Delete01Icon } from "@hugeicons/core-free-icons";
 import ToastNotice from "@/components/shared/ToastNotice";
 import { ErrorMessage } from "@/components/shared/PageState";
@@ -39,37 +39,21 @@ export default function ProjectApi({ project, uid }) {
   }
   const endpoint = `${(import.meta.env.VITE_BACKEND_URL || "http://localhost:8000").replace(/\/$/, "")}/api/submissions/${project._id}`;
   const answers = Object.fromEntries((project.fields || []).map((field) => [field._id, field.type === "slider" ? (field.config?.min ?? 0) : field.type === "mcq" ? field.options?.[0]?.value : field.type === "email" ? "person@example.com" : field.type === "date" ? "2026-11-07" : "Your answer"]));
-  return <div className="space-y-4">
-    <h3>Connect your own form</h3>
-    <p className="text-sm text-muted-foreground">Send answers from your existing form to this endpoint. The project key can only submit responses. Keep it on your server to control who can submit.</p>
-    {loading && <p className="text-sm text-muted-foreground">Loading submission key…</p>}
-    <div className="flex flex-wrap gap-2">
-      <Button disabled={pending || loading} onClick={() => changeKey()}>{hasKey ? "Replace key" : "Create key"}</Button>
+  return <div className="space-y-5">
+    <div className="space-y-1">
+      <h3 className="text-sm">Connect your own form</h3>
+      <p className="text-pretty text-[13px] leading-5 text-muted-foreground">Send answers to this endpoint from your server. The key can only submit responses.</p>
     </div>
-    {hasKey && <div className="space-y-2 rounded-md border border-border bg-muted/50 p-4">
-      <p className="text-sm text-muted-foreground">Submission key</p>
-      <div className="flex min-w-0 items-center gap-3">
-      <div className="min-w-0 flex-1">{key ? <InputCopy label="Submission key" className="[&>span:first-child]:sr-only" value={key} /> : <p className="text-sm text-muted-foreground">Replace this older key to make it copyable here.</p>}</div>
-      <Button variant="destructive" size="icon-compact" aria-label="Revoke submission key" title="Revoke key" disabled={pending} onClick={() => { setMessage(""); setConfirming(true); }}><HugeiconsIcon icon={Delete01Icon} size={16} aria-hidden="true" /></Button>
-      </div>
-    </div>}
+    {loading ? <div role="status" aria-label="Loading submission key" className="loading-hold"><div className="shimmer-block h-[62px] rounded-lg" /></div>
+      : <div className="flex min-h-[62px] flex-wrap items-end gap-2">
+        {key && <InputCopy label="Submission key" className="min-w-0 flex-1 basis-64" value={key} />}
+        <Button variant={hasKey ? "secondary" : "primary"} loading={pending && !confirming} disabled={pending} onClick={() => changeKey()}>{hasKey ? "Replace key" : "Create key"}</Button>
+        {hasKey && <IconButton icon={Delete01Icon} size="icon" variant="destructive-ghost" label="Revoke submission key" tooltip="Revoke key" disabled={pending} onClick={() => { setMessage(""); setConfirming(true); }} />}
+      </div>}
     {!confirming && <ErrorMessage>{message}</ErrorMessage>}
-    <AlertDialog.Root open={confirming} onOpenChange={(open) => { if (!pending) setConfirming(open); }}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop forceRender onClick={() => { if (!pending) setConfirming(false); }} className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" />
-        <AlertDialog.Popup className="fixed left-1/2 top-1/2 z-[71] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-md border border-border bg-background p-6 text-foreground shadow-xl">
-          <AlertDialog.Title className="text-xl">Revoke submission key?</AlertDialog.Title>
-          <AlertDialog.Description className="text-sm leading-6 text-muted-foreground">Forms using this key will stop sending feedback. You can create a new key and update your integration afterward.</AlertDialog.Description>
-          <ErrorMessage>{message}</ErrorMessage>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" disabled={pending} onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button variant="destructive" loading={pending} onClick={() => changeKey(true)}>Revoke key</Button>
-          </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+    <ConfirmDialog open={confirming} onClose={() => setConfirming(false)} onConfirm={() => changeKey(true)} pending={pending} error={message} title="Revoke submission key?" description="Forms using this key will stop sending feedback. You can create a new key and update your integration afterward." confirmLabel="Revoke key" />
     <ToastNotice message={toast} onClose={dismissToast} />
     <CodeBlock label="Server · JavaScript" code={`const response = await fetch(${JSON.stringify(endpoint)}, {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "Authorization": "Bearer YOUR_SUBMISSION_KEY"\n  },\n  body: JSON.stringify({ formAnswers: ${JSON.stringify(answers, null, 2)} })\n});\nif (!response.ok) throw new Error("Feedback could not be sent");`} />
-    <p className="text-sm text-muted-foreground">Answer keys are the question IDs shown above. Required questions must be answered. Successful submissions appear in this project’s responses and summary.</p>
+    <p className="text-pretty text-[13px] leading-5 text-muted-foreground">Answer keys are the question IDs shown above. Required questions must be answered.</p>
   </div>;
 }

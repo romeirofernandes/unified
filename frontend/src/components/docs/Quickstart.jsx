@@ -35,20 +35,17 @@ export default function Quickstart() {
     return () => { cancelAnimationFrame(frame); observer.disconnect(); scroller?.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
   }, []);
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col gap-8">
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-16">
-        <PageHeader title="Documentation" description="Set up the widget, connect your own form, and bring feedback into your workflow." />
-        <div className="xl:ps-8"><CopyButton value={documentationMarkdown} label="page" showLabel /></div>
-      </div>
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-6">
+      <PageHeader title="Documentation" description="Set up the widget, connect your own form, and bring feedback into your workflow." action={<CopyButton value={documentationMarkdown} label="page" showLabel />} />
       <div className="grid min-h-0 min-w-0 flex-1 gap-10 xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-16">
         <article ref={articleRef} tabIndex={0} aria-label="Documentation article" className="min-h-0 min-w-0 overflow-y-auto pe-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <div ref={contentRef} className="min-w-0 max-w-4xl space-y-12 pb-[60vh]">
+        <div ref={contentRef} className="min-w-0 max-w-4xl space-y-10 pb-[60vh]">
           {steps.map((step, index) => (
             <section
               key={step.id}
               id={step.id}
               aria-labelledby={`${step.id}-title`}
-              className="min-w-0 scroll-mt-5 space-y-6 border-b border-border pb-12 last:border-0 last:pb-0"
+              className="min-w-0 scroll-mt-5 space-y-5 border-b border-border pb-10 last:border-0 last:pb-0"
             >
               <div className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-muted-foreground">
@@ -56,7 +53,7 @@ export default function Quickstart() {
                 </span>
                 <h2
                   id={`${step.id}-title`}
-                  className="text-2xl tracking-tight sm:text-3xl"
+                  className="text-xl font-semibold tracking-tight"
                 >
                   {step.title}
                 </h2>

@@ -1,6 +1,8 @@
 import { useState } from "react";
-import FallbackAvatar from "@/components/fallback-avatar";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useTheme } from "next-themes";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ComputerIcon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import {
   reauthenticateWithCredential,
   reauthenticateWithPopup,
@@ -8,159 +10,123 @@ import {
   GoogleAuthProvider,
 } from "firebase/auth";
 import { auth } from "@/firebaseConfig";
+import FallbackAvatar from "@/components/fallback-avatar";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import DeleteAccountDialog from "@/components/settings/DeleteAccountDialog";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsGroup";
+import { controlClass } from "@/components/shared/FormField";
+import { ErrorMessage } from "@/components/shared/PageState";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/api";
-import DeleteAccountDialog from "@/components/settings/DeleteAccountDialog";
-import PageHeader from "@/components/shared/PageHeader";
-import { Button } from "@/components/ui/button";
-import SettingsSection from "@/components/settings/SettingsSection";
-import AppearanceSettings from "@/components/settings/AppearanceSettings";
+import { changeTheme } from "@/lib/theme-transition";
 
-export default function Settings() {
-  const { user, logout } = useAuth();
-  const [deleting, setDeleting] = useState(false);
-  const [deletionKey, setDeletionKey] = useState(0);
+const themes = [["light", "Light", Sun03Icon], ["dark", "Dark", Moon02Icon], ["system", "System", ComputerIcon]];
+const shortcuts = [
+  ["Switch between light and dark", ["D"]],
+  ["Next or previous response in the inbox", ["J", "K"]],
+  ["Mark planned, fixed or declined", ["1", "2", "3"]],
+];
+
+function NameRow({ user, onSaved }) {
+  const saved = user?.displayName || "";
+  const [name, setName] = useState(saved);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
-  const isGoogleUser = user?.providerData?.some(
-    (provider) => provider.providerId === "google.com",
-  );
-
-  async function deleteAccount(password) {
-    if (!isGoogleUser && !password) {
-      setError("Enter your current password to continue.");
-      return;
-    }
-    setPending(true);
-    setError("");
+  const changed = name.trim() !== saved;
+  async function save(event) {
+    event.preventDefault();
+    if (!changed || pending) return;
+    setPending(true); setError("");
     try {
-      const currentUser = auth.currentUser;
-      if (!currentUser) throw new Error("Your session expired. Sign in again.");
-      if (isGoogleUser)
-        await reauthenticateWithPopup(currentUser, new GoogleAuthProvider());
-      else
-        await reauthenticateWithCredential(
-          currentUser,
-          EmailAuthProvider.credential(currentUser.email, password),
-        );
-      await apiRequest("/auth/user", {
-        method: "DELETE",
-        uid: currentUser.uid,
-        token: await currentUser.getIdToken(true),
-      });
+      const { displayName } = await apiRequest("/auth/user", { uid: user.uid, method: "PATCH", body: { displayName: name.trim() } });
+      onSaved({ displayName });
+      setName(displayName || "");
+    } catch (error) { setError(error.message); }
+    finally { setPending(false); }
+  }
+  return <SettingsRow label="Name" htmlFor="settings-name" description="What your teammates see.">
+    <form onSubmit={save} className="w-full space-y-2 sm:w-72">
+      <div className="flex gap-2">
+        <input id="settings-name" maxLength={80} autoComplete="name" placeholder="Your name" value={name} disabled={pending} onChange={(event) => setName(event.target.value)} className={controlClass} />
+        {changed && <Button type="submit" className="h-10 shrink-0" loading={pending}>Save</Button>}
+      </div>
+      <ErrorMessage>{error}</ErrorMessage>
+    </form>
+  </SettingsRow>;
+}
+
+function DeleteAccount({ isGoogleUser }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function remove(password) {
+    if (!isGoogleUser && !password) return setError("Enter your current password to continue.");
+    setPending(true); setError("");
+    try {
+      const current = auth.currentUser;
+      if (!current) throw new Error("Your session expired. Sign in again.");
+      if (isGoogleUser) await reauthenticateWithPopup(current, new GoogleAuthProvider());
+      else await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
+      await apiRequest("/auth/user", { method: "DELETE", uid: current.uid, token: await current.getIdToken(true) });
       await logout();
       navigate("/", { replace: true });
     } catch (error) {
-      setError(
-        ["auth/wrong-password", "auth/invalid-credential"].includes(error.code)
-          ? "That password didn’t match. Please try again."
-          : "Couldn’t delete your account. Please try again.",
-      );
-    } finally {
-      setPending(false);
-    }
+      setError(["auth/wrong-password", "auth/invalid-credential"].includes(error.code)
+        ? "That password didn’t match. Please try again."
+        : "Couldn’t delete your account. Please try again.");
+    } finally { setPending(false); }
   }
 
-  return (
-    <div className="flex min-h-[calc(100dvh-7.5rem)] flex-col gap-7 sm:min-h-[calc(100dvh-8rem)] lg:min-h-[calc(100dvh-9rem)] lg:gap-8">
-      <PageHeader
-        title="Settings"
-        description="Manage your account and make the workspace feel like yours."
-      />
-      <div className="grid flex-1 grid-rows-[auto_1fr_auto] gap-6 lg:gap-8">
-        <SettingsSection
-          id="account"
-          title="Account"
-          description="Your sign-in details and account information."
-        >
-          <div className="mb-5 flex items-center gap-3">
-            <FallbackAvatar
-              name={(user?.displayName || user?.email || user?.uid || "Your account").trim().toLowerCase()}
-              size={40}
-            />
-            <div className="min-w-0 space-y-1">
-              <p className="break-words text-sm font-medium">
-                {user?.displayName || "Your account"}
-              </p>
-              <p className="break-all text-xs text-muted-foreground">
-                {user?.email}
-              </p>
-            </div>
-          </div>
-          <dl className="space-y-3">
-            {[
-              ["Email address", user?.email || "Unavailable"],
-              [
-                "Sign-in method",
-                isGoogleUser ? "Google" : "Email and password",
-              ],
-              [
-                "Member since",
-                user?.metadata?.creationTime
-                  ? new Date(user.metadata.creationTime).toLocaleDateString(
-                      undefined,
-                      { year: "numeric", month: "long", day: "numeric" },
-                    )
-                  : "Unavailable",
-              ],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="grid gap-1 sm:grid-cols-[140px_minmax(0,1fr)]"
-              >
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="break-words text-sm">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </SettingsSection>
-        <SettingsSection
-          className="lg:items-stretch"
-          id="appearance"
-          title="Appearance"
-          description="Choose how the workspace looks on this device."
-        >
-          <AppearanceSettings />
-        </SettingsSection>
-        <SettingsSection
-          id="delete-account"
-          title="Delete account"
-          description="Permanently remove your account, projects and collected feedback."
-          destructive
-        >
-          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="max-w-sm space-y-2">
-              <p className="text-sm font-medium">
-                This action can’t be undone.
-              </p>
-              <p className="text-sm leading-5 text-muted-foreground">
-                You’ll confirm your identity before anything is deleted.
-              </p>
-            </div>
-            <Button
-              variant="destructive"
-              className="shrink-0"
-              onClick={() => {
-                setError("");
-                setDeletionKey((previous) => previous + 1);
-                setDeleting(true);
-              }}
-            >
-              Delete account
-            </Button>
-          </div>
-        </SettingsSection>
+  return <>
+    <SettingsRow label="Delete account" description="Removes your account, your projects and all their feedback. This can’t be undone.">
+      <Button variant="destructive" onClick={() => { setError(""); setAttempt((value) => value + 1); setOpen(true); }}>Delete account</Button>
+    </SettingsRow>
+    <DeleteAccountDialog key={attempt} isOpen={open} isGoogleUser={isGoogleUser} onClose={() => setOpen(false)} onConfirm={remove} pending={pending} error={error} />
+  </>;
+}
+
+export default function Settings() {
+  const { user, updateUser } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const isGoogleUser = user?.providerData?.some(({ providerId }) => providerId === "google.com");
+  const name = user?.displayName || user?.email || "Your account";
+  const since = user?.metadata?.creationTime && new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: "numeric", month: "long" });
+  return <div className="mx-auto w-full max-w-3xl space-y-10 pb-10 sm:pt-4">
+    <h1 className="sr-only">Settings</h1>
+    <header className="flex items-center gap-4">
+      <FallbackAvatar name={(user?.displayName || user?.email || user?.uid || "Your account").trim().toLowerCase()} size={56} />
+      <div className="min-w-0">
+        <p className="truncate text-xl leading-7 font-semibold tracking-[-0.02em]">{name}</p>
+        <p className="truncate text-sm leading-6 text-muted-foreground">{[user?.displayName && user.email, since && `Here since ${since}`].filter(Boolean).join(" · ")}</p>
       </div>
-      <DeleteAccountDialog
-        key={deletionKey}
-        isOpen={deleting}
-        isGoogleUser={isGoogleUser}
-        onClose={() => setDeleting(false)}
-        onConfirm={deleteAccount}
-        pending={pending}
-        error={error}
-      />
-    </div>
-  );
+    </header>
+
+    <SettingsGroup title="Account">
+      <NameRow user={user} onSaved={updateUser} />
+      <SettingsRow label="Email"><span className="break-all text-sm text-muted-foreground">{user?.email}</span></SettingsRow>
+      <SettingsRow label="Sign-in"><span className="text-sm text-muted-foreground">{isGoogleUser ? "Google" : "Email and password"}</span></SettingsRow>
+    </SettingsGroup>
+
+    <SettingsGroup title="Workspace">
+      <SettingsRow label="Theme" description="Only changes this browser.">
+        <Tabs value={theme || "system"} onValueChange={(next) => changeTheme(setTheme, next)} variant="segment" className="shrink-0">
+          <TabsList aria-label="Theme" className="rounded-lg border border-border bg-background p-0.5">
+            {themes.map(([value, label, icon]) => <TabsTrigger key={value} value={value} className="min-h-8 px-3 text-[13px] pointer-coarse:min-h-10"><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={icon} size={15} strokeWidth={1.7} aria-hidden="true" />{label}</span></TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      </SettingsRow>
+      <SettingsRow label="Emails and channels" description="Digests and the weekly recap are set for each project."><Button asChild variant="secondary"><Link to="/dashboard/integrations">Manage</Link></Button></SettingsRow>
+    </SettingsGroup>
+
+    <SettingsGroup title="Keyboard shortcuts" className="max-sm:hidden">
+      {shortcuts.map(([label, keys]) => <SettingsRow key={label} label={label} quiet><span className="flex gap-1.5">{keys.map((key) => <kbd key={key} className="grid h-6 min-w-6 place-items-center rounded-md bg-background px-1.5 font-sans text-xs text-muted-foreground shadow-(--shadow-control)">{key}</kbd>)}</span></SettingsRow>)}
+    </SettingsGroup>
+
+    <SettingsGroup><DeleteAccount isGoogleUser={isGoogleUser} /></SettingsGroup>
+  </div>;
 }

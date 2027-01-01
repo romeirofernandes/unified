@@ -46,7 +46,7 @@ test("project lists return counts without downloading each project's feedback", 
   const routes = loadRoutes("projects.js", {
     "../models/Project": {
       find: (filter) => {
-        assert.equal(filter.userId, "owner");
+        assert.equal(filter.$or[0].userId, "owner");
         return {
           lean: async () => [
             { _id: "a", name: "A" },
@@ -75,7 +75,7 @@ test("project reads cannot cross the workspace ownership boundary", async () => 
     "../models/Project": {
       findOne: async (filter) => {
         assert.equal(filter._id, "other-project");
-        assert.equal(filter.userId, "owner");
+        assert.equal(filter.$or[0].userId, "owner");
         return null;
       },
     },
@@ -104,12 +104,12 @@ for (const outcome of [true, false, "error"]) {
   });
 }
 
-test("feedback reads refuse a project that the caller does not own", async () => {
+test("feedback reads refuse a project outside the caller’s projects", async () => {
   let queried = false;
   const routes = loadRoutes("feedback.js", {
     "../models/Project": {
       findOne: async (filter) => {
-        assert.equal(filter.userId, "owner");
+        assert.equal(filter.$or[0].userId, "owner");
         return null;
       },
     },
@@ -212,17 +212,17 @@ test("replacing a submission key updates its encrypted value and authentication 
   assert.equal(saved.submissionKeyHash, require("node:crypto").createHash("sha256").update(res.data.key).digest("hex"));
 });
 
-test("owner feedback passes the verified owner filter to the shared store", async () => {
+test("signed-in feedback passes the edit filter to the shared store", async () => {
   const routes = loadRoutes("feedback.js", {
     "../services/project-lifecycle": { submitFeedback: async (filter, answers) => {
-      assert.equal(filter.userId, "owner"); assert.equal(filter._id, "project");
+      assert.equal(filter.$or[0].userId, "owner"); assert.equal(filter._id, "507f1f77bcf86cd799439011");
       require("../services/submission-answers").validateAnswers([{ _id: "email", type: "email", label: "Email", required: true }], answers);
       return { _id: "response" };
     } },
   });
   for (const [email, status] of [["bad", 400], ["person@example.com", 201]]) {
     const res = response();
-    await routes.get("post /")({ user: { id: "owner" }, body: { projectId: "project", formAnswers: { email } } }, res);
+    await routes.get("post /")({ user: { id: "owner" }, body: { projectId: "507f1f77bcf86cd799439011", formAnswers: { email } } }, res);
     assert.equal(res.statusCode, status);
   }
 });
@@ -232,7 +232,7 @@ test("saved launcher configuration reaches the public widget endpoint", async ()
   let stored;
   const projectRoutes = loadRoutes("projects.js", {
     "../models/Project": { findOneAndUpdate: async (filter, update) => {
-      assert.equal(filter.userId, "owner");
+      assert.equal(filter.$or[0].userId, "owner");
       stored = { ...update, userId: "owner" };
       return stored;
     } },
@@ -268,4 +268,7 @@ test("project create and edit persist the shipping setting and reject non-boolea
     await routes.get(route)({ body: { ...body, shippingUpdatesEnabled: "true" }, user: { id: "owner" }, params: { id: "project" } }, invalid);
     assert.equal(invalid.statusCode, 400);
   }
+  const { shippingUpdatesEnabled: _, ...unset } = body;
+  await routes.get("post /")({ body: unset, user: { id: "owner" } }, response());
+  assert.equal(writes.at(-1).shippingUpdatesEnabled, true);
 });

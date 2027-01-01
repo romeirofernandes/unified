@@ -4,14 +4,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useFeedbackSummary } from "@/hooks/use-feedback-summary";
 import PageHeader from "@/components/shared/PageHeader";
-import { ErrorMessage, LoadingState } from "@/components/shared/PageState";
+import { LoadError, LoadingState } from "@/components/shared/PageState";
+import HealthStrip from "@/components/project/HealthStrip";
 import FeedbackList from "@/components/feedback/FeedbackList";
 import SummaryLoading from "@/components/feedback/SummaryLoading";
 import SummaryCard from "@/components/feedback/SummaryCard";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { apiRequest } from "@/lib/api";
-import { forgetResource, forgetResourcePrefix } from "@/lib/resource-cache";
+import { forgetProject, forgetResourcePrefix } from "@/lib/resource-cache";
 
 function ProjectFeedback({ projectId }) {
   const { user } = useAuth();
@@ -25,7 +26,8 @@ function ProjectFeedback({ projectId }) {
   const [resetError, setResetError] = useState("");
   const [notice, setNotice] = useState("");
   const resetGuard = useRef(false);
-  const analysis = useFeedbackSummary(project.data, responses, !project.loading && !feedback.loading && !project.error && !feedback.error);
+  // Viewers read the saved summary. Only editors can have a new one written.
+  const analysis = useFeedbackSummary(project.data, responses, project.data?.role !== "viewer" && !project.loading && !feedback.loading && !project.error && !feedback.error);
   const refreshResponses = feedback.refresh;
   const refreshProject = project.refresh;
   useEffect(() => {
@@ -37,6 +39,7 @@ function ProjectFeedback({ projectId }) {
     window.addEventListener("focus", refresh);
     return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [refreshResponses, refreshProject, refreshBoard]);
+  const isOwner = !project.data?.role || project.data.role === "owner";
   const error = project.error || feedback.error;
   const loading = project.loading || feedback.loading;
   async function reset() {
@@ -44,10 +47,9 @@ function ProjectFeedback({ projectId }) {
     resetGuard.current = true; setResetPending(true); setResetError("");
     try {
       const result = await apiRequest(`/feedback/project/${projectId}/reset`, { uid: user.uid, method: "POST", body: { confirm: true } });
+      forgetProject(projectId, user.uid);
       feedback.setData([]);
       project.setData({ ...project.data, feedbackSummary: null, feedbackGeneration: result.feedbackGeneration });
-      forgetResource("/projects", user.uid);
-      forgetResourcePrefix(`/workbench/${projectId}`, user.uid);
       setResetting(false); setNotice("Responses and summary reset. Your form is ready for new feedback.");
       project.reload(); feedback.reload();
     } catch (error) { setResetError(error.message); }
@@ -56,34 +58,22 @@ function ProjectFeedback({ projectId }) {
 
   return (
     <>
-      <div className="space-y-4">
+      <HealthStrip projectId={projectId} />
         <PageHeader
           title={project.data?.name || "Customer feedback"}
           description={
             loading
               ? "Loading your customer conversations…"
-              : `${responses.length} ${responses.length === 1 ? "response" : "responses"}. Read the original feedback or follow a linked issue.`
+              : `${responses.length} ${responses.length === 1 ? "response" : "responses"}`
           }
-          action={<Button variant="destructive" disabled={loading || !!error || resetPending || (!responses.length && !analysis.summary)} onClick={() => { setResetError(""); setResetting(true); }}>Reset responses</Button>}
+          action={isOwner && <Button variant="destructive-ghost" disabled={loading || !!error || resetPending || (!responses.length && !analysis.summary)} onClick={() => { setResetError(""); setResetting(true); }}>Reset responses</Button>}
         />
-      </div>
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       <ConfirmDialog open={resetting} onClose={() => setResetting(false)} title="Reset all responses?" description={`Permanently delete all responses, email update opt-ins, and the AI summary for ${project.data?.name || "this project"}. Your form, workbench issues, and PR runs stay. This cannot be undone.`} confirmLabel="Reset responses" onConfirm={reset} pending={resetPending} error={resetError} />
       {error && (
-        <div className="space-y-3">
-          <ErrorMessage>{error}</ErrorMessage>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              project.reload();
-              feedback.reload();
-            }}
-          >
-            Try again
-          </Button>
-        </div>
+        <LoadError onRetry={() => { project.reload(); feedback.reload(); }}>{error}</LoadError>
       )}
-      {analysis.error && <div className="space-y-3"><ErrorMessage>{analysis.error}</ErrorMessage><Button variant="secondary" onClick={analysis.generate} disabled={analysis.pending}>Retry summary</Button></div>}
+      {analysis.error && !analysis.pending && <LoadError onRetry={analysis.generate}>{analysis.error}</LoadError>}
       {loading && <LoadingState variant="responses" />}
       {!loading && !error && (
         <>

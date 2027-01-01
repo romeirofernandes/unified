@@ -21,6 +21,7 @@ export default defineConfig({
       external: [/^react(?:\/.*)?$/, /^react-dom(?:\/.*)?$/],
       output: {
         banner: '"use client";',
+        chunkFileNames: "unified-sdk.[name].js",
         globals: {
           react: "React",
           "react-dom": "ReactDOM",

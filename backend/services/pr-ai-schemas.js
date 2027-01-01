@@ -8,7 +8,10 @@ const assessment = {
   properties: {
     suitable: { type: "boolean" },
     category: { type: "string", enum: ["ui_copy", "ui_style", "ui_behavior", "documentation", "unsupported"] },
-    reason: { type: "string" }, plan: { type: "array", items: { type: "string" } },
+    reason: { type: "string" }, plan: { type: "array", items: {
+      type: "object", additionalProperties: false, required: ["title", "reads", "changes"],
+      properties: { title: { type: "string" }, reads: selection.properties.paths, changes: selection.properties.paths },
+    } },
   },
 };
 const patch = {
@@ -22,4 +25,8 @@ const review = {
   type: "object", additionalProperties: false, required: ["approved", "reason"],
   properties: { approved: { type: "boolean" }, reason: { type: "string" } },
 };
-module.exports = { selection, assessment, patch, review };
+const test = {
+  type: "object", additionalProperties: false, required: ["content"],
+  properties: { content: { type: "string" } },
+};
+module.exports = { test, selection, assessment, patch, review };

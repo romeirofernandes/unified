@@ -16,9 +16,9 @@ export const spring = {
   },
   slow: {
     type: "spring" as const,
-    duration: 0.24,
-    bounce: 0.12,
-    exit: { duration: 0.16 },
+    duration: 0.22,
+    bounce: 0,
+    exit: { duration: 0.15 },
   },
 } as const;
 

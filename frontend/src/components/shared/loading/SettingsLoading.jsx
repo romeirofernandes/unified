@@ -1,7 +1,6 @@
 export default function SettingsLayout() {
-  return <div className="space-y-5">{[
-    ["Account", "Your sign-in details and account information."],
-    ["Appearance", "Choose how the workspace looks on this device."],
-    ["Delete account", "Permanently remove your account, projects and collected feedback."],
-  ].map(([title, description]) => <section key={title} className="grid items-start gap-3 lg:grid-cols-[minmax(180px,0.6fr)_minmax(0,1.4fr)] lg:gap-8"><div className="space-y-2"><h2 className="text-xl tracking-tight">{title}</h2><p className="max-w-sm text-sm leading-5">{description}</p></div><div className="space-y-3 rounded-md border border-border bg-card p-4">{title === "Account" ? <><div className="flex items-center gap-3"><div className="size-10 rounded-full border border-border" /><div><p className="text-sm">Your account</p><p className="text-xs">person@example.com</p></div></div>{["Email address", "Sign-in method", "Member since"].map(label => <div key={label} className="grid gap-1 text-sm sm:grid-cols-[140px_minmax(0,1fr)]"><span>{label}</span><span>Account details</span></div>)}</> : <><p className="text-sm">{title === "Appearance" ? "Theme and workspace background" : "This action can’t be undone."}</p><div className="h-10 w-40 rounded-md border border-border" /></>}</div></section>)}</div>;
+  return <div className="mx-auto w-full max-w-3xl space-y-10">
+    <div className="flex items-center gap-4"><div className="size-14 rounded-full border border-border" /><div><p className="text-xl leading-7">Your account</p><p className="text-sm leading-6">person@example.com</p></div></div>
+    {[["Account", ["Name", "Email", "Sign-in"]], ["Workspace", ["Theme", "Emails and channels"]]].map(([title, rows]) => <section key={title} className="space-y-3"><h2 className="text-sm">{title}</h2><div className="divide-y divide-border rounded-xl border border-border bg-card">{rows.map((row) => <div key={row} className="flex items-center justify-between px-5 py-5"><p className="text-sm">{row}</p><div className="h-8 w-40 rounded-lg border border-border" /></div>)}</div></section>)}
+  </div>;
 }

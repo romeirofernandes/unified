@@ -11,7 +11,7 @@ test("HTML digests escape feedback, preserve actions and link to responses and p
   assert.match(html, /Improve setup &lt;unsafe&gt;/);
   assert.match(html, /project\/project\/feedbacks/);
   assert.match(html, /integrations\?project=project/);
-  assert.match(html, /background:#f5f4ef/);
+  assert.match(html, /background:#f5f5f5/);
   assert.match(html, /max-width:600px/);
 });
 test("Slack digests structure headers and actions while keeping all user content plain", () => {

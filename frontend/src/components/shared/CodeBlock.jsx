@@ -9,7 +9,7 @@ export default function CodeBlock({ code, label = "Code", language }) {
     (/^(npm|npx|pnpm|yarn|bun)\s/.test(code.trimStart()) ? "bash" : "jsx");
   return (
     <figure className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
-      <figcaption className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2">
+      <figcaption className="flex min-h-11 flex-wrap items-center justify-between gap-3 border-b border-border py-1 pe-2 ps-4">
         <span className="font-mono text-xs text-muted-foreground">{label}</span>
         <InputCopy copyOnly value={code} label={label} />
       </figcaption>
@@ -21,7 +21,7 @@ export default function CodeBlock({ code, label = "Code", language }) {
         {({ tokens, getLineProps, getTokenProps }) => (
           <pre
             aria-label={`${label} code example`}
-            className="max-w-full overflow-x-auto p-5 font-mono text-[13px] leading-7 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="max-w-full overflow-x-auto p-4 font-mono text-[13px] leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             tabIndex={0}
           >
             <code>
@@ -29,7 +29,7 @@ export default function CodeBlock({ code, label = "Code", language }) {
                 <span
                   key={index}
                   {...getLineProps({ line })}
-                  className="block min-h-7"
+                  className="block min-h-6"
                 >
                   {line.map((token, tokenIndex) => (
                     <span key={tokenIndex} {...getTokenProps({ token })} />

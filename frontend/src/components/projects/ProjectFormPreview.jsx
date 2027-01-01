@@ -18,7 +18,7 @@ export default function ProjectFormPreview({
     <aside className="space-y-3">
       <FormFont appearance={appearance} />
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">Live preview</h3>
+        <h3 className="text-sm font-medium">Preview</h3>
         {onThemeChange && (
           <PreviewModeToggle
             value={theme}
@@ -29,7 +29,7 @@ export default function ProjectFormPreview({
       </div>
       <div
         style={previewThemeStyle(appearance, theme)}
-        className="space-y-5 rounded-md border border-[var(--uf-border)] bg-[var(--uf-background)] [&_h3]:font-[inherit] p-5 text-[var(--uf-text)]"
+        className="space-y-5 rounded-xl border border-[var(--uf-border)] bg-[var(--uf-background)] [&_h3]:font-[inherit] p-5 text-[var(--uf-text)]"
       >
         <h3 style={{ fontFamily: "var(--uf-font)" }} className="text-xl">
           {name || "Your feedback form"}
@@ -45,7 +45,7 @@ export default function ProjectFormPreview({
         <button
           type="button"
           disabled
-          className="h-10 w-full rounded-md bg-[var(--uf-accent)] px-4 text-sm font-medium text-[var(--uf-accentText)]"
+          className="h-10 w-full rounded-lg bg-[var(--uf-accent)] px-4 text-sm font-medium text-[var(--uf-accentText)]"
         >
           Submit feedback
         </button>
@@ -55,9 +55,6 @@ export default function ProjectFormPreview({
           <FeedbackLauncher launcher={appearance?.launcher} />
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Preview only. No feedback is sent.
-      </p>
     </aside>
   );
 }

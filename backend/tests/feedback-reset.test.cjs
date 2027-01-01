@@ -22,8 +22,9 @@ test.beforeEach(async () => {
   project = await Project.create({ userId: user._id, name: "Product", shippingUpdatesEnabled: true, fields: [{ type: "text", label: "Feedback" }], feedbackSummary: { tldr: "Old feedback", features: ["Fix label"] }, summaryLock: "old-lease", summaryLockUntil: new Date(Date.now() + 60000), workbenchIssues: [{ title: "Fix label", status: "todo" }], notifications: { email: { enabled: true, cadence: "hourly", pendingSummary: { tldr: "Stale digest" }, pendingUntil: new Date(), lockToken: "old-digest", lockUntil: new Date(Date.now() + 60000), lastCount: 5 } } });
 });
 const post = (id, body, owner) => fetch(`${base}/feedback/project/${id}/reset`, { method: "POST", headers: { "Content-Type": "application/json", ...(owner ? { "x-user": owner } : {}) }, body: JSON.stringify(body) });
-test("reset deletes responses and opt-ins, clears summary/digests/evidence, and preserves issues and PR runs", async () => {
-  const response = await Feedback.create({ projectId: project._id, formAnswers: { message: "Old feedback" }, subscriptionEmail: "customer@example.com" });
+test("reset deletes responses, outcomes and opt-ins, clears summary/digests/evidence, and preserves issues and PR runs", async () => {
+  const response = await Feedback.create({ projectId: project._id, formAnswers: { message: "Old feedback" }, subscriptionEmail: "customer@example.com",
+    outcome: { state: "fixed", decidedAt: new Date(), notifiedAt: new Date(), note: "Shipped" }, shippingClaims: ["fixed"] });
   await Project.updateOne({ _id: project._id }, { $set: { "workbenchIssues.0.responseIds": [response._id] } });
   const issue = project.workbenchIssues[0];
   await Run.create({ projectId: project._id, userId: user._id, issueId: issue._id, acceptance: "Existing acceptance criteria", status: "eligible", active: false });

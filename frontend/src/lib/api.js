@@ -5,9 +5,9 @@ const API_URL = (
 
 export async function apiRequest(
   path,
-  { uid, token, body, rawBody, headers, stream = false, ...options } = {},
+  { uid, token, anonymous = false, body, rawBody, headers, stream = false, blob = false, ...options } = {},
 ) {
-  const bearer = token || await accessToken(uid);
+  const bearer = anonymous ? "" : token || await accessToken(uid);
   const response = await fetch(`${API_URL}/api${path}`, {
     ...options,
     signal: options.signal || AbortSignal.timeout(20000),
@@ -15,7 +15,7 @@ export async function apiRequest(
       ...(/\.ngrok-free\.app(?::\d+)?$/.test(new URL(API_URL).host) ? { "ngrok-skip-browser-warning": "true" } : {}),
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...headers,
-      Authorization: `Bearer ${bearer}`,
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
     },
     ...(rawBody !== undefined
       ? { body: rawBody }
@@ -31,5 +31,5 @@ export async function apiRequest(
     error.status = response.status;
     throw error;
   }
-  return stream ? response.body : response.status === 204 ? null : response.json();
+  return blob ? response.blob() : stream ? response.body : response.status === 204 ? null : response.json();
 }

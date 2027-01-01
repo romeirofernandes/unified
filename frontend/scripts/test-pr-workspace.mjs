@@ -68,6 +68,7 @@ try {
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
   assert.match(await page.locator('.fix-pipeline .react-flow').evaluate(node => getComputedStyle(node).backgroundImage), /repeating-linear-gradient/);
   const movable = page.locator('.react-flow__node[data-id="patch"]');
+  await movable.scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
   const renderCount = await page.evaluate(() => window.pipelineRenders);
   const beforeDrag = await movable.boundingBox();
@@ -176,9 +177,9 @@ try {
   assert.ok(Math.abs(repoBox.y - buttonBox.y) < 2, 'Repository button aligns with its dropdown');
   await page.getByRole('button', {name:'Use repository',exact:true}).click();
   await expect(page.getByRole("button", { name: "Assess this issue" })).toBeVisible();
-  await expect(page.getByRole('button', {name:'Disconnect',exact:true})).toHaveClass(/from-/);
+  await expect(page.getByRole('button', {name:'Disconnect',exact:true})).toHaveClass(/text-destructive/);
   await page.getByRole('button', {name:'Disconnect',exact:true}).click();
-  await expect(page.getByRole('dialog', {name:'Disconnect this project?'})).toBeVisible();
+  await expect(page.getByRole('dialog', {name:/^Disconnect /})).toBeVisible();
   await page.getByRole('dialog').getByRole('button', {name:'Cancel',exact:true}).click();
   await page.goto(pathToFileURL(html).toString() + "?github=expired");
   await expect(page.getByRole("alert")).toContainText("Refresh repositories");

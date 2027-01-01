@@ -3,6 +3,7 @@ const Project = require("../models/Project");
 const User = require("../models/User");
 const { submitFeedback } = require("../services/project-lifecycle");
 const { consumeLimit } = require("../services/rate-limit");
+const { submissionUrl } = require("../services/reporter-link");
 const router = express.Router();
 
 // The widget is public: expose questions and accept feedback, never owner data/actions.
@@ -17,16 +18,17 @@ router.use("/:projectId", async (req, res, next) => {
 });
 router.get("/:projectId", async (req, res) => {
   try {
-    const project = await Project.findOne({ _id: req.params.projectId }).select("name fields appearance theme userId shippingUpdatesEnabled").lean();
+    const project = await Project.findOne({ _id: req.params.projectId }).select("name fields appearance theme userId shippingUpdatesEnabled capture").lean();
     if (!project || !await User.exists({ _id: project.userId, deleting: { $ne: true } })) return res.status(404).json({ message: "Form not found." });
     const { name, fields, appearance, theme } = project;
-    res.json({ name, fields, appearance, theme, shippingUpdatesEnabled: project.shippingUpdatesEnabled === true });
+    const capture = { pins: project.capture?.pins === true, details: project.capture?.details === true, screenshot: project.capture?.screenshot === true };
+    res.json({ capture, name, fields, appearance, theme, shippingUpdatesEnabled: project.shippingUpdatesEnabled === true });
   } catch { res.status(503).json({ message: "Could not load feedback form." }); }
 });
 router.post("/:projectId", async (req, res) => {
   try {
-    const feedback = await submitFeedback({ _id: req.params.projectId }, req.body?.formAnswers, req.body?.subscriptionEmail);
-    res.status(201).json({ id: feedback._id });
+    const feedback = await submitFeedback({ _id: req.params.projectId }, req.body?.formAnswers, req.body?.subscriptionEmail, req.body);
+    res.status(201).json({ id: feedback._id, reportUrl: submissionUrl(feedback._id) });
   } catch (error) { res.status(error.status || 500).json({ message: error.status ? error.message : "Could not submit feedback." }); }
 });
 module.exports = router;

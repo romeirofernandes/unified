@@ -5,12 +5,14 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete02Icon } from "@hugeicons/core-free-icons";
 import Checkmark from "../../../shared/controls/checkmark";
 import FeedbackLauncher from "../../../shared/FeedbackLauncher";
+import ReportActions from "./ReportActions";
+import PinOverlay from "./PinOverlay";
 import WidgetPortal from "./WidgetPortal";
 import Disintegrate from "./Disintegrate";
 import { morphTransitions } from "./feedback-motion.mjs";
 
 const spring = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 };
-export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, pending, style, children, success, theme, position = "bottom-right", launcher = {}, storageKey }) {
+export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, pending, pins, locked = false, reportUrl, style, children, success, theme, position = "bottom-right", launcher = {}, storageKey }) {
   const reduced = useReducedMotion();
   const dragX = useMotionValue(0), dragY = useMotionValue(0);
   const root = useRef(null), trigger = useRef(null), trash = useRef(null);
@@ -32,12 +34,12 @@ export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, 
   }
   useEffect(() => {
     if (!open) return;
-    const key = event => { if (event.key === "Escape" && !event.defaultPrevented && !pending) onClose(); };
-    const outside = event => { if (!pending && !event.composedPath().includes(root.current)) onClose(); };
+    const key = event => { if (event.key === "Escape" && !event.defaultPrevented && !pending && !locked) onClose(); };
+    const outside = event => { if (!pending && !locked && !reportUrl && !event.composedPath().includes(root.current)) onClose(); };
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", outside);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", outside); };
-  }, [open, pending, onClose]);
+  }, [open, pending, locked, reportUrl, onClose]);
   useEffect(() => {
     if (open) { wasOpen.current = true; return; }
     if (!wasOpen.current) return;
@@ -54,7 +56,8 @@ export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, 
   if (phase === "dismissed") return null;
   return <WidgetPortal>
     <div className="unified-feedback-root" data-theme={theme} style={style}>
-      {phase === "visible" && <div ref={root} className={`uf-position ${left ? "uf-position-left" : ""}`}>
+      {open && !success && pins?.enabled && (pins.busy || pins.entries.length > 0) && <PinOverlay pins={pins} />}
+      {phase === "visible" && <div style={pins?.busy ? { visibility: "hidden" } : undefined} ref={root} className={`uf-position ${left ? "uf-position-left" : ""}`}>
         <Motion.div layout initial={false} drag={!open && !pending} dragMomentum={false}
           onDragStart={() => { dragged.current = true; setDragging(true); }}
           onDrag={(_, info) => setOverTrash(isOver(info.point))}
@@ -77,7 +80,7 @@ export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, 
             animate={{ opacity: open ? 1 : 0 }} transition={transitions.paint} />
           {/* Exit-positioning rules must live inside the widget’s Shadow DOM. */}
           <AnimatePresence initial={false} mode="popLayout" root={root.current?.getRootNode()}>
-            {open ? <Motion.div key="panel" id={panelId} role="dialog" aria-label="Feedback form" aria-busy={pending || undefined}
+            {open ? <Motion.div key="panel" className="uf-panel-scroll" id={panelId} role="dialog" aria-label="Feedback form" aria-busy={pending || undefined}
               style={{ transformOrigin: left ? "bottom left" : "bottom right", color: "var(--uf-text)" }}
               initial={reduced ? { opacity: 0 } : { opacity: 0, x: contentOffset, scale: 0.97, filter: "blur(2px)" }}
               animate={{ opacity: 1, x: 0, scale: 1, filter: "blur(0px)" }}
@@ -87,10 +90,12 @@ export default function FeedbackShell({ open, onOpen, onClose, onCloseComplete, 
                 if (open) root.current?.querySelector('input:not(:disabled), textarea:not(:disabled), [role="radio"], [role="slider"], [data-success-close]')?.focus({ preventScroll: true });
               }}>
               <Motion.div layout="position">
-                {success ? <div role="status" className="uf-success">
+                {success ? <div className="uf-success">
+                <div role="status">
                 <Motion.div className="uf-success-icon" initial={{ scale: reduced ? 1 : 0 }} animate={{ scale: 1 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 22, delay: 0.04 }}><Checkmark size={24} /></Motion.div>
-                <h2>Thank you!</h2><p>Your feedback has been sent.</p>
-                <button data-success-close type="button" onClick={onClose} className="uf-button uf-button-primary">Done</button>
+                <h2>Thank you!</h2><p>{reportUrl ? "Your feedback has been sent. Keep the link to see what happens next." : "Your feedback has been sent."}</p>
+                </div>
+                {reportUrl ? <ReportActions url={reportUrl} onClose={onClose} /> : <button data-success-close type="button" onClick={onClose} className="uf-button uf-button-primary">Done</button>}
                 </div> : children}
               </Motion.div>
             </Motion.div> : <Motion.div key="trigger" layout="position" className="uf-drag-handle" style={{ touchAction: "none", transformOrigin: left ? "bottom left" : "bottom right" }}

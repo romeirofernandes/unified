@@ -24,13 +24,13 @@ for (const path of ['/', '/docs', '/login', '/signup']) {
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Unified — Make customer feedback part of your next release." />
+    <meta property="og:image:alt" content="unified - every piece of feedback gets an answer" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escape(page.title)}" />
     <meta name="twitter:description" content="${escape(page.description)}" />
     <meta name="twitter:image" content="${siteUrl}/images/unified-social.png" />
-    <meta name="twitter:image:alt" content="Unified — Make customer feedback part of your next release." />`;
-  const content = path === '/docs' ? `<main><h1>Unified documentation</h1>${steps.map(step => `<section id="${step.id}"><h2>${escape(step.title)}</h2><p>${escape(step.description)}</p>${step.items ? `<ul>${step.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}${step.code ? `<pre><code>${escape(step.code)}</code></pre>` : ''}</section>`).join('')}<a href="/docs.md">Read the complete setup commands and documentation</a></main>` : path === '/' ? '<main><h1>Make customer feedback part of your next release.</h1><p>Collect useful feedback inside your React app, see what customers keep asking for, and decide what to build next.</p><a href="/docs">Read the documentation</a><a href="/signup">Create an account</a></main>' : '';
+    <meta name="twitter:image:alt" content="unified - every piece of feedback gets an answer" />`;
+  const content = path === '/docs' ? `<main><h1>Unified documentation</h1>${steps.map(step => `<section id="${step.id}"><h2>${escape(step.title)}</h2><p>${escape(step.description)}</p>${step.items ? `<ul>${step.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}${step.code ? `<pre><code>${escape(step.code)}</code></pre>` : ''}</section>`).join('')}<a href="/docs.md">Read the complete setup commands and documentation</a></main>` : path === '/' ? '<main><h1>Every piece of feedback gets an answer.</h1><p>People tell you what’s broken, then never hear back. unified keeps each report open until you’ve fixed it, planned it or said no.</p><a href="/docs">Read the documentation</a><a href="/signup">Create an account</a></main>' : '';
   const html = template.replace(/<title>.*?<\/title>/s, head).replace('<div id="root"></div>', `<div id="root">${content}</div>`);
   const directory = path === '/' ? 'dist' : `dist${path}`;
   await mkdir(directory, { recursive: true });
@@ -53,7 +53,7 @@ await writeFile('dist/llms.txt', `# unified
 
 ## system and access model
 
-The dashboard manages projects, questions, appearance, responses, summaries, workbench issues, integrations and PR runs. Firebase authenticates owners. The Express API persists data in MongoDB, with a replica set required for transactions. Backend workers handle digests, shipping updates and PR jobs. Groq handles server-side AI and transcription. Optional integrations include Slack, email delivery, GitHub Apps and Razorpay payments.
+The dashboard manages projects, questions, appearance, responses, summaries, workbench issues, integrations and PR runs. Firebase authenticates owners. The Express API persists data in MongoDB, with a replica set required for transactions. Backend workers handle digests, shipping updates and PR jobs. Groq handles server-side AI and transcription. Optional integrations include Slack, email delivery and GitHub Apps.
 
 The React SDK is a public widget, not an owner API client. GET /api/widget/:projectId returns public form configuration. POST /api/widget/:projectId accepts feedback. Never use authenticated owner /api/projects or /api/feedback routes as public widget endpoints. projectId is public configuration, not a credential. apiUrl is the backend origin, not the dashboard URL or an /api path, and defaults to http://localhost:8000 only for local development. Production requires a reachable HTTPS backend.
 

@@ -89,7 +89,18 @@ const projectSchema = new mongoose.Schema({
     ref: "User",
     required: true,
   },
+  members: { type: [new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    role: { type: String, enum: ["editor", "viewer"], required: true },
+    addedAt: { type: Date, default: Date.now },
+  }, { _id: false })], default: [] },
   description: String,
+  // Off until someone who can edit the form turns them on.
+  capture: {
+    pins: { type: Boolean, default: false },
+    details: { type: Boolean, default: false },
+    screenshot: { type: Boolean, default: false },
+  },
   shippingUpdatesEnabled: { type: Boolean, default: false },
   appearance: {
     type: appearanceSchema,
@@ -116,7 +127,23 @@ const projectSchema = new mongoose.Schema({
   slackChannelId: String,
   slackBotTokenEncrypted: { type: String, select: false },
   slackWebhookEncrypted: { type: String, select: false },
-  notifications: { slack: { type: digestChannelSchema, default: () => ({}) }, email: { type: digestChannelSchema, default: () => ({}) } },
+  discordWebhookEncrypted: { type: String, select: false },
+  webhookUrlEncrypted: { type: String, select: false },
+  webhookSecretEncrypted: { type: String, select: false },
+  notifications: {
+    recap: {
+      enabled: Boolean, day: Number, channels: { type: [String], default: undefined },
+      nextRunAt: Date, lastSentAt: Date, error: String, testAfter: Date,
+      lockToken: String, lockUntil: Date, pending: mongoose.Schema.Types.Mixed,
+    },
+    webhook: {
+      enabled: Boolean, host: String, events: [String], connection: String,
+      lastDeliveredAt: Date, lastStatus: Number, error: String, testAfter: Date,
+    },
+    discord: { type: digestChannelSchema, default: () => ({}) },
+    slack: { type: digestChannelSchema, default: () => ({}) },
+    email: { type: digestChannelSchema, default: () => ({}) },
+  },
   submissionKeyEncrypted: { type: String, select: false },
   submissionKeyHash: { type: String, select: false },
   fields: { type: [fieldSchema], validate: { validator: (fields) => fields.length > 0, message: "Add at least one question before saving." } },
@@ -132,8 +159,11 @@ const projectSchema = new mongoose.Schema({
 });
 
 projectSchema.index({ userId: 1 });
+projectSchema.index({ "members.userId": 1 });
 projectSchema.index({ slackOAuthStateHash: 1 }, { sparse: true });
 projectSchema.index({ "notifications.slack.enabled": 1, "notifications.slack.nextRunAt": 1 });
+projectSchema.index({ "notifications.recap.enabled": 1, "notifications.recap.nextRunAt": 1 });
+projectSchema.index({ "notifications.discord.enabled": 1, "notifications.discord.nextRunAt": 1 });
 projectSchema.index({ "notifications.email.enabled": 1, "notifications.email.nextRunAt": 1 });
 
 module.exports = mongoose.model("Project", projectSchema);
