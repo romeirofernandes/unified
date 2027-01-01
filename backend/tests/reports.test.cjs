@@ -117,3 +117,36 @@ test("planned dates and assignees are scoped, and bulk changes cap history", asy
   assert.equal(result.data.canVerify, false);
   assert.equal(result.data.verdict.answer, "yes");
 });
+
+test("automatic shipping and a second fix each send just one verifiable link", async t => {
+  const { processShippedUpdates } = require("../services/feedback-subscriptions");
+  Object.assign(process.env, { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "fake", FROM_EMAIL: "sender@example.invalid" });
+  const fetchLocal = global.fetch, mail = [];
+  t.mock.method(global, "fetch", async (url, options) => {
+    if (url.startsWith(base)) return fetchLocal(url, options);
+    mail.push(JSON.parse(options.body).text);
+    return { ok: true };
+  });
+  await Feedback.updateOne({ _id: row._id }, { $unset: { outcome: 1, fixRound: 1 } });
+  project.shippingUpdatesEnabled = true;
+  project.workbenchIssues = [{ title: "private title", status: "done", responseIds: [row._id] }];
+  await project.save();
+  const worker = () => processShippedUpdates(project);
+  await worker();
+  assert.equal((await request()).data.canVerify, true);
+  assert.equal((await request(path + "/verdict", { fixed: false })).status, 200);
+  await worker();
+  assert.equal(mail.length, 1);
+  const fix = () => request(`/outcomes/${project._id}/${row._id}`, { state: "fixed", notify: true }, "PATCH");
+  await Promise.all([fix(), fix()]);
+  project.workbenchIssues.push({ title: "private", status: "done", responseIds: [row._id] });
+  await Promise.all([worker(), fix()]);
+  assert.equal(mail.length, 2);
+  for (const text of mail) {
+    assert.doesNotMatch(text, /private/);
+    assert.ok(text.includes("Did this fix it?"));
+    for (const answer of ["yes", "no"]) assert.ok(text.includes(reportUrl(row._id) + "?answer=" + answer));
+  }
+  assert.equal((await Feedback.findById(row._id)).fixRound, 2);
+  assert.equal((await request()).data.canVerify, true);
+});
