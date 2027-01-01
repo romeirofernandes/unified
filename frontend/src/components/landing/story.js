@@ -26,6 +26,16 @@ export const reports = [
   },
 ];
 
+// The stream of reports in the hero. Short enough to read at a glance.
+export const feed = [
+  { name: "Ava", message: "I can’t find export on my phone.", outcome: "Fixed", reply: "It’s in the menu now." },
+  { name: "Jordan", message: "Can the summary come on Mondays?", outcome: "Planned", reply: "You’ll be able to pick the day." },
+  { name: "Sam", message: "Please add a built-in chat.", outcome: "Declined", reply: "Your team already has one." },
+  { name: "Mia", message: "The chart labels vanish in dark mode.", outcome: "Fixed", reply: "They’re readable again." },
+  { name: "Noah", message: "Search forgets my last filter.", outcome: "Planned", reply: "It’s next on our list." },
+  { name: "Lena", message: "The form closed while I was typing.", outcome: "Fixed", reply: "Drafts are saved now." },
+];
+
 export const steps = [
   { id: "collect", ring: "Reported", lead: "Collect it where it happened.", text: "The form sits inside your app and takes on your colors." },
   { id: "group", ring: "Grouped", lead: "Group it with the others.", text: "Three people hit the same wall. That’s one issue, with every quote attached." },

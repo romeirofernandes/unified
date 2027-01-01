@@ -2,12 +2,13 @@ import { motion as Motion, useReducedMotion } from "motion/react";
 import Cursor from "./Cursor";
 
 const corners = ["left-0 top-0", "left-full top-0", "left-0 top-full", "left-full top-full"];
-const draw = { duration: 0.9, delay: 0.45, ease: [0.65, 0, 0.35, 1] };
+const ease = [0.65, 0, 0.35, 1];
 
 // Someone drags a selection around the words, like in a design tool.
 // The idea comes from Aceternity UI's Pointer Highlight.
-export default function SelectionBox({ children }) {
+export default function SelectionBox({ children, delay = 0.45 }) {
   const reduce = useReducedMotion();
+  const draw = { duration: 0.9, delay, ease };
   const drawn = { width: "100%", height: "100%" };
   return (
     <span className="relative inline-block px-[0.22em]">
@@ -27,7 +28,7 @@ export default function SelectionBox({ children }) {
           className="absolute block"
           initial={reduce ? { left: "100%", top: "100%" } : { left: "0%", top: "0%", opacity: 0 }}
           animate={{ left: "100%", top: "100%", opacity: 1 }}
-          transition={{ ...draw, opacity: { duration: 0.15, delay: 0.35 } }}
+          transition={{ ...draw, opacity: { duration: 0.15, delay: delay - 0.1 } }}
         >
           <Cursor className="size-[18px] translate-x-1 translate-y-1 text-primary dark:text-ring" />
         </Motion.span>
