@@ -37,7 +37,7 @@ export default function AuthForm({ mode }) {
       navigate(
         destination
           ? `${destination.pathname || "/dashboard"}${destination.search || ""}${destination.hash || ""}`
-          : "/dashboard",
+          : "/dashboard/inbox",
         { replace: true },
       );
     } catch {
@@ -166,6 +166,7 @@ export default function AuthForm({ mode }) {
               <Link
                 className="rounded-sm font-medium text-foreground underline decoration-ring/50 underline-offset-4 transition-colors hover:decoration-ring"
                 to={isSignup ? "/login" : "/signup"}
+                state={location.state}
               >
                 {isSignup ? "Sign in" : "Create an account"}
               </Link>

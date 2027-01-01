@@ -15,7 +15,7 @@ export default function Footer() {
         <Reveal>
           <h2 id="landing-cta-title" className="text-[clamp(1.6rem,4.6vw,2.25rem)] leading-[1.3] tracking-[-0.03em] text-balance">Someone’s waiting to hear back</h2>
           <p className="mx-auto mt-3 max-w-[42ch] text-base leading-[1.6] text-pretty text-muted-foreground">Start with one form and one honest answer.</p>
-          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} mt-6 h-10 px-4 text-[15px]`} to={user ? "/dashboard" : "/signup"}>{user ? "Open workspace" : "Start answering"}</Link>
+          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} mt-6 h-10 px-4 text-[15px]`} to={user ? "/dashboard/inbox" : "/signup"}>{user ? "Open workspace" : "Start answering"}</Link>
         </Reveal>
         <Drawing figure="computer" prompt="Did anyone read this?" answer="Yes. It’s fixed, and thank you for telling us." brand="unified" className="mx-auto mt-12 mb-16 w-full max-w-[520px]" />
       </section>

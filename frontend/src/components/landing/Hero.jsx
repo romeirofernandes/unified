@@ -31,7 +31,7 @@ export default function Hero() {
           </p>
           <div className="flex shrink-0 flex-wrap gap-3">
             <Link className={`${tactileButtonBase} ${tactileSecondaryButton} h-10 px-4 text-[15px]`} to="/docs">Read the docs</Link>
-            <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-10 px-4 text-[15px] max-lg:order-first`} to={user ? "/dashboard" : "/signup"}>
+            <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-10 px-4 text-[15px] max-lg:order-first`} to={user ? "/dashboard/inbox" : "/signup"}>
               {user ? "Open workspace" : "Start answering"}
             </Link>
           </div>

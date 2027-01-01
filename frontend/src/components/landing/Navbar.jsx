@@ -25,7 +25,7 @@ export default function Navbar() {
           <Link className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-foreground" to="/docs">Docs</Link>
           {!user && <Link className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-foreground max-sm:hidden" to="/login">Sign in</Link>}
           <ThemeToggle compact />
-          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-9 px-3.5 text-sm pointer-coarse:h-10`} to={user ? "/dashboard" : "/signup"}>
+          <Link className={`${tactileButtonBase} ${tactilePrimaryButton} h-9 px-3.5 text-sm pointer-coarse:h-10`} to={user ? "/dashboard/inbox" : "/signup"}>
             {user ? "Open workspace" : "Get started"}
           </Link>
         </nav>
