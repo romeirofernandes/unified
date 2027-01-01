@@ -1,4 +1,4 @@
-export const siteUrl = "https://unified-chi.vercel.app";
+export const siteUrl = "https://unified-feedback.vercel.app";
 export function pageMetadata(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
   const docs = path === "/docs";
