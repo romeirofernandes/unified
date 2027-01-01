@@ -26,3 +26,17 @@ test("context keeps bounded diagnostics and strips identifiers and secrets", () 
   assert.equal(error.message.length, 300);
   assert.equal(error.at.toISOString(), "2026-01-01T00:00:00.000Z");
 });
+
+const { readScreenshot } = require("../services/report-context");
+test("screenshots require matching signatures and at most one MiB of decoded bytes", () => {
+  for (const [type, signature] of [["png", "89504e470d0a1a0a"], ["jpeg", "ffd8ff"], ["webp", "524946460000000057454250"]]) {
+    const bytes = Buffer.alloc(1024 * 1024);
+    bytes.write(signature, "hex");
+    const prefix = `data:image/${type};base64,`;
+    assert.deepEqual(readScreenshot(prefix + bytes.toString("base64")), { contentType: "image/" + type, bytes });
+    assert.equal(readScreenshot(prefix + Buffer.concat([bytes, Buffer.alloc(1)]).toString("base64")), undefined);
+    assert.equal(readScreenshot(prefix + Buffer.from("<svg></svg> ").toString("base64")), undefined);
+  }
+  assert.equal(readScreenshot("data:image/svg+xml;base64,PHN2Zy8+"), undefined);
+  assert.equal(readScreenshot({}), undefined);
+});

@@ -57,4 +57,23 @@ function cleanContext(value) {
   if (Object.keys(result).length) return result;
 }
 
-module.exports = { captureSettings, cleanContext };
+const maxBytes = 1024 * 1024;
+const png = Buffer.from("89504e470d0a1a0a", "hex");
+const jpeg = Buffer.from("ffd8ff", "hex");
+
+function readScreenshot(value) {
+  if (typeof value !== "string") return;
+  const header = /^data:(image\/(?:png|jpeg|webp));base64,/.exec(value);
+  if (!header) return;
+  const base64 = value.slice(header[0].length);
+  if (base64.length > Math.ceil(maxBytes / 3) * 4 || base64.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return;
+  const bytes = Buffer.from(base64, "base64");
+  if (bytes.length > maxBytes || bytes.length < 12) return;
+  const contentType = header[1];
+  if (contentType === "image/png" && !bytes.subarray(0, 8).equals(png)) return;
+  if (contentType === "image/jpeg" && !bytes.subarray(0, 3).equals(jpeg)) return;
+  if (contentType === "image/webp" && (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP")) return;
+  return { contentType, bytes };
+}
+
+module.exports = { captureSettings, cleanContext, readScreenshot };

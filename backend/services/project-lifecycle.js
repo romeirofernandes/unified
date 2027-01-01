@@ -1,6 +1,9 @@
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
+const Screenshot = require("../models/Screenshot");
+const { cleanContext, readScreenshot } = require("./report-context");
+const { encryptBuffer } = require("./secret-storage");
 const User = require("../models/User");
 const { validateAnswers } = require("./submission-answers");
 const unavailable = () => Object.assign(new Error("Project not found or account deletion in progress."), { status: 404 });
@@ -16,7 +19,7 @@ async function createProject(data) {
     return project;
   });
 }
-async function submitFeedback(filter, answers, subscriptionEmail) {
+async function submitFeedback(filter, answers, subscriptionEmail, report) {
   subscriptionEmail = require("./feedback-subscriptions").validateSubscription(subscriptionEmail);
   return mongoose.connection.transaction(async (session) => {
     // Both submission and deletion write this document, forcing one to retry.
@@ -24,7 +27,15 @@ async function submitFeedback(filter, answers, subscriptionEmail) {
     if (!project) throw unavailable();
     await lockOwner(project.userId, session);
     const formAnswers = validateAnswers(project.fields, answers);
-    const [feedback] = await Feedback.create([{ projectId: project._id, formAnswers, subscriptionEmail: project.shippingUpdatesEnabled ? subscriptionEmail : undefined }], { session });
+    const context = project.capture?.details ? cleanContext(report?.context) : undefined;
+    const image = project.capture?.screenshot ? readScreenshot(report?.screenshot) : undefined;
+    const [feedback] = await Feedback.create([{
+      projectId: project._id, formAnswers, context, hasScreenshot: !!image,
+      subscriptionEmail: project.shippingUpdatesEnabled ? subscriptionEmail : undefined,
+    }], { session });
+    if (image) await Screenshot.create([{
+      _id: feedback._id, projectId: project._id, contentType: image.contentType, encrypted: encryptBuffer(image.bytes),
+    }], { session });
     return feedback;
   });
 }
@@ -33,6 +44,7 @@ async function deleteProject(filter) {
     const project = await Project.findOneAndDelete(filter, { session });
     if (!project) return false;
     await Feedback.deleteMany({ projectId: project._id }, { session });
+    await Screenshot.deleteMany({ projectId: project._id }, { session });
     await require("../models/PullRequestRun").deleteMany({ projectId: project._id }, { session });
     await require("../models/PullRequestConnection").deleteMany({ projectId: project._id }, { session });
     await require("../models/RepositoryBlob").deleteMany({ projectId: project._id }, { session });
@@ -50,6 +62,7 @@ async function resetFeedback(filter) {
     if (!project) throw unavailable();
     await lockOwner(project.userId, session);
     const { deletedCount } = await Feedback.deleteMany({ projectId: project._id }, { session });
+    await Screenshot.deleteMany({ projectId: project._id }, { session });
     await Project.updateOne({ _id: project._id, "workbenchIssues.0": { $exists: true } }, { $set: { "workbenchIssues.$[].responseIds": [] } }, { session });
     const set = {}, unset = {};
     for (const channel of ["slack", "email"]) {
