@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { WebhookIcon } from "@hugeicons/core-free-icons";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import FormField from "@/components/shared/FormField";
@@ -11,7 +12,7 @@ import { IntegrationCard, useAction, when } from "./parts";
 
 const events = { "feedback.created": "New feedback arrives", "feedback.answered": "Someone answers it", "feedback.reopened": "It’s opened again", "feedback.confirmed": "The reporter says it’s fixed" };
 
-export default function WebhookCard({ project, settings, uid, onSaved, onNotice }) {
+export default function WebhookCard({ project, settings, uid, onSaved }) {
   const saved = settings.webhook || {};
   const hook = { ...saved, events: saved.events?.length ? saved.events : Object.keys(events) };
   const connected = !!settings.webhookConnected;
@@ -27,7 +28,7 @@ export default function WebhookCard({ project, settings, uid, onSaved, onNotice 
     onSaved(next);
   });
   const connect = async (event) => { event.preventDefault(); if (await save({ url: url.trim(), enabled: true })) { setUrl(""); setAdding(false); } };
-  const test = () => run("test", async () => onNotice((await apiRequest(`${path}/test`, { uid, method: "POST", signal: AbortSignal.timeout(30000) })).message));
+  const test = () => run("test", async () => toast.success((await apiRequest(`${path}/test`, { uid, method: "POST", signal: AbortSignal.timeout(30000) })).message));
   const confirm = async () => {
     const done = confirming === "disconnect"
       ? await save({ enabled: false, disconnect: true })

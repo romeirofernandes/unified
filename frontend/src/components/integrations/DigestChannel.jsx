@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { DiscordIcon } from "@hugeicons/core-free-icons";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import FormField from "@/components/shared/FormField";
@@ -38,7 +39,7 @@ function SlackChannelSelect({ projectId, uid, settings, disabled, onChange }) {
 }
 
 /** Slack, Discord and email all do the same job: send a digest on a schedule. */
-export default function DigestChannel({ channel, project, settings, uid, onSaved, onNotice }) {
+export default function DigestChannel({ channel, project, settings, uid, onSaved }) {
   const { name, icon, logo, about } = kinds[channel];
   const state = settings[channel] || {};
   const path = `/integrations/${project._id}/${channel}`;
@@ -51,10 +52,10 @@ export default function DigestChannel({ channel, project, settings, uid, onSaved
   const adjustable = connected || state.enabled;
   const save = (change, notice) => run("save", async () => {
     onSaved(await apiRequest(path, { uid, method: "PUT", body: { enabled: !!state.enabled, cadence: state.cadence || "daily", ...change } }));
-    if (notice) onNotice(notice);
+    if (notice) toast.success(notice);
   });
   const install = () => run("connect", async () => { window.location.assign((await apiRequest(`${path}/install`, { uid, method: "POST" })).url); });
-  const test = () => run("test", async () => onNotice((await apiRequest(`${path}/test`, { uid, method: "POST", signal: AbortSignal.timeout(60000) })).message));
+  const test = () => run("test", async () => toast.success((await apiRequest(`${path}/test`, { uid, method: "POST", signal: AbortSignal.timeout(60000) })).message));
   const connect = async (event) => {
     event.preventDefault();
     if (await save({ webhook: address.trim(), enabled: true }, "Discord connected. Digests are on.")) { setAddress(""); setAdding(false); }

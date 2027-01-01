@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { ErrorMessage } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ function Figure({ value, label }) {
 }
 
 /** The week in four numbers, so nothing quietly stays unanswered. */
-export default function WeeklyRecap({ project, settings, uid, onSaved, onNotice }) {
+export default function WeeklyRecap({ project, settings, uid, onSaved }) {
   const recap = { enabled: false, day: 1, channels: [], ...settings.recap };
   const path = `/integrations/${project._id}/recap`;
   const { data: week } = useApiResource(`${path}/preview`, uid);
@@ -26,7 +27,7 @@ export default function WeeklyRecap({ project, settings, uid, onSaved, onNotice 
     onSaved(await apiRequest(path, { uid, method: "PUT", body: { enabled, day, channels } }));
   });
   const toggle = (enabled) => save({ enabled, channels: enabled ? [recap.channels.filter((channel) => ready[channel]), available.slice(0, 1)].find((list) => list.length) : recap.channels });
-  const test = () => run("test", async () => onNotice((await apiRequest(`${path}/test`, { uid, method: "POST", signal: AbortSignal.timeout(60000) })).message));
+  const test = () => run("test", async () => toast.success((await apiRequest(`${path}/test`, { uid, method: "POST", signal: AbortSignal.timeout(60000) })).message));
   const answered = week ? week.answered.fixed + week.answered.planned + week.answered.declined : 0;
   return <IntegrationCard icon={Calendar03Icon} title="Weekly recap" connected={recap.enabled} description="What came in, what you answered and who is still waiting." error={recap.error}
     action={recap.enabled && <Button variant="secondary" loading={pending === "test"} disabled={!!pending || !recap.channels.length} onClick={test}>Send a test</Button>}>

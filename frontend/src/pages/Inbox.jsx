@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { Skeleton } from "skullet/react";
 import InboxDetail from "@/components/inbox/InboxDetail";
 import InboxEmpty from "@/components/inbox/InboxEmpty";
@@ -11,7 +12,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import PageHeader from "@/components/shared/PageHeader";
 import { EmptyState, LoadingState, LoadError } from "@/components/shared/PageState";
 import ProjectPicker from "@/components/shared/ProjectPicker";
-import ToastNotice from "@/components/shared/ToastNotice";
 import { Button } from "@/components/ui/button";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useAuth } from "@/hooks/use-auth";
@@ -33,12 +33,16 @@ function ProjectInbox({ project, uid, params, setParams }) {
   const [marked, setMarked] = useState(() => new Set());
   const checked = new Set(items.filter((item) => marked.has(item._id)).map((item) => item._id));
   const [drafts, setDrafts] = useState({});
-  const [notice, setNotice] = useState({ id: 0, message: "" });
+  const notice = useRef(null);
   const detail = useRef(null);
   const handleKey = useRef(null);
   const moving = useRef(null);
-  const dismiss = useCallback(() => setNotice((value) => ({ ...value, message: "" })), []);
-  const announce = (message, action) => setNotice((value) => ({ id: value.id + 1, message, action }));
+  const clearNotice = () => { if (notice.current !== null) toast.dismiss(notice.current); notice.current = null; };
+  // Only the latest change can be undone, so a new notice replaces the last one.
+  const announce = (message, action) => { clearNotice(); notice.current = toast.success(message, action && { action, duration: 8000 }); };
+  const warn = (message) => { clearNotice(); notice.current = toast.error(message, { duration: 8000 }); };
+  // Undo only works while this inbox is on screen.
+  useEffect(() => clearNotice, []);
 
   const go = (changes, replace = true) => setParams((previous) => {
     const next = new URLSearchParams(previous);
@@ -68,19 +72,19 @@ function ProjectInbox({ project, uid, params, setParams }) {
       setDrafts((previous) => ({ ...kept, ...previous }));
       if (state !== filter) go({ state: filter === "open" ? "" : filter, response: saved[0].item._id });
       const { error } = await inbox.save(saved.map(({ item, current }) => ({ item: current, ...savedOutcome(item) })));
-      if (error) announce(`Couldn’t undo that. ${error}`);
+      if (error) warn(`Couldn’t undo that. ${error}`);
     };
     // An email can’t be recalled, so wait for the result and never offer Undo beside it.
     if (!notify) announce(outcomeNotice(state, ids.length), { label: "Undo", onClick: undo });
     const { saved, failed, error, notification, unconfirmed } = await request;
     dropDrafts(saved.map(({ item }) => item._id), kept);
-    if (unconfirmed) announce("Couldn’t confirm that reply was sent. Check the response before trying again.");
-    else if (failed.length) announce(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
+    if (unconfirmed) warn("Couldn’t confirm that reply was sent. Check the response before trying again.");
+    else if (failed.length) warn(`Couldn’t save ${failed.length === 1 ? "that response" : `${failed.length} responses`}. ${error}`);
     else if (notify) announce(outcomeNotice(state, 1, { emailed: true, notification }));
   }
   async function dismissProposal(item) {
     try { await apiRequest(`/tokens/${project._id}/proposals/${item._id}`, { uid, method: "DELETE" }); inbox.clearProposal(item._id); }
-    catch (error) { announce(`Couldn’t dismiss that. ${error.message}`); }
+    catch (error) { warn(`Couldn’t dismiss that. ${error.message}`); }
   }
 
   function choose(state) {
@@ -126,7 +130,6 @@ function ProjectInbox({ project, uid, params, setParams }) {
   const waiting = !page || (!items.length && !!page.nextCursor && !inbox.moreError);
   if (!counts && !inbox.error) return <LoadingState variant="inbox" />;
   return <div className="flex min-h-0 flex-1 flex-col gap-5">
-    <ToastNotice noticeId={notice.id} message={notice.message} action={notice.action} onClose={dismiss} />
     <Tabs value={filter} onValueChange={showFilter} variant="underline" className="shrink-0">
       <TabsList aria-label="Filter responses" className="flex w-full">
         {inboxStates.map((state) => <TabsTrigger key={state} value={state} onMouseEnter={() => inbox.prefetchFilter(state)} onFocus={() => inbox.prefetchFilter(state)}>

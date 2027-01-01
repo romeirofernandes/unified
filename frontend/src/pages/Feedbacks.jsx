@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useFeedbackSummary } from "@/hooks/use-feedback-summary";
@@ -24,7 +25,6 @@ function ProjectFeedback({ projectId }) {
   const [resetting, setResetting] = useState(false);
   const [resetPending, setResetPending] = useState(false);
   const [resetError, setResetError] = useState("");
-  const [notice, setNotice] = useState("");
   const resetGuard = useRef(false);
   // Viewers read the saved summary. Only editors can have a new one written.
   const analysis = useFeedbackSummary(project.data, responses, project.data?.role !== "viewer" && !project.loading && !feedback.loading && !project.error && !feedback.error);
@@ -50,7 +50,7 @@ function ProjectFeedback({ projectId }) {
       forgetProject(projectId, user.uid);
       feedback.setData([]);
       project.setData({ ...project.data, feedbackSummary: null, feedbackGeneration: result.feedbackGeneration });
-      setResetting(false); setNotice("Responses and summary reset. Your form is ready for new feedback.");
+      setResetting(false); toast.success("Responses and summary reset. Your form is ready for new feedback.");
       project.reload(); feedback.reload();
     } catch (error) { setResetError(error.message); }
     finally { resetGuard.current = false; setResetPending(false); }
@@ -68,7 +68,6 @@ function ProjectFeedback({ projectId }) {
           }
           action={isOwner && <Button variant="destructive-ghost" disabled={loading || !!error || resetPending || (!responses.length && !analysis.summary)} onClick={() => { setResetError(""); setResetting(true); }}>Reset responses</Button>}
         />
-      {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       <ConfirmDialog open={resetting} onClose={() => setResetting(false)} title="Reset all responses?" description={`Permanently delete all responses, email update opt-ins, and the AI summary for ${project.data?.name || "this project"}. Your form, workbench issues, and PR runs stay. This cannot be undone.`} confirmLabel="Reset responses" onConfirm={reset} pending={resetPending} error={resetError} />
       {error && (
         <LoadError onRetry={() => { project.reload(); feedback.reload(); }}>{error}</LoadError>

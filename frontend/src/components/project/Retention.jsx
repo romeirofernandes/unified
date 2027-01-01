@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { ErrorMessage } from "@/components/shared/PageState";
-import ToastNotice from "@/components/shared/ToastNotice";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { apiRequest } from "@/lib/api";
 import { forgetProject } from "@/lib/resource-cache";
@@ -18,8 +18,6 @@ export default function Retention({ project, uid, onSaved }) {
   const [choice, setChoice] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
-  const dismiss = useCallback(() => setToast(""), []);
   const path = `/projects/${project._id}/retention`;
   const current = String(project.retentionDays || "keep");
 
@@ -28,7 +26,7 @@ export default function Retention({ project, uid, onSaved }) {
     if (deleted !== 0) forgetProject(project._id, uid);
     onSaved({ ...project, retentionDays, ...(deleted !== 0 && { feedbackSummary: null }) });
     setChoice(null);
-    setToast(deleted === null ? "Saved. Old responses will be gone within an hour." : deleted ? `Saved. ${count(deleted)} deleted.` : "Saved.");
+    toast.success(deleted === null ? "Saved. Old responses will be gone within an hour." : deleted ? `Saved. ${count(deleted)} deleted.` : "Saved.");
   }
   async function run(action) {
     setPending(true); setError("");
@@ -49,6 +47,5 @@ export default function Retention({ project, uid, onSaved }) {
     {!choice && <ErrorMessage>{error}</ErrorMessage>}
     <ConfirmDialog open={!!choice} onClose={() => setChoice(null)} onConfirm={() => run(() => save(choice.days))} pending={pending} error={error}
       title={choice ? `Delete responses ${periods[choice.days].toLowerCase()}?` : ""} description={choice ? warning(choice) : ""} confirmLabel={choice ? `Delete ${count(choice.responses)}` : "Delete"} />
-    <ToastNotice message={toast} onClose={dismiss} />
   </div>;
 }

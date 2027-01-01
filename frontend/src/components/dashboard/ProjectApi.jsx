@@ -1,9 +1,9 @@
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import IconButton from "@/components/shared/IconButton";
 import { Delete01Icon } from "@hugeicons/core-free-icons";
-import ToastNotice from "@/components/shared/ToastNotice";
 import { ErrorMessage } from "@/components/shared/PageState";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { InputCopy } from "@/components/ui/input-copy";
@@ -11,8 +11,6 @@ import CodeBlock from "@/components/shared/CodeBlock";
 
 export default function ProjectApi({ project, uid }) {
   const [confirming, setConfirming] = useState(false);
-  const [toast, setToast] = useState("");
-  const dismissToast = useCallback(() => setToast(""), []);
   const [hasKey, setHasKey] = useState(false);
   const [key, setKey] = useState("");
   const [loading, setLoading] = useState(true);
@@ -33,7 +31,7 @@ export default function ProjectApi({ project, uid }) {
       setKey(data.key || "");
       setHasKey(!revoke);
       setConfirming(false);
-      setToast(revoke ? "Key revoked. Requests using it will be rejected." : "Submission key saved. You can copy it here anytime.");
+      toast.success(revoke ? "Key revoked. Requests using it will be rejected." : "Submission key saved. You can copy it here anytime.");
     } catch (error) { setMessage(error.message); }
     finally { setPending(false); }
   }
@@ -52,7 +50,6 @@ export default function ProjectApi({ project, uid }) {
       </div>}
     {!confirming && <ErrorMessage>{message}</ErrorMessage>}
     <ConfirmDialog open={confirming} onClose={() => setConfirming(false)} onConfirm={() => changeKey(true)} pending={pending} error={message} title="Revoke submission key?" description="Forms using this key will stop sending feedback. You can create a new key and update your integration afterward." confirmLabel="Revoke key" />
-    <ToastNotice message={toast} onClose={dismissToast} />
     <CodeBlock label="Server · JavaScript" code={`const response = await fetch(${JSON.stringify(endpoint)}, {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "Authorization": "Bearer YOUR_SUBMISSION_KEY"\n  },\n  body: JSON.stringify({ formAnswers: ${JSON.stringify(answers, null, 2)} })\n});\nif (!response.ok) throw new Error("Feedback could not be sent");`} />
     <p className="text-pretty text-[13px] leading-5 text-muted-foreground">Answer keys are the question IDs shown above. Required questions must be answered.</p>
   </div>;
