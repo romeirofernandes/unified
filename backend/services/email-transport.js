@@ -27,4 +27,10 @@ async function sendSmtp({ recipient, subject, text, html, batchId }, createTrans
   } catch { throw new Error("Email delivery failed. Check the SMTP connection and try again."); }
   finally { transport.close(); }
 }
-module.exports = { emailFrom, emailTransport, emailReady, sendSmtp };
+async function sendEmail({ recipient, subject, text, batchId }, request = fetch) {
+  if (!emailReady()) throw Object.assign(new Error("Email delivery is not configured."), { deliveryRejected: true });
+  if (emailTransport() === "smtp") return sendSmtp({ recipient, subject, text, batchId });
+  const response = await request("https://api.resend.com/emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Idempotency-Key": createHash("sha256").update(batchId).digest("hex") }, body: JSON.stringify({ from: emailFrom(), to: [recipient], subject, text }), signal: AbortSignal.timeout(20000), redirect: "error" });
+  if (!response.ok) throw Object.assign(new Error("Email delivery failed."), { deliveryRejected: response.status < 500 });
+}
+module.exports = { sendEmail, emailFrom, emailTransport, emailReady, sendSmtp };
