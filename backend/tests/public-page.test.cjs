@@ -204,3 +204,25 @@ for (const account of [false, true]) test("reset removes quotes and deletion cle
   assert.equal(await Page.findById(project.id), null);
   for (const model of [Entry, Item, Vote]) assert.equal(await model.countDocuments({ projectId: project.id }), 0);
 });
+
+test("a failed vote insert rolls back the count and hides database errors", async t => {
+  await enable();
+  const item = await add("items", { title: "Next", hidden: false });
+  t.mock.method(Vote, "create", async () => { throw new Error("private database error"); });
+  const response = await vote(item._id, true, 500);
+  assert.doesNotMatch(JSON.stringify(response), /private/);
+  assert.equal((await get()).board[0].votes, 0);
+  assert.equal(await Vote.countDocuments({ itemId: item._id }), 0);
+});
+
+test("public lists include the newest 50 published entries and 100 visible items", async () => {
+  await enable();
+  const rows = Array.from({ length: 105 }, (_, i) => ({ projectId: project.id, title: String(i), createdAt: new Date(1000 + i) }));
+  await Item.insertMany(rows.map(row => ({ ...row, hidden: false })));
+  await Entry.insertMany(rows.map(row => ({ ...row, status: "published", publishedAt: row.createdAt })));
+  const page = await get();
+  assert.equal(page.changelog.length, 50);
+  assert.equal(page.changelog.at(-1).title, "55");
+  assert.equal(page.board.length, 100);
+  assert.equal(page.board.at(-1).title, "5");
+});

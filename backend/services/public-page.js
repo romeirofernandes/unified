@@ -17,7 +17,7 @@ const settingsFor = (project, session) => Page.findById(project._id).select("-_i
 // Workbench edits, restores and PR transitions all write the issue itself.
 // Resolve links at read time so an older update can never overwrite a newer one.
 function issuesFor(project) {
-  return new Map(project.workbenchIssues.filter(issue => !issue.deleted).map(issue => [String(issue._id), issue]));
+  return new Map((project.workbenchIssues || []).filter(issue => !issue.deleted).map(issue => [String(issue._id), issue]));
 }
 function stateFor(issue) {
   return issue.status === "done" ? "shipped" : issue.status === "in_progress" ? "in_progress" : "planned";
