@@ -54,7 +54,7 @@ function DueDate({ form, onEdit, disabled }) {
   return <div className="space-y-1.5">
     <p className="text-[13px] leading-5">Promised for</p>
     <DatePicker aria-label="Promised for" value={fromDay(form.dueAt)} onValueChange={(date) => onEdit({ dueAt: date ? toDay(date) : null })} placeholder="No date" disabled={disabled} calendarProps={{ disabled: { before: today } }} className="w-full" />
-    <p className={`text-xs leading-5 ${late ? "text-destructive" : "text-muted-foreground"}`}>{form.dueAt ? dueText(form.dueAt) : "Goes with a planned answer. The reporter sees it too."}</p>
+    <p className={`text-xs leading-5 ${late ? "text-destructive" : "text-muted-foreground"}`}>{form.dueAt ? dueText(form.dueAt) : !disabled && "Goes with a planned answer. The reporter sees it too."}</p>
   </div>;
 }
 
@@ -90,7 +90,8 @@ export default function InboxDetail({ item, fields, projectId, uid, canEdit = tr
               <span className="text-muted-foreground">{dateFormat.format(new Date(item.outcome.decidedAt))}{replied ? `. Reply sent ${dateFormat.format(new Date(replied))}` : ""}</span>
               {canEdit && <Button variant="ghost" className="ms-auto" onClick={() => onChoose("open")}>Reopen</Button>}
             </div>}
-            <FormField as="textarea" label="Note" disabled={!canEdit} rows={4} maxLength={1000} value={form.note} onChange={(event) => onEdit({ note: event.target.value })} />
+            {canEdit ? <FormField as="textarea" label="Note" rows={4} maxLength={1000} value={form.note} onChange={(event) => onEdit({ note: event.target.value })} />
+              : form.note && <div className="space-y-1"><p className="text-xs text-muted-foreground">Note</p><p className="whitespace-pre-wrap break-words text-sm leading-6">{form.note}</p></div>}
             {canEdit && item.canReply && !replied && <Checkbox checked={form.send} onCheckedChange={(send) => onEdit({ send })} label="Send this reply" description="Choosing Fixed emails your note to the reporter. An email can’t be unsent." />}
             {state === "open" && <SimilarAnswers item={item} projectId={projectId} uid={uid} canEdit={canEdit} onUse={(note) => onEdit({ note })} />}
           </div>

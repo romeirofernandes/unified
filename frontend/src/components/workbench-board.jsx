@@ -21,33 +21,33 @@ export function StatusSelect({ value, onChange, disabled, label, id, compact = f
     <SelectContent>{columns.map((column) => <SelectItem key={column.id} value={column.id}>{column.label}</SelectItem>)}</SelectContent>
   </Select>;
 }
-function CardView({ issue, pending, onEdit, onDelete, onMove, handle, overlay = false }) {
+function CardView({ issue, pending, readOnly, onEdit, onDelete, onMove, handle, overlay = false }) {
   return <article className="group/card rounded-lg bg-card shadow-(--shadow-control)">
-    <button type="button" {...handle} disabled={pending} onClick={onEdit} className="block w-full cursor-grab touch-manipulation space-y-2 rounded-t-lg p-4 text-left outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring">
+    <button type="button" {...handle} disabled={pending} onClick={onEdit} className={`block w-full touch-manipulation space-y-2 p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${readOnly ? "cursor-pointer rounded-lg" : "cursor-grab rounded-t-lg active:cursor-grabbing"}`}>
       <h3 className="break-words text-sm font-medium leading-6"><span aria-hidden="true" className="me-2 inline-block size-2 rounded-full" style={{ background: issueColor(issue._id) }} />{issue.title}</h3>
       {issue.description && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{issue.description}</p>}
       {issue.sourceKey && <span className="block text-xs text-muted-foreground">From feedback</span>}
     </button>
-    <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
+    {!readOnly && <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
       {overlay ? <span className="h-7 text-xs text-muted-foreground">{columns.find(column => column.id === issue.status)?.label}</span> : <StatusSelect compact label={`Status for ${issue.title}`} value={issue.status} disabled={pending} onChange={onMove} />}
       <IconButton className={quiet} variant="destructive-ghost" icon={Delete01Icon} label={`Delete ${issue.title}`} tooltip="Delete issue" disabled={pending || overlay} onClick={onDelete} />
-    </div>
+    </div>}
   </article>;
 }
-function DraggableCard({ issue, pending, onEdit, onDelete, onMove, canOpen, reduced }) {
-  const { attributes, listeners, setNodeRef } = useDraggable({ id: issue._id, disabled: pending });
+function DraggableCard({ issue, pending, readOnly, onEdit, onDelete, onMove, canOpen, reduced }) {
+  const { attributes, listeners, setNodeRef } = useDraggable({ id: issue._id, disabled: pending || readOnly });
   return <Motion.div ref={setNodeRef} layout="position" data-issue-id={issue._id} transition={{ layout: reduced ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0 } }}>
-    <CardView issue={issue} pending={pending} onEdit={() => { if (canOpen()) onEdit(issue); }} onDelete={() => onDelete(issue)} onMove={(status) => onMove(issue, status)} handle={{ ...attributes, ...listeners, "aria-label": `Open ${issue.title}` }} />
+    <CardView issue={issue} pending={pending} readOnly={readOnly} onEdit={() => { if (canOpen()) onEdit(issue); }} onDelete={() => onDelete(issue)} onMove={(status) => onMove(issue, status)} handle={{ ...attributes, ...listeners, "aria-label": `Open ${issue.title}` }} />
   </Motion.div>;
 }
-function Stage({ column, children, count, pending, onDelete }) {
+function Stage({ column, children, count, pending, readOnly, onDelete }) {
   const { setNodeRef } = useDroppable({ id: column.id });
   return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="group/stage flex h-full min-h-0 w-[82vw] shrink-0 flex-col rounded-xl bg-(--panel) sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
-    <header className="flex shrink-0 items-center gap-2 py-2.5 pe-2.5 ps-4"><span aria-hidden="true" className={`size-2 rounded-full ${column.color}`} /><h2 className="text-sm font-medium">{column.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{count}</span><IconButton className={quietColumn} variant="destructive-ghost" icon={Delete01Icon} label={`Delete all tickets in ${column.label}`} tooltip="Delete all" disabled={pending || !count} onClick={onDelete} /></header>
+    <header className="flex shrink-0 items-center gap-2 py-2.5 pe-2.5 ps-4"><span aria-hidden="true" className={`size-2 rounded-full ${column.color}`} /><h2 className="text-sm font-medium">{column.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{count}</span>{!readOnly && <IconButton className={quietColumn} variant="destructive-ghost" icon={Delete01Icon} label={`Delete all tickets in ${column.label}`} tooltip="Delete all" disabled={pending || !count} onClick={onDelete} />}</header>
     <Motion.div layoutScroll className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 pt-0.5">{children}</Motion.div>
   </section>;
 }
-export default function WorkbenchBoard({ issues, pending, onEdit, onDelete, onDeleteColumn, onMove }) {
+export default function WorkbenchBoard({ issues, pending, readOnly = false, onEdit, onDelete, onDeleteColumn, onMove }) {
   const [activeId, setActiveId] = useState(null);
   const [placement, setPlacement] = useState(null);
   const target = useRef(null);
@@ -86,9 +86,9 @@ export default function WorkbenchBoard({ issues, pending, onEdit, onDelete, onDe
         const beforeId = placement ? placement.beforeId : all[all.findIndex(issue => issue._id === activeId) + 1]?._id;
         let slotIndex = beforeId ? cards.findIndex(issue => issue._id === beforeId) : cards.length;
         if (slotIndex < 0) slotIndex = cards.length;
-        const nodes = cards.map(issue => <DraggableCard key={issue._id} issue={issue} pending={pending} onEdit={onEdit} onDelete={onDelete} onMove={onMove} canOpen={() => Date.now() - endedAt.current > 250} reduced={reduced} />);
+        const nodes = cards.map(issue => <DraggableCard key={issue._id} issue={issue} pending={pending} readOnly={readOnly} onEdit={onEdit} onDelete={onDelete} onMove={onMove} canOpen={() => Date.now() - endedAt.current > 250} reduced={reduced} />);
         if (slot) nodes.splice(slotIndex, 0, <Motion.div key="insertion-slot" layout="position" aria-hidden="true" transition={{ layout: reduced ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0 } }} className="rounded-lg border border-dashed border-border bg-muted"><div className="invisible"><CardView issue={active} overlay /></div></Motion.div>);
-        return <Stage key={column.id} column={column} count={all.length} pending={pending} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <p className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">No issues yet</p>}</Stage>;
+        return <Stage key={column.id} column={column} count={all.length} pending={pending} readOnly={readOnly} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <p className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">No issues yet</p>}</Stage>;
       })}
     </div>
     {typeof document !== "undefined" && createPortal(<DragOverlay dropAnimation={null} zIndex={80} className="pointer-events-none">{active && <Motion.div initial={{ rotate: 0, boxShadow: "0 2px 4px rgb(0 0 0 / 0.04)" }} animate={{ rotate: reduced ? 0 : -4, boxShadow: "0 0 0 1px rgb(210 68 12 / 0.4), 0 0 0 4px rgb(210 68 12 / 0.16), 0 6px 16px rgb(0 0 0 / 0.12)" }} transition={{ duration: reduced ? 0 : 0.2, ease: [0.215, 0.61, 0.355, 1] }} className="rounded-lg"><CardView issue={active} overlay /></Motion.div>}</DragOverlay>, document.body)}

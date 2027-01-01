@@ -131,6 +131,10 @@ function ProjectConnections({ project, uid }) {
   const { data, loading, error, reload, setData } = useApiResource(`/integrations/${project._id}`, uid);
   if (loading) return <LoadingState variant="integrations" />;
   if (error) return <LoadError onRetry={reload}>{error}</LoadError>;
+  if (project.role && project.role !== "owner") {
+    const digests = [data.slack?.enabled && "Slack", data.email?.enabled && "email"].filter(Boolean).join(" and ");
+    return <EmptyState title="The owner manages these" description={digests ? `New feedback goes out as a digest by ${digests}.` : "No digests are set up for this project yet."} />;
+  }
   return <div className="space-y-6 divide-y divide-border *:pb-6 *:last:pb-0">
     <Channel channel="slack" project={project} settings={data} uid={uid} onSaved={setData} />
     <Channel channel="email" project={project} settings={data} uid={uid} onSaved={setData} />

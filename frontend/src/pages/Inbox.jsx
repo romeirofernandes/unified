@@ -133,7 +133,7 @@ function ProjectInbox({ project, uid, params, setParams }) {
         : !items.length && !page.nextCursor ? <InboxEmpty filter={filter} counts={counts} onFilter={showFilter} />
           : <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex-row">
             <section aria-label="Response list" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-[340px] lg:flex-none lg:border-e lg:border-border ${explicit && !checked.size ? "hidden" : "flex"}`}>
-              <InboxList items={items} fields={fields} selectedId={selected?._id} explicit={explicit} checked={checked}
+              <InboxList items={items} fields={fields} selectedId={selected?._id} explicit={explicit} canEdit={canEdit} checked={checked}
                 onSelect={(id) => select(id, explicit)}
                 onCheck={(id, value) => setMarked((previous) => { const next = new Set(previous); if (value) next.add(id); else next.delete(id); return next; })}
                 onCheckAll={(value) => setMarked(new Set(value ? items.map((item) => item._id) : []))}
