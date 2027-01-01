@@ -70,6 +70,10 @@ async function groqRequest(path, { headers = {}, body, signal }) {
       if (!response.bodyUsed) await response.body?.cancel();
       const error = new Error(`${guidance[response.status] || "Groq is temporarily unavailable. Try again shortly."} (HTTP ${response.status}).${reference}`);
       error.status = 502;
+      if (response.status === 429) {
+        const delay = Number(response.headers.get("retry-after")) || 60;
+        error.retryAfterMs = Math.min(3600, Math.max(1, delay)) * 1000;
+      }
       throw error;
     }
     return response.json();
