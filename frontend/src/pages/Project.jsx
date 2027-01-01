@@ -27,7 +27,7 @@ export default function Project() {
         : !project ? <div role="status" aria-label="Loading project" className="loading-hold"><div className="shimmer-block h-96 rounded-xl" /></div>
           : section === "form" ? <FormSection {...shared} onSaved={setData} />
             : section === "public" ? <PublicSection key={projectId} {...shared} />
-            : section === "setup" ? <SetupSection key={projectId} {...shared} />
+            : section === "setup" ? <SetupSection key={projectId} {...shared} onSaved={setData} />
               : <TeamSection key={projectId} {...shared} email={user?.email} />}
   </>;
 }
