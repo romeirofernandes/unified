@@ -1,10 +1,6 @@
 import { prefetchResource } from "@/lib/resource-cache";
 import { preloadPage } from "@/lib/preload-page";
 import { useState } from "react";
-import { useReducedMotion } from "motion/react";
-import PixelTrail from "@/components/ui/PixelTrail";
-import { GlyphBackground } from "@/components/animate-ui/backgrounds/glyph";
-import { useWorkspaceBackground } from "@/hooks/use-workspace-background";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -14,7 +10,7 @@ import {
   File01Icon,
   ConnectIcon,
   KanbanIcon,
-  GitPullRequestIcon,
+  CheckListIcon,
   LogOutIcon,
 } from "@hugeicons/core-free-icons";
 import { useAuth } from "@/hooks/use-auth";
@@ -37,22 +33,26 @@ import { useApiResource } from "@/hooks/use-api-resource";
 
 const navigation = [
   { path: "/dashboard/inbox", label: "Inbox", icon: InboxIcon },
+  { path: "/dashboard/answers", label: "Answers", icon: CheckListIcon },
+  { path: "/dashboard/workbench", label: "Workbench", icon: KanbanIcon, also: "/dashboard/pull-requests" },
   { path: "/dashboard", label: "Projects", icon: DashboardSquare01Icon },
-  { path: "/dashboard/workbench", label: "Workbench", icon: KanbanIcon },
-  { path: "/dashboard/pull-requests", label: "Pull requests", icon: GitPullRequestIcon },
-  { path: "/dashboard/integrations", label: "Integrations", icon: ConnectIcon },
+  { path: "/dashboard/integrations", label: "Integrations", icon: ConnectIcon, secondary: true },
   { path: "/dashboard/docs", label: "Documentation", icon: File01Icon, secondary: true },
   { path: "/dashboard/settings", label: "Settings", icon: Settings01Icon, secondary: true },
 ];
+const shownProjects = 6;
 
-function NavigationLink({ path, label, icon, collapsed }) {
+const linkClass = (active) => `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-popover font-medium text-foreground shadow-(--shadow-control)" : "text-muted-foreground hover:text-foreground active:bg-active"}`;
+
+function Count({ value, label }) {
+  return value > 0 ? <span className="ms-auto shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{value > 99 ? "99+" : value}<span className="sr-only"> {label}</span></span> : null;
+}
+
+function NavigationLink({ path, label, icon, also, count, collapsed }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { setOpenMobile } = useSidebar();
-  const active =
-    path === "/dashboard"
-      ? pathname === path || pathname.startsWith("/project/")
-      : pathname.startsWith(path);
+  const active = path === "/dashboard" ? pathname === path : pathname.startsWith(path) || (!!also && pathname.startsWith(also));
   const prefetch = () => {
     preloadPage(path);
     if (!path.endsWith("/docs") && !path.endsWith("/settings")) void prefetchResource("/projects", user?.uid).catch(() => {});
@@ -65,27 +65,49 @@ function NavigationLink({ path, label, icon, collapsed }) {
       aria-current={active ? "page" : undefined}
       aria-label={collapsed ? label : undefined}
       onClick={() => setOpenMobile(false)}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 ${active ? "bg-popover font-medium text-foreground shadow-(--shadow-control)" : "text-muted-foreground hover:text-foreground active:bg-active"}`}
+      className={linkClass(active)}
     >
       <HugeiconsIcon icon={icon} size={18} strokeWidth={1.6} aria-hidden="true" className={`shrink-0 ${active ? "text-fluid-accent" : ""}`} />
-      {!collapsed && <span className="truncate">{label}</span>}
+      {!collapsed && <><span className="truncate">{label}</span><Count value={count} label="waiting" /></>}
     </Link>
   );
   return collapsed ? <Tooltip content={label} side="right">{link}</Tooltip> : link;
 }
 
-function WorkspaceNavigation({ collapsed }) {
-  const group = (items) => (
-    <SharedLayoutBg as="ul" inset={0} pillClassName="rounded-lg bg-hover" className="gap-0.5">
-      {items.map((item) => (
-        <li key={item.path}><NavigationLink {...item} collapsed={collapsed} /></li>
-      ))}
-    </SharedLayoutBg>
+function ProjectLink({ project, waiting }) {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const { setOpenMobile } = useSidebar();
+  const path = `/project/${project._id}/feedbacks`;
+  const active = pathname.startsWith(`/project/${project._id}/`);
+  const prefetch = () => {
+    preloadPage(path);
+    void prefetchResource(`/feedback/project/${project._id}`, user?.uid).catch(() => {});
+  };
+  return (
+    <Link to={path} onPointerEnter={prefetch} onFocus={prefetch} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)} className={`${linkClass(active)} ps-[38px]`}>
+      <span className="truncate">{project.name}</span>
+      <Count value={waiting} label="waiting" />
+    </Link>
   );
+}
+
+function WorkspaceNavigation({ collapsed }) {
+  const { user } = useAuth();
+  const { data: projects } = useApiResource("/projects", user?.uid);
+  const { data: overview } = useApiResource("/insights/overview", user?.uid);
+  const waiting = (id) => overview?.projects?.[id]?.waiting || 0;
+  const total = (projects || []).reduce((sum, project) => sum + waiting(project._id), 0);
+  const item = (entry) => <li key={entry.path}><NavigationLink {...entry} count={entry.label === "Inbox" ? total : 0} collapsed={collapsed} /></li>;
+  const list = (children) => <SharedLayoutBg as="ul" inset={0} pillClassName="rounded-lg bg-hover" className="gap-0.5">{children}</SharedLayoutBg>;
   return (
     <nav aria-label="Workspace" className="flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto overscroll-contain p-2">
-      {group(navigation.filter((item) => !item.secondary))}
-      {group(navigation.filter((item) => item.secondary))}
+      {list([
+        ...navigation.filter((entry) => !entry.secondary).map(item),
+        // Projects sit under their own page, so the last item can open straight into one.
+        ...(collapsed ? [] : (projects || []).slice(0, shownProjects).map((project) => <li key={project._id}><ProjectLink project={project} waiting={waiting(project._id)} /></li>)),
+      ])}
+      {list(navigation.filter((entry) => entry.secondary).map(item))}
     </nav>
   );
 }
@@ -158,16 +180,14 @@ function ProjectCrumb({ projectId }) {
 }
 
 export default function DashboardLayout({ children }) {
-  const reducedMotion = useReducedMotion();
-  const [background] = useWorkspaceBackground();
-  const Background = background === "glyph" ? GlyphBackground : "div";
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const projectId = pathname.match(/^\/project\/([^/]+)/)?.[1];
   const bounded = pathname.startsWith("/dashboard/inbox") || pathname.startsWith("/dashboard/docs") || pathname.startsWith("/dashboard/workbench");
+  const parent = projectId ? { to: "/dashboard", label: "Projects" } : pathname.startsWith("/dashboard/pull-requests") ? { to: `/dashboard/workbench${search}`, label: "Workbench" } : null;
   const title =
     navigation.find(
       ({ path }) => path !== "/dashboard" && pathname.startsWith(path),
-    )?.label || "Projects";
+    )?.label || (pathname.startsWith("/dashboard/pull-requests") ? "Pull requests" : "Projects");
 
   return (
     <SidebarProvider
@@ -182,58 +202,36 @@ export default function DashboardLayout({ children }) {
       </a>
       <WorkspaceSidebar />
       <SidebarInset className="relative isolate min-w-0">
-        <Background
-          className="relative isolate flex min-h-0 w-full flex-1 flex-col [&>canvas]:-z-10 [&>canvas]:opacity-45 dark:[&>canvas]:opacity-40"
-          style={{ overflow: "visible" }}
-          {...(background === "glyph" ? { viewport: true, fontSize: 12 } : {})}
+        <SidebarInsetTopbar className="workspace-gutter sticky top-0 z-20 h-14 border-b border-border bg-background [&>button:first-child]:-ms-3">
+          <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+            <ol className="flex min-w-0 items-center gap-2 text-[15px]">
+              {parent && (
+                <>
+                  <li className="shrink-0">
+                    <Link
+                      to={parent.to}
+                      className="rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {parent.label}
+                    </Link>
+                  </li>
+                  <li aria-hidden="true" className="text-muted-foreground/60">/</li>
+                </>
+              )}
+              <li aria-current="page" className="flex min-w-0 font-medium text-foreground">
+                {projectId ? <ProjectCrumb projectId={projectId} /> : title}
+              </li>
+            </ol>
+          </nav>
+          <div className="-me-[11px]"><ThemeToggle compact /></div>
+        </SidebarInsetTopbar>
+        <div
+          id="workspace-content"
+          tabIndex={-1}
+          className={`workspace-gutter w-full py-5 outline-none sm:py-6 ${bounded ? "flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col gap-5 overflow-hidden" : "space-y-6"}`}
         >
-          {background === "cursor" && reducedMotion === false && (
-            <PixelTrail
-              gridSize={80}
-              trailSize={0.05}
-              maxAge={400}
-              interpolate={3}
-              color="var(--fluid-accent)"
-              gooeyFilter={false}
-              gap={0.15}
-              shine={0.25}
-              glow={0.12}
-              dpr={1}
-              className="opacity-45 saturate-125 dark:opacity-40"
-              style={{ position: "absolute", inset: 0, zIndex: -1 }}
-            />
-          )}
-          <SidebarInsetTopbar className="workspace-gutter sticky top-0 z-20 h-14 border-b border-border bg-background [&>button:first-child]:-ms-3">
-            <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-              <ol className="flex min-w-0 items-center gap-2 text-[15px]">
-                {projectId && (
-                  <>
-                    <li className="shrink-0">
-                      <Link
-                        to="/dashboard"
-                        className="rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        Projects
-                      </Link>
-                    </li>
-                    <li aria-hidden="true" className="text-muted-foreground/60">/</li>
-                  </>
-                )}
-                <li aria-current="page" className="flex min-w-0 font-medium text-foreground">
-                  {projectId ? <ProjectCrumb projectId={projectId} /> : title}
-                </li>
-              </ol>
-            </nav>
-            <div className="-me-[11px]"><ThemeToggle compact /></div>
-          </SidebarInsetTopbar>
-          <div
-            id="workspace-content"
-            tabIndex={-1}
-            className={`workspace-gutter w-full py-5 outline-none sm:py-6 ${bounded ? "flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col gap-5 overflow-hidden" : "space-y-6"}`}
-          >
-            {children}
-          </div>
-        </Background>
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
