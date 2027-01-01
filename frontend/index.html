@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Same key and class as next-themes, set before the first paint so dark never flashes white.
+      {
+        let theme;
+        try { theme = localStorage.getItem("theme"); } catch { /* storage is blocked */ }
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.classList.add(theme);
+        document.documentElement.style.colorScheme = theme;
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/unified.svg?v=5" sizes="any" />
     <title>unified</title>
     <link rel="preload" href="/fonts/figtree-core.woff2" as="font" type="font/woff2" crossorigin />

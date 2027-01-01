@@ -1,0 +1,13 @@
+// A straight edge that leans the same way as the `.hatch` lines.
+export function frames({ dark }) {
+  return {
+    clip: [
+      'polygon(0 0, 0 0, 0 0)',
+      'polygon(0 0, 200% 0, 0 200%)'
+    ],
+    reverse: !dark,
+    // Uses the curve the hero draws its selection box with.
+    duration: 560,
+    easing: 'cubic-bezier(0.65, 0, 0.35, 1)'
+  }
+}

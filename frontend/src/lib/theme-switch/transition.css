@@ -1,0 +1,14 @@
+[data-reveal]::view-transition { pointer-events: none; }
+[data-reveal]::view-transition-old(root),
+[data-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-reveal="new"]::view-transition-new(root),
+[data-reveal="old"]::view-transition-old(root) {
+  z-index: 1;
+  animation: reveal-theme var(--timing) both;
+}
+[data-reveal="old"]::view-transition-old(root) {
+  animation-direction: reverse;
+}
