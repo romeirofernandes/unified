@@ -54,7 +54,7 @@ export default function ProjectModal({
   const isOwner = !project?.role || project.role === "owner";
   const [step, setStep] = useState(1);
   const [name, setName] = useState(project?.name || "");
-  const [shippingUpdatesEnabled, setShippingUpdatesEnabled] = useState(project?.shippingUpdatesEnabled === true);
+  const [shippingUpdatesEnabled, setShippingUpdatesEnabled] = useState(project ? project.shippingUpdatesEnabled === true : true);
   const [capture, setCapture] = useState({ details: project?.capture?.details === true, screenshot: project?.capture?.screenshot === true });
   const [description, setDescription] = useState(project?.description || "");
   const [theme, setTheme] = useState(() =>

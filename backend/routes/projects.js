@@ -109,7 +109,7 @@ router.post("/", async (req, res) => {
       theme,
       appearance,
       capture: captureSettings(req.body.capture),
-      shippingUpdatesEnabled: req.body.shippingUpdatesEnabled ?? false,
+      shippingUpdatesEnabled: req.body.shippingUpdatesEnabled ?? true,
       userId,
     });
 

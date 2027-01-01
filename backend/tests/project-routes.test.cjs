@@ -268,4 +268,7 @@ test("project create and edit persist the shipping setting and reject non-boolea
     await routes.get(route)({ body: { ...body, shippingUpdatesEnabled: "true" }, user: { id: "owner" }, params: { id: "project" } }, invalid);
     assert.equal(invalid.statusCode, 400);
   }
+  const { shippingUpdatesEnabled: _, ...unset } = body;
+  await routes.get("post /")({ body: unset, user: { id: "owner" } }, response());
+  assert.equal(writes.at(-1).shippingUpdatesEnabled, true);
 });
