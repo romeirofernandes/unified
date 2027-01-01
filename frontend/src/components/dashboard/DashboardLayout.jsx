@@ -180,14 +180,14 @@ function ProjectCrumb({ projectId }) {
 }
 
 export default function DashboardLayout({ children }) {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const projectId = pathname.match(/^\/project\/([^/]+)/)?.[1];
   const bounded = pathname.startsWith("/dashboard/inbox") || pathname.startsWith("/dashboard/docs") || pathname.startsWith("/dashboard/workbench");
-  const parent = projectId ? { to: "/dashboard", label: "Projects" } : pathname.startsWith("/dashboard/pull-requests") ? { to: `/dashboard/workbench${search}`, label: "Workbench" } : null;
+  const parent = projectId ? { to: "/dashboard", label: "Projects" } : null;
   const title =
     navigation.find(
       ({ path }) => path !== "/dashboard" && pathname.startsWith(path),
-    )?.label || (pathname.startsWith("/dashboard/pull-requests") ? "Pull requests" : "Projects");
+    )?.label || (pathname.startsWith("/dashboard/pull-requests") ? "Workbench" : "Projects");
 
   return (
     <SidebarProvider

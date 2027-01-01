@@ -6,6 +6,7 @@ import FilePill from "@/components/pull-requests/FilePill";
 import FixPipeline from "@/components/pull-requests/FixPipeline";
 import RepairAttempts from "@/components/pull-requests/RepairAttempts";
 import PageHeader from "@/components/shared/PageHeader";
+import WorkbenchTabs from "@/components/shared/WorkbenchTabs";
 import ProjectPicker from "@/components/shared/ProjectPicker";
 import FormField from "@/components/shared/FormField";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -137,5 +138,5 @@ export default function PullRequests() {
   const [params, setParams] = useSearchParams();
   const projects = data || [];
   const project = projects.find(item => item._id === params.get("project")) || projects[0];
-  return <><PageHeader title="Pull requests" description="Turn a small feedback issue into a draft you can review." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={value => setParams({ project: value })} />} />{loading ? <LoadingState variant="pull-requests" /> : error ? <LoadError onRetry={reload}>{error}</LoadError> : !project ? <EmptyState title="Create a project first" description="Connect a repository once your project has feedback to work on." /> : <ProjectPullRequests key={project._id} project={project} uid={user?.uid} params={params} setParams={setParams} />}</>;
+  return <><WorkbenchTabs value="pull-requests" projectId={project?._id} /><PageHeader title="Pull requests" description="Turn a small feedback issue into a draft you can review." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={value => setParams({ project: value })} />} />{loading ? <LoadingState variant="pull-requests" /> : error ? <LoadError onRetry={reload}>{error}</LoadError> : !project ? <EmptyState title="Create a project first" description="Connect a repository once your project has feedback to work on." /> : <ProjectPullRequests key={project._id} project={project} uid={user?.uid} params={params} setParams={setParams} />}</>;
 }
