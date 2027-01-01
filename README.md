@@ -6,7 +6,7 @@ a feedback widget for your React app, and somewhere to actually do something wit
 
 collecting feedback is the easy bit. then it sits in a database, nobody reads half of it, and the person who wrote it never hears back. so the idea here is that every piece of feedback gets an answer - fixed, planned or declined. the form, responses, issues and draft PRs live in one place, with digests in Slack, Discord or email and a weekly recap, so you don't have to keep checking the dashboard.
 
-[try it](https://unified-chi.vercel.app) · [docs](https://unified-chi.vercel.app/docs) · [npm](https://www.npmjs.com/package/unified-sdk) · [llms.txt](https://unified-chi.vercel.app/llms.txt)
+[try it](https://unified-feedback.vercel.app) · [docs](https://unified-feedback.vercel.app/docs) · [npm](https://www.npmjs.com/package/unified-sdk) · [llms.txt](https://unified-feedback.vercel.app/llms.txt)
 
 ## what it does
 
@@ -60,7 +60,7 @@ these are screenshots of the app with sample data. the inbox is where answers ha
 
 ## add the widget
 
-create a project in the [workspace](https://unified-chi.vercel.app/dashboard), then grab its project ID from Setup. run this from your Vite or Next.js app:
+create a project in the [workspace](https://unified-feedback.vercel.app/dashboard), then grab its project ID from Setup. run this from your Vite or Next.js app:
 
 ```sh
 npx unified-sdk@2.5.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
@@ -139,7 +139,7 @@ if (!response.ok) throw new Error("could not send feedback");
 
 answers use question IDs, not the labels you gave them. text, email, choices and dates are strings, sliders are numbers. dates use `YYYY-MM-DD`. include every required answer.
 
-the project ID can live in your frontend. the submission key stays on your server, and only lets you submit responses. replacing or revoking it disables the old key. there's more on validation and response codes in the [docs](https://unified-chi.vercel.app/docs).
+the project ID can live in your frontend. the submission key stays on your server, and only lets you submit responses. replacing or revoking it disables the old key. there's more on validation and response codes in the [docs](https://unified-feedback.vercel.app/docs).
 
 ## the PR bit
 
@@ -224,6 +224,6 @@ npm run test:consumer
 - [feedback workflow](docs/feedback-workflow-checkpoints.md) for summaries, issues and shipping updates
 - [code access](docs/code-access.md) for tokens, MCP and the HTTP API
 - [draft PR workflow](docs/pull-request-workflow.md) for GitHub setup and the boring recovery cases
-- [machine-readable guide](https://unified-chi.vercel.app/llms.txt) if you're handing setup to an agent
+- [machine-readable guide](https://unified-feedback.vercel.app/llms.txt) if you're handing setup to an agent
 
 if you try it and something breaks, [open an issue](https://github.com/romeirofernandes/unified/issues). include your SDK version and what you expected to happen - makes it a lot easier to figure out :)
