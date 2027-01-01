@@ -682,3 +682,35 @@ button {
 .hatch {
   background: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 8px) var(--panel);
 }
+
+/* A clear area inside a hatched cell, so the lines only frame what is on it. */
+.hatch-framed {
+  --frame: 12px;
+  position: relative;
+  isolation: isolate;
+}
+.hatch-framed::before,
+.hatch-framed::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--frame) + var(--edge));
+  background: var(--fill);
+}
+.hatch-framed::before { --edge: 0px; --fill: var(--border); }
+.hatch-framed::after { --edge: 1px; --fill: var(--background); }
+@media (min-width: 640px) {
+  .hatch-framed { --frame: 32px; }
+}
+/* On wide screens four cells meet under a dial, so each clear area curves around it. */
+@media (min-width: 1024px) {
+  .hatch-framed[data-notch]::before,
+  .hatch-framed[data-notch]::after {
+    --far: calc(var(--frame) + var(--edge));
+    mask: radial-gradient(circle at var(--x) var(--y), transparent calc(112px + var(--edge)), #000 calc(112.5px + var(--edge)));
+  }
+  .hatch-framed[data-notch$="right"]::before, .hatch-framed[data-notch$="right"]::after { --x: calc(100% + var(--far)); }
+  .hatch-framed[data-notch$="left"]::before, .hatch-framed[data-notch$="left"]::after { --x: calc(0px - var(--far)); }
+  .hatch-framed[data-notch^="bottom"]::before, .hatch-framed[data-notch^="bottom"]::after { --y: calc(100% + var(--far)); }
+  .hatch-framed[data-notch^="top"]::before, .hatch-framed[data-notch^="top"]::after { --y: calc(0px - var(--far)); }
+}
