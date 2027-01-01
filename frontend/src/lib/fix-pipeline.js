@@ -15,7 +15,10 @@ export function pipelineStates(run) {
     let state = i < index ? "complete" : i === index ? "active" : "waiting";
     let detail = stage.description;
     if (stage.id === "scope" && run.assessment?.reason) detail = run.assessment.reason;
-    if (stage.id === "patch" && run.patch?.length) detail = `${new Set(run.patch.map(edit => edit.path)).size} files changed. ${run.review?.reason || "Exact replacements validated."}`;
+    if (stage.id === "patch" && run.patch?.length) {
+      const files = new Set(run.patch.map(edit => edit.path)).size;
+      detail = `${files} ${files === 1 ? "file" : "files"} changed. ${run.review?.reason || "Exact replacements validated."}`;
+    }
     if (stage.id === "pr" && run.prUrl) detail = `Draft PR #${run.prNumber || ""} created on ${run.repository}.`;
     if (i === index && run.message) detail = run.message;
     if (status === "eligible" && i === 0) state = "complete";
