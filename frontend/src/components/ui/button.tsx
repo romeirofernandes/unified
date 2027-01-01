@@ -34,6 +34,7 @@ const buttonVariants = cva(
         tertiary: "text-foreground",
         ghost: "text-muted-foreground hover:text-foreground",
         destructive: "bg-(image:--button-destructive-gradient) text-white shadow-(--shadow-danger) hover:brightness-93",
+        "destructive-outline": "bg-destructive/8 text-destructive shadow-[inset_0_0_0_1px_var(--destructive-border)] hover:bg-destructive/15",
         "destructive-ghost": "text-muted-foreground hover:text-destructive",
       },
       // The two-step size ladder shared by every control — see /docs/sizes.

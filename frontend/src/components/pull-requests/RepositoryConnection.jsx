@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { GithubIcon } from "@hugeicons/core-free-icons";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { ErrorMessage } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
@@ -39,11 +41,17 @@ export default function RepositoryConnection({ projectId, uid, data, busy, reloa
   }
   return <section aria-label="Repository connection" className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-baseline gap-3"><h2 className="text-base font-semibold">Repository</h2>{data.connection && <span className="text-xs text-muted-foreground">Connected · {data.connection.defaultBranch}</span>}</div>
+      <div className="flex min-w-0 items-center gap-3">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background"><HugeiconsIcon icon={GithubIcon} size={20} strokeWidth={1.6} /></span>
+        <div className="min-w-0">
+          <h2 className="truncate text-[15px] leading-6 font-semibold">{data.connection?.repository || "Repository"}</h2>
+          <p className="flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">{data.connection ? <><span aria-hidden="true" className="size-1.5 rounded-full bg-success" />Connected to {data.connection.defaultBranch}</> : "Not connected yet"}</p>
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">
         {data.installUrl && <Button asChild variant={!options.length && !accessOpened ? "primary" : "secondary"}><a href={data.installUrl} target="_blank" rel="noreferrer" onClick={() => setAccessOpened(true)}>{options.length ? "Manage GitHub access" : "Install GitHub App"}</a></Button>}
         <Button variant={!options.length && accessOpened ? "primary" : "secondary"} loading={pending} disabled={!data.configured || busy} onClick={() => mutate("authorize")}>{options.length ? "Refresh repositories" : "Connect GitHub"}</Button>
-        {data.connection && <Button variant="destructive-ghost" disabled={pending || busy} onClick={() => setDisconnecting(true)}>Disconnect</Button>}
+        {data.connection && <Button variant="destructive-outline" disabled={pending || busy} onClick={() => setDisconnecting(true)}>Disconnect</Button>}
       </div>
     </div>
     {data.configured ? <>
@@ -59,6 +67,6 @@ export default function RepositoryConnection({ projectId, uid, data, busy, reloa
     </> : <p className="text-sm text-muted-foreground">GitHub connection is unavailable. Ask your workspace administrator to enable it.</p>}
     {messages[result] && <p role="alert" className="text-sm text-destructive">{messages[result]}</p>}
     <ErrorMessage>{error}</ErrorMessage>
-    <ConfirmDialog open={disconnecting} onClose={() => setDisconnecting(false)} onConfirm={() => mutate("disconnect")} pending={pending} error={error} title="Disconnect this project?" description="This project will stop using the repository. Your other projects, GitHub app access, and existing PRs stay connected." confirmLabel="Disconnect" />
+    <ConfirmDialog open={disconnecting} onClose={() => setDisconnecting(false)} onConfirm={() => mutate("disconnect")} pending={pending} error={error} title={`Disconnect ${data.connection?.repository || "this repository"}?`} description="This project stops opening pull requests there. Pull requests that are already open stay on GitHub, and your other projects aren’t affected." confirmLabel="Disconnect" />
   </section>;
 }

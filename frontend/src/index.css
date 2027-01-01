@@ -375,6 +375,8 @@ button {
   --shadow-primary-hover: inset 0 0 0 1px #b93a08, inset 0 0 0 2px rgb(255 255 255 / 0.28), inset 0 0 18px rgb(255 255 255 / 0.32);
   --shadow-danger: inset 0 0 0 1px #b01818, inset 0 0 0 2px rgb(255 255 255 / 0.18);
   --shadow-control: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.08);
+  --dialog: #ffffff;
+  --shadow-dialog: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 8px rgb(0 0 0 / 0.05), 0 28px 56px -16px rgb(0 0 0 / 0.3);
   --shadow-sheet: 0 0 0 1px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.06), 0 10px 24px -4px rgb(0 0 0 / 0.16);
   --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 28px -14px rgb(0 0 0 / 0.18);
 }
@@ -456,6 +458,8 @@ button {
   --raised: #212121;
   --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.13), 0 8px 18px -8px rgb(0 0 0 / 0.8);
   --shadow-control: 0 0 0 1px rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.4);
+  --dialog: #131313;
+  --shadow-dialog: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.12), 0 32px 64px -16px rgb(0 0 0 / 0.9);
   --shadow-sheet: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px rgb(255 255 255 / 0.16), 0 0 0 5px rgb(0 0 0 / 0.28), 0 10px 28px rgb(0 0 0 / 0.75);
   --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 28px -14px rgb(0 0 0 / 0.7);
   --chart-positive: oklch(0.765 0.177 163.223);
