@@ -13,12 +13,13 @@ function clean(value) {
 }
 
 function pageUrl(value) {
+  if (typeof value !== "string" || value.length > 8192) return;
   try {
     const url = new URL(clean(value));
     if (!["https:", "http:"].includes(url.protocol)) return;
     const path = url.pathname.split("/").map(segment => {
       const part = decodeURIComponent(segment);
-      if (part.length >= 20 || /[@%/?#\p{Cc}\p{Cf}]|^\d+$|[a-f\d]{8,}|\d{5,}|^(?:token|key|sk|pk)[_=-]/iu.test(part) ||
+      if (part.length >= 20 || /[@%/?#\p{Cc}\p{Cf}]|^\d+$|[a-f\d]{8,}|\d{5,}|^(?:token|key|sk|pk|ghp|secret|user|acct|cus|org|proj|usr)[_=-]/iu.test(part) ||
           (part.length >= 8 && /\d/.test(part) && /[a-z]/i.test(part))) return ":id";
       return segment;
     });
@@ -31,7 +32,8 @@ function errorMessage(value) {
   return redact(clean(value))
     .replace(/\b(?:bearer|basic)\s+\S+/gi, "[redacted]")
     .replace(/\b(?:[\w-]*token|[\w-]*key|password|secret|authorization|cookie)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi, "[redacted]")
-    .replace(/\S+/g, word => /@|%40|(?:sk|pk|ghp|github_pat|xox[baprs])[-_]|[\w+/-]{20,}|\d{6,}/i.test(word) ? "[redacted]" : word)
+    .replace(/\b(?:api[ _-]?key|(?:access[ _-]?)?token|password|secret)\s+\S+/gi, "[redacted]")
+    .replace(/\S+/g, word => /@|%40|(?:sk|pk|gh[pousr]|github_pat|xox[baprs]|uf)[-_]|[\w-]+\.[\w-]+\.[\w-]{8,}|[\w+/-]{20,}|\d{6,}/i.test(word) ? "[redacted]" : word)
     .slice(0, 300);
 }
 

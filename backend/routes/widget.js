@@ -26,7 +26,7 @@ router.get("/:projectId", async (req, res) => {
 });
 router.post("/:projectId", async (req, res) => {
   try {
-    const feedback = await submitFeedback({ _id: req.params.projectId }, req.body?.formAnswers, req.body?.subscriptionEmail);
+    const feedback = await submitFeedback({ _id: req.params.projectId }, req.body?.formAnswers, req.body?.subscriptionEmail, req.body);
     res.status(201).json({ id: feedback._id });
   } catch (error) { res.status(error.status || 500).json({ message: error.status ? error.message : "Could not submit feedback." }); }
 });

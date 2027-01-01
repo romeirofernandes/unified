@@ -21,6 +21,12 @@ connectDB().then(() => {
 
 app.use(cors(require("./config/cors")));
 app.post("/api/github/webhook", express.raw({ type: "application/json", limit: "2mb" }), require("./routes/github-webhook").createWebhook());
+// Base64 for a 1 MiB image plus the usual form body.
+app.post(["/api/widget/:projectId", "/api/submissions/:projectId"], express.json({ limit: "1500kb" }), (error, req, res, next) => {
+  if (error.status === 413) return res.status(413).json({ message: "Submission too large. Use a screenshot under 1 MB or remove it." });
+  if (error.status === 400) return res.status(400).json({ message: "Invalid submission JSON." });
+  next(error);
+});
 app.use(express.json());
 
 // Routes
