@@ -95,7 +95,7 @@ const projectSchema = new mongoose.Schema({
     addedAt: { type: Date, default: Date.now },
   }, { _id: false })], default: [] },
   description: String,
-  // Both are off until the project owner turns them on.
+  // Both are off until someone who can edit the form turns them on.
   capture: {
     details: { type: Boolean, default: false },
     screenshot: { type: Boolean, default: false },

@@ -40,3 +40,11 @@ test("screenshots require matching signatures and at most one MiB of decoded byt
   assert.equal(readScreenshot("data:image/svg+xml;base64,PHN2Zy8+"), undefined);
   assert.equal(readScreenshot({}), undefined);
 });
+
+test("huge error messages are cut before matching, without leaving half a secret", () => {
+  const began = process.hrtime.bigint();
+  cleanContext({ errors: Array(5).fill({ message: "a-".repeat(4000) }) });
+  assert.ok(Number(process.hrtime.bigint() - began) / 1e6 < 200);
+  const [error] = cleanContext({ errors: [{ message: "x ".repeat(495) + "sk_live_" + "a".repeat(60) }] }).errors;
+  assert.ok(!error.message.includes("sk_"));
+});

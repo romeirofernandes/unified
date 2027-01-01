@@ -126,7 +126,7 @@ async function propose({ token, project }, id, body) {
   if (!answers.includes(state) || typeof note !== "string" || !note.trim() || note.length > 1000 || Object.keys(extra).length) {
     throw new ReportError(400, "Choose planned, fixed or declined and add a note up to 1000 characters.");
   }
-  const proposal = { state, note: redact(note.trim()), by: token.name, at: new Date() };
+  const proposal = { state, note: redact(note.trim()).slice(0, 1000), by: token.name, at: new Date() };
   const row = await Feedback.findOneAndUpdate({ ...filter, "outcome.state": null },
     { $set: { proposal } }, { new: true, runValidators: true }).select("+subscriptionEmail").lean();
   if (row) return report(project, row);

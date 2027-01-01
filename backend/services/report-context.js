@@ -29,7 +29,9 @@ function pageUrl(value) {
 
 function errorMessage(value) {
   if (typeof value !== "string" || value.length > 8192) return "";
-  return redact(clean(value))
+  // Cut before matching so a huge message can't stall the server, and drop a split last word so half a secret can't slip past.
+  const text = clean(value);
+  return redact(text.length > 1000 ? text.slice(0, 1000).replace(/\S*$/, "") : text)
     .replace(/\b(?:bearer|basic)\s+\S+/gi, "[redacted]")
     .replace(/\b(?:[\w-]*token|[\w-]*key|password|secret|authorization|cookie)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi, "[redacted]")
     .replace(/\b(?:api[ _-]?key|(?:access[ _-]?)?token|password|secret)\s+\S+/gi, "[redacted]")
