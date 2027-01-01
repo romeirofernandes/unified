@@ -3,13 +3,15 @@ import CopyButton from "@/components/shared/CopyButton";
 import Drawing from "@/components/shared/Drawing";
 import Reveal from "./Reveal";
 
+const svgl = (name) => `/logos/svgl/${name}.svg`;
+const logos = [[svgl("react_light"), svgl("react_dark")], svgl("nextjs_icon_dark"), svgl("nodejs"), "/logos/slack.svg", [svgl("github_light"), svgl("github_dark")], "/logos/gmail.svg"];
 const command = "npm install unified-sdk";
 
 export default function Install() {
   return (
     <section className="grid lg:grid-cols-2" aria-labelledby="install-title">
       <div className="hatch hatch-framed flex items-center justify-center border-border px-6 py-10 sm:p-14 max-lg:order-2 max-lg:border-t lg:border-r">
-        <Drawing figure="switchboard" hub="unified" apps={["React", "Next.js", "Your server", "Slack", "GitHub", "Email"]} className="w-full max-w-[460px]" />
+        <Drawing figure="switchboard" hub="unified" apps={["React", "Next.js", "Your server", "Slack", "GitHub", "Email"]} logos={logos} className="w-full max-w-[460px]" />
       </div>
       <Reveal className="self-center px-5 py-14 sm:px-8 lg:py-20">
         <h2 id="install-title" className="text-2xl leading-[1.3] tracking-[-0.025em] text-balance">Plug it into what you have</h2>
