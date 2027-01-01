@@ -76,7 +76,7 @@ export default function AnswerStream() {
 
   // Resting the pointer on the list holds it still, so there is time to read.
   return (
-    <div ref={root} onPointerEnter={(event) => setHeld(event.pointerType === "mouse")} onPointerLeave={() => setHeld(false)} className="hatch relative overflow-clip border-y border-border px-4 py-12 sm:px-8 [--row:172px] md:[--row:84px]">
+    <div ref={root} onPointerEnter={(event) => setHeld(event.pointerType === "mouse")} onPointerLeave={() => setHeld(false)} className="hatch hatch-framed overflow-clip border-y border-border px-6 py-8 sm:px-[52px] sm:py-[56px] [--row:172px] md:[--row:84px]">
       <div role="img" aria-label="Reports come in on the left. Each one is joined to an answer on the right: fixed, planned or declined, with a reason.">
         <ol aria-hidden="true" className="relative m-0 h-[calc(var(--row)*3-24px)] list-none p-0 select-none md:h-[calc(var(--row)*4-16px)]">
           {Array.from({ length: SHOWN + 1 }, (_, place) => {

@@ -78,13 +78,13 @@ export default function DigestChannel({ channel, project, settings, uid, onSaved
       </form>}
       {adjustable && <>
         <Checkbox label="Send digests" description="Skips quiet periods, so you only hear when there’s something new." checked={!!state.enabled} disabled={!!pending || (!connected && !state.enabled)} onCheckedChange={(enabled) => save({ enabled })} />
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 @lg/card:grid-cols-2">
           {channel === "slack" && settings.slackCanChooseChannel && <SlackChannelSelect projectId={project._id} uid={uid} settings={settings} disabled={!!pending} onChange={(channelId) => save({ channelId })} />}
           <LabelledSelect label="Digest frequency" value={state.cadence || "daily"} disabled={!!pending} onChange={(cadence) => save({ cadence })} options={[{ value: "hourly", label: "Every hour" }, { value: "daily", label: "Every 24 hours" }]} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] leading-5 text-muted-foreground">{state.lastSentAt ? `Last sent ${when(state.lastSentAt)}` : "Nothing sent yet"}{state.enabled && state.nextRunAt ? `. Next check ${when(state.nextRunAt)}` : ""}</p>
-          <div className="flex gap-2">
+          <div className="ms-auto flex gap-2">
             {channel === "slack" && connected && settings.slackInstallReady && <Button variant="ghost" disabled={!!pending} onClick={install}>Change workspace</Button>}
             <Button variant="secondary" loading={pending === "test"} disabled={!!pending || !connected} onClick={test}>Send a test</Button>
           </div>

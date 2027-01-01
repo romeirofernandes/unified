@@ -24,6 +24,7 @@ import { frames } from "@/lib/theme-switch/effect";
 import { switchTheme, upcoming } from "@/lib/theme-switch/switch";
 
 const themes = [["light", "Light", Sun03Icon], ["dark", "Dark", Moon02Icon], ["system", "System", ComputerIcon]];
+const column = "contents @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-8";
 const shortcuts = [
   ["Switch between light and dark", ["D"]],
   ["Next or previous response in the inbox", ["J", "K"]],
@@ -48,7 +49,7 @@ function NameRow({ user, onSaved }) {
     finally { setPending(false); }
   }
   return <SettingsRow label="Name" htmlFor="settings-name" description="What your teammates see.">
-    <form onSubmit={save} className="w-full space-y-2 sm:w-72">
+    <form onSubmit={save} className="w-full space-y-2 sm:w-60">
       <div className="flex gap-2">
         <input id="settings-name" maxLength={80} autoComplete="name" placeholder="Your name" value={name} disabled={pending} onChange={(event) => setName(event.target.value)} className={controlClass} />
         {changed && <Button type="submit" className="h-10 shrink-0" loading={pending}>Save</Button>}
@@ -104,7 +105,7 @@ export default function Settings() {
   const isGoogleUser = user?.providerData?.some(({ providerId }) => providerId === "google.com");
   const name = user?.displayName || user?.email || "Your account";
   const since = user?.metadata?.creationTime && new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: "numeric", month: "long" });
-  return <div className="mx-auto w-full max-w-3xl space-y-10 pb-10 sm:pt-4">
+  return <div className="@container space-y-10 pb-10 sm:pt-2">
     <h1 className="sr-only">Settings</h1>
     <header className="flex items-center gap-4">
       <FallbackAvatar name={(user?.displayName || user?.email || user?.uid || "Your account").trim().toLowerCase()} size={56} />
@@ -114,12 +115,19 @@ export default function Settings() {
       </div>
     </header>
 
+    {/* Wide pages put your account beside the workspace. Narrow ones stack them, with delete at the very end. */}
+    <div className="flex flex-col gap-10 @4xl:grid @4xl:grid-cols-2 @4xl:items-start @4xl:gap-6">
+    <div className={column}>
     <SettingsGroup title="Account">
       <NameRow user={user} onSaved={updateUser} />
       <SettingsRow label="Email"><span className="break-all text-sm text-muted-foreground">{user?.email}</span></SettingsRow>
       <SettingsRow label="Sign-in"><span className="text-sm text-muted-foreground">{isGoogleUser ? "Google" : "Email and password"}</span></SettingsRow>
     </SettingsGroup>
 
+    <SettingsGroup className="@max-4xl:order-last"><DeleteAccount isGoogleUser={isGoogleUser} /></SettingsGroup>
+    </div>
+
+    <div className={column}>
     <SettingsGroup title="Workspace">
       <SettingsRow label="Theme" description="Only changes this browser.">
         <Tabs value={theme || "system"} variant="segment" className="shrink-0">
@@ -134,7 +142,7 @@ export default function Settings() {
     <SettingsGroup title="Keyboard shortcuts" className="max-sm:hidden">
       {shortcuts.map(([label, keys]) => <SettingsRow key={label} label={label} quiet><span className="flex gap-1.5">{keys.map((key) => <kbd key={key} className="grid h-6 min-w-6 place-items-center rounded-md bg-background px-1.5 font-sans text-xs text-muted-foreground shadow-(--shadow-control)">{key}</kbd>)}</span></SettingsRow>)}
     </SettingsGroup>
-
-    <SettingsGroup><DeleteAccount isGoogleUser={isGoogleUser} /></SettingsGroup>
+    </div>
+    </div>
   </div>;
 }

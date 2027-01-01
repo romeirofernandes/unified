@@ -33,6 +33,8 @@ export type SwitchboardProps = FigureBaseProps & {
   hub?: string;
   /** up to six; a channel without a name stays an empty socket */
   apps?: string[];
+  /** a logo for each channel, by address; a pair is the light and the dark version */
+  logos?: (string | [light: string, dark: string])[];
 };
 
 const APPS = ["Slack", "Notion", "Stripe", "GitHub", "Linear", "Figma"];
@@ -55,6 +57,7 @@ const THIN = 0.001;
 
 const PLATE = { w: 1.14, from: 5.05, to: 0.75 };
 const LAMP_Y = 5.62;
+const LOGO = 0.72;
 const MASTER_X = 11.13;
 const BUTTON_Y = 5.02;
 
@@ -217,7 +220,7 @@ const SWAY: Feel = [95, 8];
 const PUSH = 0.44;
 const GAPS = [0.62, 0.56, 0.5, 0.45, 0.42, 0.42];
 const startOf = (i: number) => 0.3 + GAPS.slice(0, i).reduce((sum, gap) => sum + gap, 0);
-export function Switchboard({ hub = "Acme", apps = APPS, accent = "#2fc777", playing = true, outline = false, ...rest }: SwitchboardProps) {
+export function Switchboard({ hub = "Acme", apps = APPS, logos = [], accent = "#2fc777", playing = true, outline = false, ...rest }: SwitchboardProps) {
   const frame = React.useRef<HTMLDivElement>(null);
   const moving = React.useRef<Record<string, SVGElement | null>>({});
   const time = React.useRef(0);
@@ -382,7 +385,8 @@ export function Switchboard({ hub = "Acme", apps = APPS, accent = "#2fc777", pla
         <React.Fragment key={i}>
           <Block x={laneOf(i) - PLATE.w / 2} y={PLATE.to} w={PLATE.w} d={PLATE.from - PLATE.to} r={0.1} z={outline ? TOP + 0.05 : TOP} h={outline ? THIN : 0.05} bevel={0.03} paint="black" seat />
           <g transform={depthwise(laneOf(i), PLATE.from, TOP + 0.05)} data-paint="black">
-            <Words x={0.32} y={0} width={PLATE.from - PLATE.to - 0.64} size={0.82} weight={620} stretch={106}>
+            {name && logos[i] ? <image href={[logos[i]].flat().at(rest.theme === "dark" ? -1 : 0)} x={0.26} y={-LOGO / 2} width={LOGO} height={LOGO} /> : null}
+            <Words x={logos[i] ? LOGO + 0.5 : 0.32} y={0} width={PLATE.from - PLATE.to - (logos[i] ? LOGO + 0.74 : 0.64)} size={logos[i] ? 0.74 : 0.82} weight={620} stretch={logos[i] ? 100 : 106}>
               {name}
             </Words>
           </g>

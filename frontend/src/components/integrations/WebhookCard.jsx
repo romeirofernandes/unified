@@ -37,7 +37,7 @@ export default function WebhookCard({ project, settings, uid, onSaved, onNotice 
     setConfirming("");
   };
   return <IntegrationCard icon={WebhookIcon} title="Webhook" connected={connected} error={hook.error}
-    description={connected ? `Sends to ${hook.host}` : "Connect anything else. We send a signed request when feedback changes."}
+    description={connected ? `Sends to ${hook.host}` : "Send signed events to anything else."}
     action={connected ? <Button variant="destructive-outline" disabled={!!pending} onClick={() => { setError(""); setConfirming("disconnect"); }}>Disconnect</Button> : !adding && <Button variant="secondary" onClick={() => setAdding(true)}>Connect</Button>}>
     {(connected || adding) && <>
       {adding && !connected && <form onSubmit={connect} className="space-y-3">
@@ -47,13 +47,13 @@ export default function WebhookCard({ project, settings, uid, onSaved, onNotice 
       {secret && <div className="space-y-2 rounded-lg border border-border bg-background p-4"><InputCopy label="Signing secret" value={secret} /><p className="text-[13px] leading-5 text-muted-foreground">Copy it now, it won’t be shown again. Use it to check that a request came from us.</p></div>}
       {connected && <>
         <Checkbox label="Send events" checked={hook.enabled} disabled={!!pending} onCheckedChange={(enabled) => save({ enabled })} />
-        <fieldset className="grid gap-2.5 sm:grid-cols-2"><legend className="mb-2 text-[13px] leading-5">When</legend>{Object.entries(events).map(([value, label]) => {
+        <fieldset className="grid gap-2.5 @lg/card:grid-cols-2"><legend className="mb-2 text-[13px] leading-5">When</legend>{Object.entries(events).map(([value, label]) => {
           const on = hook.events.includes(value);
           return <Checkbox key={value} label={label} checked={on} disabled={!!pending || (on && hook.events.length === 1)} onCheckedChange={(next) => save({ events: next ? [...hook.events, value] : hook.events.filter((item) => item !== value) })} />;
         })}</fieldset>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] leading-5 text-muted-foreground">{hook.lastDeliveredAt ? `Last delivered ${when(hook.lastDeliveredAt)}` : "Nothing delivered yet"}</p>
-          <div className="flex gap-2"><Button variant="ghost" disabled={!!pending} onClick={() => { setError(""); setConfirming("secret"); }}>New secret</Button><Button variant="secondary" loading={pending === "test"} disabled={!!pending} onClick={test}>Send a test</Button></div>
+          <div className="ms-auto flex gap-2"><Button variant="ghost" disabled={!!pending} onClick={() => { setError(""); setConfirming("secret"); }}>New secret</Button><Button variant="secondary" loading={pending === "test"} disabled={!!pending} onClick={test}>Send a test</Button></div>
         </div>
       </>}
       {!confirming && <ErrorMessage>{error}</ErrorMessage>}

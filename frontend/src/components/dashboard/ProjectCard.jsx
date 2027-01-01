@@ -7,12 +7,10 @@ import { MenuItem } from "@/components/ui/menu-item";
 import { useAuth } from "@/hooks/use-auth";
 import { prefetchResource } from "@/lib/resource-cache";
 import { preloadPage } from "@/lib/preload-page";
+import { menuIcon } from "@/components/shared/menu-icon";
 import FormThumbnail from "./FormThumbnail";
 
-const icon = (source) => function MenuIcon({ size = 16, className }) {
-  return <HugeiconsIcon icon={source} size={size} strokeWidth={1.6} className={className} aria-hidden="true" />;
-};
-const EditIcon = icon(PencilEdit01Icon), SetupIcon = icon(SourceCodeIcon), TeamIcon = icon(UserGroupIcon), DeleteIcon = icon(Delete01Icon);
+const EditIcon = menuIcon(PencilEdit01Icon), SetupIcon = menuIcon(SourceCodeIcon), TeamIcon = menuIcon(UserGroupIcon), DeleteIcon = menuIcon(Delete01Icon);
 
 function Status({ responses, waiting }) {
   if (!responses) return <span className="text-muted-foreground">No responses yet</span>;

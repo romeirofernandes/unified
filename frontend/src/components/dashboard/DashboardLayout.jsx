@@ -37,8 +37,8 @@ const navigation = [
   { path: "/dashboard/answers", label: "Answers", icon: CheckListIcon },
   { path: "/dashboard/workbench", label: "Workbench", icon: KanbanIcon, keepsProject: true },
   { path: "/dashboard/pull-requests", label: "Pull requests", icon: GitPullRequestIcon, keepsProject: true },
+  { path: "/dashboard/integrations", label: "Integrations", icon: ConnectIcon, keepsProject: true },
   { path: "/dashboard", label: "Projects", icon: DashboardSquare01Icon },
-  { path: "/dashboard/integrations", label: "Integrations", icon: ConnectIcon, secondary: true },
   { path: "/dashboard/docs", label: "Documentation", icon: File01Icon, secondary: true },
   { path: "/dashboard/settings", label: "Settings", icon: Settings01Icon, secondary: true },
 ];
@@ -63,7 +63,7 @@ function NavigationLink({ path, label, icon, keepsProject, count, collapsed }) {
   const { pathname, search } = useLocation();
   const { setOpenMobile } = useSidebar();
   const active = path === "/dashboard" ? pathname === path : pathname.startsWith(path);
-  // Workbench and Pull requests are two views of one project, so moving between them keeps it.
+  // Workbench, Pull requests and Integrations show one project, so moving between them keeps it.
   const project = keepsProject && new URLSearchParams(search).get("project");
   const prefetch = () => {
     preloadPage(path);

@@ -49,7 +49,7 @@ export default function Outcomes() {
           ))}
         </div>
       </Reveal>
-      <div className="hatch grid min-h-[320px] place-items-center border-border p-5 max-lg:border-t sm:p-8 lg:border-l">
+      <div className="hatch hatch-framed grid min-h-[360px] place-items-center border-border px-7 py-9 max-lg:border-t sm:p-14 lg:border-l">
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${selected}`} className="w-full max-w-[400px]">
           <AnimatePresence mode="wait" initial={false}>
             <Motion.div key={report.id} exit={{ opacity: 0, transition: { duration: 0.09 } }}>

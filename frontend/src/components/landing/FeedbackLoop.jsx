@@ -22,6 +22,8 @@ const drawings = [
 
 // The four cells run clockwise, so the ring in the middle passes through them in order.
 const places = ["lg:order-1 lg:border-r lg:border-b", "lg:order-2 lg:border-b", "lg:order-4", "lg:order-3 lg:border-r"];
+// The corner of each drawing that the ring sits on.
+const notches = ["bottom-right", "bottom-left", "top-left", "top-right"];
 
 function Step({ step, index, active, playing }) {
   const top = index < 2;
@@ -30,7 +32,7 @@ function Step({ step, index, active, playing }) {
       <p className="max-w-[46ch] px-5 py-6 font-heading text-base leading-[1.45] font-medium tracking-[-0.015em] text-pretty text-muted-foreground sm:px-8">
         <span className="font-semibold text-foreground">{step.lead}</span> {step.text}
       </p>
-      <div className={cn("hatch flex flex-1 justify-center px-6 py-8 lg:py-12", top ? "border-t border-border" : "max-lg:border-t lg:border-b", index % 2 === (top ? 0 : 1) ? "lg:pr-16" : "lg:pl-16")}>
+      <div data-notch={notches[index]} className={cn("hatch hatch-framed flex flex-1 items-center justify-center px-8 py-10 sm:py-16", top ? "border-t border-border" : "max-lg:border-t lg:border-b", index % 2 === (top ? 0 : 1) ? "lg:pr-16" : "lg:pl-16")}>
         <Resting value={!active}>
           <Drawing loop playing={playing} {...drawings[index]} className="w-full max-w-[380px]" />
         </Resting>
@@ -136,7 +138,7 @@ export default function FeedbackLoop() {
         <div className="grid place-items-center pb-10 lg:pointer-events-none lg:absolute lg:inset-0 lg:z-10 lg:pb-0 lg:*:pointer-events-auto">
           <Ring progress={progress} active={active} closed={closed} onHold={setHeld} still={!!reduce} />
         </div>
-        <ol className="m-0 grid list-none p-0 lg:grid-cols-2 lg:border-t lg:border-border">
+        <ol className="m-0 grid list-none p-0 lg:auto-rows-fr lg:grid-cols-2 lg:border-t lg:border-border">
           {steps.map((step, index) => <Step key={step.id} step={step} index={index} playing={playing} active={playing && (!together || (!closed && waking && active === index))} />)}
         </ol>
       </div>
