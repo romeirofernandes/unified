@@ -101,7 +101,7 @@ test("only explicit fixed replies send, with private fields omitted and both iss
     { title: "Hidden", responseIds: [row._id], deleted: true }];
   await project.save();
   const [item] = (await request()).items;
-  assert.deepEqual(Object.keys(item).sort(), ["_id", "canReply", "createdAt", "formAnswers", "issues", "outcome"]);
+  assert.deepEqual(Object.keys(item).sort(), ["_id", "canReply", "context", "createdAt", "dueAt", "formAnswers", "hasScreenshot", "issues", "outcome", "ownerId", "proposal", "verdict"]);
   assert.deepEqual(item.formAnswers, { text: "Search [email]" });
   assert.equal(item.outcome, null);
   assert.equal(item.createdAt, row.timestamp.toISOString());

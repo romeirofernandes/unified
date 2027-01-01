@@ -1,7 +1,9 @@
 const express = require("express");
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
-const { canReply, notifyFixed } = require("../services/feedback-subscriptions");
+const { notifyFixed } = require("../services/feedback-subscriptions");
+const { accessFilter } = require("../services/project-access");
+const { itemFor } = require("../services/feedback-item");
 
 const router = express.Router();
 const states = ["open", "planned", "fixed", "declined"];
@@ -55,33 +57,9 @@ async function counts(projectId) {
   return result;
 }
 
-// Removed questions and issue titles derived from free text can contain email too.
-function redact(value) {
-  if (typeof value !== "string") return value;
-  return value.replace(/\S+/g, token => token.includes("@") && token.includes(".") ? "[email]" : token);
-}
-
-function itemFor(project, row) {
-  const linked = new Set(row.issueIds?.map(String));
-  const issues = (project.workbenchIssues || [])
-    .filter(issue => !issue.deleted && (linked.has(String(issue._id)) || issue.responseIds?.some(id => String(id) === String(row._id))))
-    .map(({ _id, title, status }) => ({ _id, title: redact(title), status }));
-  const privateFields = new Set(project.fields.filter(field => field.type === "email").map(field => String(field._id)));
-  const formAnswers = Object.fromEntries(Object.entries(row.formAnswers || {})
-    // Current form fields accept scalar answers only. Legacy mixed values can
-    // contain addresses in nested keys as well as values.
-    .filter(([id, value]) => !privateFields.has(id) && !id.includes("@") && ["string", "number", "boolean"].includes(typeof value))
-    .map(([id, value]) => [id, redact(value)]));
-  const outcome = row.outcome && {
-    state: row.outcome.state, note: redact(row.outcome.note), owner: redact(row.outcome.owner),
-    decidedAt: row.outcome.decidedAt, notifiedAt: row.outcome.notifiedAt ?? null,
-  };
-  return { _id: row._id, createdAt: row.timestamp, formAnswers, issues, outcome: outcome ?? null, canReply: canReply(project, row) };
-}
-
 function change({ state, note = "", owner = "", notify = false }) {
-  if (state === "open") return { $unset: { outcome: 1 }, $set: { outcomeNotify: false } };
-  return { $set: {
+  if (state === "open") return { $unset: { outcome: 1, proposal: 1 }, $set: { outcomeNotify: false } };
+  return { $unset: { proposal: 1 }, $set: {
     outcomeNotify: state === "fixed" && notify, "outcome.state": state, "outcome.note": note.trim(), "outcome.owner": owner.trim(),
     "outcome.decidedAt": new Date(), ...(state !== "fixed" && { "outcome.notifiedAt": null }),
   } };
@@ -89,7 +67,7 @@ function change({ state, note = "", owner = "", notify = false }) {
 
 router.use("/:projectId", async (req, res, next) => {
   if (!validId(req.params.projectId)) return res.status(400).json({ message: "Invalid project." });
-  req.project = await Project.findOne({ _id: req.params.projectId, userId: req.user.id })
+  req.project = await Project.findOne(accessFilter(req.user.id, req.params.projectId, req.method === "GET" ? "view" : "edit"))
     .select("name fields shippingUpdatesEnabled +workbenchIssues").lean();
   if (!req.project) return res.status(404).json({ message: "Project not found." });
   next();
