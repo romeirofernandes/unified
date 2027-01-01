@@ -207,3 +207,15 @@ test("Discord keeps the response link usable on hosts with dots and dashes", () 
   const long = discordPayload(`${"a.".repeat(3000)}\n\n${link}`).content;
   assert.ok(long.length <= 2000 && long.endsWith(link));
 });
+
+test("digest preparation omits private fields and never saves raw provider errors", async () => {
+  const fixture = workerFixture({ feedback: [{ _id: "response", formAnswers: { removed: "help hidden@example.com" }, context: { page: "private" } }] });
+  let records;
+  fixture.dependencies.summarizeFeedback = async (_, rows) => {
+    records = rows;
+    throw new Error("delivery failed for hidden@example.com");
+  };
+  await processDigest("project", "slack", fixture.dependencies);
+  assert.deepEqual(records, [{ _id: "response", formAnswers: { removed: "help [email]" } }]);
+  assert.doesNotMatch(JSON.stringify(fixture.writes), /hidden|private/);
+});
