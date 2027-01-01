@@ -1,4 +1,6 @@
-import { changeTheme } from "@/lib/theme-transition";
+import { flushSync } from "react-dom";
+import { frames } from "@/lib/theme-switch/effect";
+import { switchTheme, upcoming } from "@/lib/theme-switch/switch";
 import { useTheme } from "next-themes";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ContrastIcon } from "@hugeicons/core-free-icons";
@@ -7,8 +9,9 @@ import { tactileButtonBase, tactileSecondaryButton } from "./buttonStyles";
 
 export default function ThemeToggle({ compact = false }) {
   const { resolvedTheme, setTheme } = useTheme();
-  function toggleTheme() {
-    changeTheme(setTheme, resolvedTheme === "dark" ? "light" : "dark");
+  function toggleTheme(event) {
+    const dark = !upcoming(resolvedTheme === "dark");
+    switchTheme(event, frames, dark, () => flushSync(() => setTheme(dark ? "dark" : "light")));
   }
 
   const nextTheme = resolvedTheme === "dark" ? "light" : "dark";

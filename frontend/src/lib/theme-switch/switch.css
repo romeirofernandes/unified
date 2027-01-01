@@ -1,0 +1,8 @@
+/* Hold color fades and named elements still while the whole page changes. */
+[data-reveal],
+[data-reveal] *,
+[data-reveal] *::before,
+[data-reveal] *::after {
+  transition: none !important;
+}
+[data-reveal] * { view-transition-name: none !important; }

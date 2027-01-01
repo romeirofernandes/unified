@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -19,7 +20,8 @@ import { ErrorMessage } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/api";
-import { changeTheme } from "@/lib/theme-transition";
+import { frames } from "@/lib/theme-switch/effect";
+import { switchTheme, upcoming } from "@/lib/theme-switch/switch";
 
 const themes = [["light", "Light", Sun03Icon], ["dark", "Dark", Moon02Icon], ["system", "System", ComputerIcon]];
 const shortcuts = [
@@ -92,7 +94,13 @@ function DeleteAccount({ isGoogleUser }) {
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  function chooseTheme(event, choice) {
+    const dark = choice === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : choice === "dark";
+    const apply = () => flushSync(() => setTheme(choice));
+    if (dark === upcoming(resolvedTheme === "dark")) apply();
+    else switchTheme(event, frames, dark, apply);
+  }
   const isGoogleUser = user?.providerData?.some(({ providerId }) => providerId === "google.com");
   const name = user?.displayName || user?.email || "Your account";
   const since = user?.metadata?.creationTime && new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: "numeric", month: "long" });
@@ -114,9 +122,9 @@ export default function Settings() {
 
     <SettingsGroup title="Workspace">
       <SettingsRow label="Theme" description="Only changes this browser.">
-        <Tabs value={theme || "system"} onValueChange={(next) => changeTheme(setTheme, next)} variant="segment" className="shrink-0">
+        <Tabs value={theme || "system"} variant="segment" className="shrink-0">
           <TabsList aria-label="Theme" className="rounded-lg border border-border bg-background p-0.5">
-            {themes.map(([value, label, icon]) => <TabsTrigger key={value} value={value} className="min-h-8 px-3 text-[13px] pointer-coarse:min-h-10"><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={icon} size={15} strokeWidth={1.7} aria-hidden="true" />{label}</span></TabsTrigger>)}
+            {themes.map(([value, label, icon]) => <TabsTrigger key={value} value={value} onClick={(event) => chooseTheme(event, value)} className="min-h-8 px-3 text-[13px] pointer-coarse:min-h-10"><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={icon} size={15} strokeWidth={1.7} aria-hidden="true" />{label}</span></TabsTrigger>)}
           </TabsList>
         </Tabs>
       </SettingsRow>

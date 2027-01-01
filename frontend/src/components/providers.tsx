@@ -1,8 +1,11 @@
 import { useEffect, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ThemeProvider, useTheme } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FluidRoot } from "@/components/fluid-root";
 import { AuthProvider } from "@/context/AuthContext";
+import { frames } from "@/lib/theme-switch/effect";
+import { switchTheme, upcoming } from "@/lib/theme-switch/switch";
 
 function AppearanceShortcut() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -30,8 +33,8 @@ function AppearanceShortcut() {
       }
 
       event.preventDefault();
-      // A keyboard toggle is instant; the button cross-fades.
-      setTheme(resolvedTheme === "dark" ? "light" : "dark");
+      const dark = !upcoming(resolvedTheme === "dark");
+      switchTheme(event, frames, dark, () => flushSync(() => setTheme(dark ? "dark" : "light")));
     }
 
     window.addEventListener("keydown", handleKeyDown);
