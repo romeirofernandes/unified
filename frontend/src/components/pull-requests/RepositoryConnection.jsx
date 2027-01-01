@@ -3,6 +3,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { ErrorMessage } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
+import ProofCheck from "./ProofCheck";
 import { apiRequest } from "@/lib/api";
 
 const messages = {
@@ -51,6 +52,7 @@ export default function RepositoryConnection({ projectId, uid, data, busy, reloa
         {selected && selected !== String(current || "") && <Button className="h-10 shrink-0" disabled={pending || busy} loading={pending} onClick={() => mutate("save")}>Use repository</Button>}
         </div>
       </div>
+      {data.connection && <ProofCheck projectId={projectId} uid={uid} value={data.connection.requiredCheck} reload={reload} />}
       <p className="text-xs leading-5 text-muted-foreground">On GitHub, choose <strong className="font-medium text-foreground">All repositories</strong> for future projects, or keep previous selections checked when adding a repository. Refresh this list after changing access.</p>
     </> : <p className="text-sm text-muted-foreground">GitHub connection is unavailable. Ask your workspace administrator to enable it.</p>}
     {messages[result] && <p role="alert" className="text-sm text-destructive">{messages[result]}</p>}

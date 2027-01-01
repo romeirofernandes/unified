@@ -4,6 +4,7 @@ import RepositoryConnection from "@/components/pull-requests/RepositoryConnectio
 import ExecutionTrace from "@/components/pull-requests/ExecutionTrace";
 import FilePill from "@/components/pull-requests/FilePill";
 import FixPipeline from "@/components/pull-requests/FixPipeline";
+import RunEvidence from "@/components/pull-requests/RunEvidence";
 import RepairAttempts from "@/components/pull-requests/RepairAttempts";
 import PageHeader from "@/components/shared/PageHeader";
 import WorkbenchTabs from "@/components/shared/WorkbenchTabs";
@@ -73,6 +74,7 @@ function RunDetail({ runId, projectId, uid, refreshList }) {
   return <section aria-label="Selected run" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:px-6"><div className="min-w-0"><h2 className="break-words text-base font-semibold">{run.issue.title}</h2><p role="status" className="mt-1 text-xs text-muted-foreground">{runLabels[status] || status}</p></div><div className="flex gap-2">{run.prUrl && <Button asChild variant="secondary"><a href={run.prUrl} target="_blank" rel="noreferrer">PR #{run.prNumber}</a></Button>}</div></header>
     <FixPipeline run={run} selectedStage={stage.id} onSelect={id => { setSelected(id); setDetailOpen(true); }} />
+    <RunEvidence evidence={run.evidence} />
     <RepairAttempts repairs={run.repairs} repository={run.repository} />
     {activeStatuses.includes(status) && !detailOpen && <div className="border-t border-border bg-card p-5 sm:p-6"><ExecutionTrace key={current.id} embedded defaultExpanded={false} events={stageEvents(run, current.id)} state={current.state} run={run} stageId={current.id} live={live} /></div>}
     {current.state === "failed" && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card p-4 sm:px-6"><p className="min-w-0 flex-1 text-sm text-destructive">{current.label} needs attention.</p><Button variant="secondary" onClick={() => { setSelected(current.id); setDetailOpen(true); }}>View details</Button></div>}
@@ -116,7 +118,8 @@ function ProjectPullRequests({ project, uid, params, setParams }) {
   if (loading) return <LoadingState variant="pull-requests" />;
   if (error) return <LoadError onRetry={reload}>{error}</LoadError>;
   return <>
-    <RepositoryConnection key={`${project._id}-${data.connection?.connectedAt || "new"}-${params.get("github") || ""}`} projectId={project._id} uid={uid} data={data} busy={busy} reload={reload} result={params.get("github")} />
+    {(!project.role || project.role === "owner") && <RepositoryConnection key={`${project._id}-${data.connection?.connectedAt || "new"}-${params.get("github") || ""}`} projectId={project._id} uid={uid} data={data} busy={busy} reload={reload} result={params.get("github")} />}
+    {!data.connection && project.role && project.role !== "owner" && <EmptyState title="No repository yet" description="The project owner can connect one on this page." />}
     {data.connection && <>
       <section aria-label="New assessment" className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6"><h2 className="text-base font-semibold">Start with one issue</h2>
         {board.error ? <LoadError onRetry={board.reload}>{board.error}</LoadError> : <form onSubmit={assess} className="space-y-4">
