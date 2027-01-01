@@ -1,10 +1,10 @@
 export const stages = [
-  { id: "scope", label: "Assess scope", description: "Read the source and split the issue into steps small enough to review." },
-  { id: "patch", label: "Prepare patch", description: "Generate exact edits and review them against the saved brief." },
-  { id: "pr", label: "Draft pull request", description: "Create a branch and open a draft PR with the proposed changes." },
-  { id: "review", label: "Review & merge", description: "Review the PR on GitHub, including any automated checks." },
-  { id: "ship", label: "Ship fix", description: "Confirm the fix is released and move the workbench issue to Done." },
-  { id: "notify", label: "Notify reporters", description: "Deliver shipping emails to linked reporters who opted in." },
+  { id: "scope", label: "Assess scope", short: "Assess", description: "Read the source and split the issue into steps small enough to review." },
+  { id: "patch", label: "Prepare patch", short: "Write", description: "Generate exact edits and review them against the saved brief." },
+  { id: "pr", label: "Draft pull request", short: "Draft PR", description: "Create a branch and open a draft PR with the proposed changes." },
+  { id: "review", label: "Review and merge", short: "Review", description: "Review the PR on GitHub, including any automated checks." },
+  { id: "ship", label: "Ship fix", short: "Ship", description: "Confirm the fix is released and move the workbench issue to Done." },
+  { id: "notify", label: "Notify reporters", short: "Notify", description: "Deliver shipping emails to linked reporters who opted in." },
 ];
 export function pipelineStates(run) {
   if (!run) return stages.map(stage => ({ ...stage, state: "waiting", detail: stage.description }));
@@ -35,14 +35,8 @@ export function pipelineStates(run) {
     return { ...stage, state, detail };
   });
 }
-export function pipelineLayout(columns) {
-  return stages.map((stage, i) => {
-    const row = Math.floor(i / columns);
-    const col = row % 2 ? columns - 1 - i % columns : i % columns;
-    const nextRow = Math.floor((i + 1) / columns);
-    return { id: stage.id, position: { x: col * 300, y: row * 210 }, input: i === 0 ? null : columns === 1 || i % columns === 0 ? "top" : row % 2 ? "right" : "left", output: i === stages.length - 1 ? null : columns === 1 || nextRow !== row ? "bottom" : row % 2 ? "left" : "right" };
-  });
-}
+/** The step a run is on: the one that failed, the one under way, or the last one finished. */
+export const currentStage = (states) => states.find((stage) => ["failed", "stopped"].includes(stage.state)) || states.find((stage) => stage.state === "active") || states.findLast((stage) => stage.state === "complete") || states[0];
 export function stageEvents(run, stageId) {
   let previous = "scope";
   const events = (run.events || []).filter(event => {

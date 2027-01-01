@@ -117,7 +117,7 @@ for (const [name, url, expected] of [
   ["Dashboard", "/dashboard", "Sample project"],
   ["Feedbacks", "/project/project-1/feedbacks", "customer@example.com"],
   ["Workbench", "/dashboard/workbench", "Fix search"],
-  ["PullRequests", "/dashboard/pull-requests", "Assess this issue"],
+  ["PullRequests", "/dashboard/pull-requests?new=1", "Assess this issue"],
   ["Integrations", "/dashboard/integrations", "Slack"],
   ["Settings", "/dashboard/settings", "person@example.com"],
   ["Docs", "/docs", "Set up the SDK"],
@@ -158,6 +158,6 @@ for (const [status, expected, absent] of [
     const markup = render("PullRequests", "/dashboard/pull-requests?issue=issue-1&run=run-1");
     assert.ok(markup.includes(expected), `Expected ${expected}`);
     assert.ok(!markup.includes(absent), `Unexpected action ${absent}`);
-    assert.ok(markup.includes("Fix pipeline"));
+    assert.ok(markup.includes('aria-label="Progress"'));
   });
 }

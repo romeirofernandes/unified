@@ -27,7 +27,7 @@ for (const [path, heading, content] of [
   ["/project/project-1/feedbacks", "Responses", "person@example.com"],
   ["/dashboard/integrations", "Integrations", "Where feedback goes"],
   ["/dashboard/workbench", "Workbench", "In progress"],
-  ["/dashboard/pull-requests", "Pull requests", "Expected result"],
+  ["/dashboard/pull-requests", "Pull requests", "Proof it works"],
   ["/dashboard/settings", "Settings", "Sign-in"],
   ["/dashboard/docs", "Documentation", "On this page"],
 ]) {

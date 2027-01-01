@@ -1,6 +1,4 @@
 import { useId, useRef, useState } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { GithubIcon } from "@hugeicons/core-free-icons";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { ErrorMessage } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
@@ -39,32 +37,26 @@ export default function RepositoryConnection({ projectId, uid, data, busy, reloa
     } catch (error) { setError(error.message); }
     finally { guard.current = false; setPending(false); }
   }
-  return <section aria-label="Repository connection" className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background"><HugeiconsIcon icon={GithubIcon} size={20} strokeWidth={1.6} /></span>
-        <div className="min-w-0">
-          <h2 className="truncate text-[15px] leading-6 font-semibold">{data.connection?.repository || "Repository"}</h2>
-          <p className="flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">{data.connection ? <><span aria-hidden="true" className="size-1.5 rounded-full bg-success" />Connected to {data.connection.defaultBranch}</> : "Not connected yet"}</p>
+  const connected = !!data.connection;
+  const first = !options.length;
+  return <section aria-label="Repository connection" className="space-y-5">
+    {!data.configured ? <p className="text-sm leading-6 text-muted-foreground">GitHub isn’t available on this server. Ask whoever runs it to turn it on.</p> : <>
+      {!first && <div className="space-y-1.5">
+        <p id={labelId} className="text-[13px] leading-5">Repository for this project</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+          <div className="min-w-0 flex-1"><Select value={selected} onValueChange={setSelected} disabled={pending || busy}><SelectTrigger aria-labelledby={labelId} className="h-10 w-full rounded-lg bg-card" placeholder="Choose a repository" /><SelectContent>{options.map(item => <SelectItem key={item.repositoryId} value={String(item.repositoryId)}>{item.repository}</SelectItem>)}</SelectContent></Select></div>
+          {selected && selected !== String(current || "") && <Button className="h-10 shrink-0" disabled={pending || busy} loading={pending} onClick={() => mutate("save")}>Use repository</Button>}
         </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {data.installUrl && <Button asChild variant={!options.length && !accessOpened ? "primary" : "secondary"}><a href={data.installUrl} target="_blank" rel="noreferrer" onClick={() => setAccessOpened(true)}>{options.length ? "Manage GitHub access" : "Install GitHub App"}</a></Button>}
-        <Button variant={!options.length && accessOpened ? "primary" : "secondary"} loading={pending} disabled={!data.configured || busy} onClick={() => mutate("authorize")}>{options.length ? "Refresh repositories" : "Connect GitHub"}</Button>
-        {data.connection && <Button variant="destructive-outline" disabled={pending || busy} onClick={() => setDisconnecting(true)}>Disconnect</Button>}
-      </div>
+        <p className="text-xs leading-5 text-muted-foreground">Can’t see yours? Allow it on GitHub, then refresh this list.</p>
+      </div>}
+      {connected && <ProofCheck projectId={projectId} uid={uid} value={data.connection.requiredCheck} reload={reload} />}
+    </>}
+    <div className={`flex flex-wrap items-center gap-2 ${connected ? "border-t border-border pt-4" : first ? "justify-center" : ""}`}>
+      {data.installUrl && <Button asChild variant={first && !accessOpened ? "primary" : "secondary"}><a href={data.installUrl} target="_blank" rel="noreferrer" onClick={() => setAccessOpened(true)}>{first ? "Install GitHub App" : "Manage GitHub access"}</a></Button>}
+      {data.configured && <Button variant={first && accessOpened ? "primary" : "secondary"} loading={pending} disabled={busy} onClick={() => mutate("authorize")}>{first ? "Connect GitHub" : "Refresh repositories"}</Button>}
+      {connected && <Button variant="destructive-ghost" className="ms-auto" disabled={pending || busy} onClick={() => setDisconnecting(true)}>Disconnect</Button>}
     </div>
-    {data.configured ? <>
-      <div className="space-y-2">
-        <p id={labelId} className="text-sm text-muted-foreground">Repository for this project</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="min-w-0 flex-1"><Select value={selected} onValueChange={setSelected} disabled={pending || busy || !options.length}><SelectTrigger aria-labelledby={labelId} className="h-10 w-full rounded-md bg-background" placeholder={options.length ? "Choose a repository" : "Connect GitHub to load repositories"} /><SelectContent>{options.map(item => <SelectItem key={item.repositoryId} value={String(item.repositoryId)}>{item.repository}</SelectItem>)}</SelectContent></Select></div>
-        {selected && selected !== String(current || "") && <Button className="h-10 shrink-0" disabled={pending || busy} loading={pending} onClick={() => mutate("save")}>Use repository</Button>}
-        </div>
-      </div>
-      {data.connection && <ProofCheck projectId={projectId} uid={uid} value={data.connection.requiredCheck} reload={reload} />}
-      <p className="text-xs leading-5 text-muted-foreground">On GitHub, choose <strong className="font-medium text-foreground">All repositories</strong> for future projects, or keep previous selections checked when adding a repository. Refresh this list after changing access.</p>
-    </> : <p className="text-sm text-muted-foreground">GitHub connection is unavailable. Ask your workspace administrator to enable it.</p>}
+    {busy && <p className="text-xs leading-5 text-muted-foreground">A fix is running, so these are locked until it’s done.</p>}
     {messages[result] && <p role="alert" className="text-sm text-destructive">{messages[result]}</p>}
     <ErrorMessage>{error}</ErrorMessage>
     <ConfirmDialog open={disconnecting} onClose={() => setDisconnecting(false)} onConfirm={() => mutate("disconnect")} pending={pending} error={error} title={`Disconnect ${data.connection?.repository || "this repository"}?`} description="This project stops opening pull requests there. Pull requests that are already open stay on GitHub, and your other projects aren’t affected." confirmLabel="Disconnect" />

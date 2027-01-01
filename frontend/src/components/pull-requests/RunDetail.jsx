@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft02Icon, ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { ErrorMessage, LoadError, LoadingState } from "@/components/shared/PageState";
+import { Button } from "@/components/ui/button";
+import { useApiResource } from "@/hooks/use-api-resource";
+import { useRunLive } from "@/hooks/use-run-live";
+import { apiRequest } from "@/lib/api";
+import { currentStage, pipelineStates, stageEvents } from "@/lib/fix-pipeline";
+import { activeStatuses, cancellableStatuses, runLabels, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
+import { forgetResourcePrefix } from "@/lib/resource-cache";
+import { traceTools } from "@/lib/trace-tools";
+import RunActivity from "./RunActivity";
+import RunChanges from "./RunChanges";
+import RunOverview from "./RunOverview";
+import StageTrack from "./StageTrack";
+
+const fallback = {
+  eligible: "It looks small enough to fix. Nothing changes on GitHub until you start.",
+  merged: "Once it’s live for your users, mark it shipped and we’ll tell the people who asked.",
+};
+
+function pollEvery(run, live) {
+  if (!run || live) return 0;
+  if (activeStatuses.includes(run.status) || watchedStatuses.includes(run.status)) return 8000;
+  if (run.status !== "shipped") return 0;
+  return ["pending", "failed"].includes(run.notification?.status) ? 15000 : run.evidence?.verdicts?.waiting ? 30000 : 0;
+}
+
+export default function RunDetail({ runId, projectId, uid, canEdit, refreshList, onBack }) {
+  const path = `/pull-requests/${projectId}/runs/${runId}`;
+  const { data: run, loading, error: loadError, reload, setData } = useApiResource(path, uid);
+  const [tab, setTab] = useState("overview");
+  const [openStage, setOpenStage] = useState(undefined);
+  const [confirm, setConfirm] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const guard = useRef(false);
+  const reduced = useReducedMotion();
+  const status = run?.status;
+  const live = useRunLive(path, uid, activeStatuses.includes(status) || watchedStatuses.includes(status), setData);
+  const polling = pollEvery(run, live);
+  useEffect(() => { if (!polling) return; const timer = setInterval(reload, polling); return () => clearInterval(timer); }, [polling, reload]);
+  useEffect(() => { if (status) refreshList(); }, [status, refreshList]);
+  async function act(action) {
+    if (guard.current) return;
+    guard.current = true; setPending(true); setError("");
+    try {
+      await apiRequest(`${path}/${action}`, { uid, method: "POST", body: {} });
+      setConfirm(null); reload(); forgetResourcePrefix(`/workbench/${projectId}`, uid); refreshList();
+    } catch (error) { setError(error.message); }
+    finally { guard.current = false; setPending(false); }
+  }
+  const back = <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Back to fixes" onClick={onBack}><HugeiconsIcon icon={ArrowLeft02Icon} size={18} strokeWidth={1.6} aria-hidden="true" /></Button>;
+  if (loading || loadError) return <><header className="flex min-h-12 shrink-0 items-center border-b border-border px-2 lg:hidden">{back}</header><div className="p-5 lg:p-8">{loading ? <LoadingState variant="run" /> : <LoadError onRetry={reload}>{loadError}</LoadError>}</div></>;
+
+  const stages = pipelineStates(run);
+  const current = currentStage(stages);
+  const working = workingStatuses.includes(status);
+  const doing = activeStatuses.includes(status) && traceTools(stageEvents(run, current.id), current.state).findLast((row) => row.state === "running");
+  const explanation = doing ? doing.messages.at(-1) : status === "eligible" ? run.assessment?.reason || fallback.eligible : status === "merged" ? fallback.merged : status === "shipped" && run.notification?.message || run.message || current.detail;
+  const files = new Set((run.patch || []).map((edit) => edit.path)).size;
+  const yourReview = ["checks_passed", "ready_for_review", "needs_attention"].includes(status);
+
+  return <>
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-2 lg:ps-8">
+      {back}
+      <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{run.repository}{run.prNumber ? `, pull request #${run.prNumber}` : ""}</p>
+      {canEdit && cancellableStatuses.includes(status) && <Button variant="ghost" size="compact" disabled={pending} onClick={() => setConfirm("cancel")}>Cancel run</Button>}
+      {run.prUrl && !yourReview && <Button asChild variant="ghost" size="compact"><a href={run.prUrl} target="_blank" rel="noreferrer">Open PR #{run.prNumber}</a></Button>}
+    </header>
+    <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="mx-auto max-w-4xl px-5 py-6 lg:px-8 lg:py-8">
+        <p className="break-words text-[13px] leading-5 text-muted-foreground">{run.issue.title}</p>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+          <div role="status" className="min-w-0 max-w-xl flex-1 basis-72">
+            <AnimatePresence mode="wait" initial={false}>
+              <Motion.div key={runLabels[status]} initial={reduced ? false : { opacity: 0, y: 6, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduced ? undefined : { opacity: 0, y: -6, filter: "blur(4px)" }} transition={{ duration: 0.18 }}>
+                <h2 className={`font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance ${["failed", "needs_attention"].includes(status) ? "text-destructive" : ""}`}>{runLabels[status] || status}</h2>
+              </Motion.div>
+            </AnimatePresence>
+            <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-pretty text-muted-foreground">{explanation}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {run.prUrl && yourReview && <Button asChild><a href={run.prUrl} target="_blank" rel="noreferrer"><span className="inline-flex items-center gap-1.5">Open PR #{run.prNumber}<HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={1.8} aria-hidden="true" /></span></a></Button>}
+            {canEdit && status === "eligible" && <Button loading={pending} onClick={() => act("attempt")}>Start fix</Button>}
+            {canEdit && status === "merged" && <Button disabled={pending} onClick={() => setConfirm("shipped")}>Mark shipped</Button>}
+            {canEdit && status === "failed" && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
+          </div>
+        </div>
+        {error && !confirm && <div className="mt-4"><ErrorMessage>{error}</ErrorMessage></div>}
+        <div className="my-8"><StageTrack stages={stages} working={working} onSelect={(id) => { setOpenStage(id); setTab("activity"); }} /></div>
+        <Tabs value={tab} onValueChange={setTab} variant="underline">
+          <TabsList aria-label="Fix details" className="flex w-full">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="changes">Changes{files > 0 && <span className="ms-2 text-xs font-normal tabular-nums text-muted-foreground">{files}</span>}</TabsTrigger>
+            <TabsTrigger value="activity">Activity</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <div key={tab} className="pt-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+          {tab === "overview" ? <RunOverview run={run} /> : tab === "changes" ? <RunChanges run={run} /> : <RunActivity stages={stages} run={run} openStage={openStage === undefined ? current.id : openStage} onOpen={setOpenStage} />}
+        </div>
+      </div>
+    </div>
+    <ConfirmDialog open={!!confirm} onClose={() => { setConfirm(null); setError(""); }} onConfirm={() => act(confirm)} pending={pending} error={error} title={confirm === "shipped" ? "Has this fix reached users?" : "Cancel this run?"} description={confirm === "shipped" ? "This moves the issue to Done and emails the people who reported it and asked to hear back, if that’s turned on." : "This stops the attempt and moves the issue back to To do. Pull requests already on GitHub stay there."} confirmLabel={confirm === "shipped" ? "Mark shipped" : "Cancel run"} confirmVariant={confirm === "shipped" ? "primary" : "destructive"} />
+  </>;
+}
