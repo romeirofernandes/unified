@@ -113,7 +113,7 @@ function createRouter(overrides = {}) {
     res.status(202).json({ _id: run._id });
   }));
   router.get("/:projectId/runs/:runId/events", (req, res) => require("../services/pr-live").streamRun(req, res, d.Run));
-  router.get("/:projectId/runs/:runId", handler(async (req, res) => res.json({ repairs: [], ...req.run, evidence: await require("../services/pr-evidence").runEvidence(req.run, req.project), notification: await notificationState(req.run, req.project), shippingUpdatesEnabled: !!req.project.shippingUpdatesEnabled })));
+  router.get("/:projectId/runs/:runId", handler(async (req, res) => res.json({ steps: [], size: "small", repairs: [], ...req.run, evidence: await require("../services/pr-evidence").runEvidence(req.run, req.project), notification: await notificationState(req.run, req.project), shippingUpdatesEnabled: !!req.project.shippingUpdatesEnabled })));
   router.post("/:projectId/runs/:runId/attempt", handler(async (req, res) => {
     const issue = req.project.workbenchIssues.find(item => String(item._id) === String(req.run.issueId) && !item.deleted && item.status !== "done");
     if (!issue || fingerprint(issue) !== req.run.issue.fingerprint) throw fail("The issue changed. Start a fresh assessment.", 409);
@@ -133,10 +133,25 @@ function createRouter(overrides = {}) {
     if (!issue || fingerprint(issue) !== run.issue.fingerprint) throw fail("The issue changed. Start a fresh assessment.", 409);
     if (await d.Run.exists({ ...owner(req), issueId: issue._id, _id: { $ne: run._id }, branch: { $exists: true }, status: { $nin: ["closed", "shipped", "cancelled"] } })) throw fail("Another run already has a branch for this issue.", 409);
     await consumeLimit(`pr-retry:${req.user.id}`, 6);
+    if (run.size === "large" && run.steps?.length) {
+      await mongoose.connection.transaction(async session => {
+        const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: "failed", active: false, branch: { $exists: false }, updatedAt: run.updatedAt }, {
+          $set: { status: "queued_fix", active: true, failedStage: "", message: "Resuming the saved plan.", workbenchManaged: issue.status === "todo", workbenchPreviousStatus: issue.status },
+          $unset: { leaseToken: 1, leaseUntil: 1, resumeAt: 1 },
+          $push: { events: { at: new Date(), status: "queued_fix", stage: "patch", message: "Retry requested. Resuming the saved plan." } },
+        }, { session });
+        if (!result.matchedCount) throw fail("This run changed. Reload and try again.", 409);
+        const project = await d.Project.updateOne({ ...accessFilter(req.user.id, req.project._id, "edit"), workbenchIssues: { $elemMatch: {
+          _id: issue._id, deleted: false, title: issue.title, description: issue.description, status: issue.status,
+        } } }, { $set: { "workbenchIssues.$[issue].status": "in_progress" } }, { session, arrayFilters: [{ "issue._id": issue._id }] });
+        if (!project.matchedCount) throw fail("The issue changed. Reload the workbench before retrying.", 409);
+      });
+      return res.status(202).json({ queued: true });
+    }
     // Reassess against the current base so a stale snapshot cannot trap retries.
     const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: "failed", active: false, branch: { $exists: false } }, {
       $set: { status: "queued", active: true, message: "Retry queued. Checking the latest source.", failedStage: "", workbenchManaged: false },
-      $unset: { leaseToken: 1, leaseUntil: 1, assessment: 1, review: 1, patch: 1, baseSha: 1, baseTree: 1, files: 1 },
+      $unset: { leaseToken: 1, leaseUntil: 1, steps: 1, size: 1, progress: 1, resumeAt: 1, assessment: 1, review: 1, patch: 1, baseSha: 1, baseTree: 1, files: 1 },
       $push: { events: { at: new Date(), status: "queued", stage: "scope", message: "Retry requested. Checking the latest source before preparing a fix." } },
     });
     if (!result.matchedCount) throw fail("This run changed. Reload and try again.", 409);
