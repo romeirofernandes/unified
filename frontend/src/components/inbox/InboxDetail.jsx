@@ -55,7 +55,7 @@ function DueDate({ form, onEdit, disabled }) {
   const latest = new Date(today); latest.setFullYear(latest.getFullYear() + 2); latest.setDate(latest.getDate() - 1);
   return <div className="space-y-1.5">
     <p className="text-[13px] leading-5">Promised for</p>
-    <DatePicker aria-label="Promised for" value={fromDay(form.dueAt)} onValueChange={(date) => onEdit({ dueAt: date ? toDay(date) : null })} placeholder="No date" disabled={disabled} calendarProps={{ disabled: { before: today, after: latest } }} className="w-full" />
+    <DatePicker label="Promised for" value={fromDay(form.dueAt)} onValueChange={(date) => onEdit({ dueAt: date ? toDay(date) : null })} placeholder="No date" disabled={disabled} min={today} max={latest} />
     <p className={`text-xs leading-5 ${late ? "text-destructive" : "text-muted-foreground"}`}>{form.dueAt ? dueText(form.dueAt) : !disabled && "Goes with a planned answer. The reporter sees it too."}</p>
   </div>;
 }
