@@ -10,7 +10,8 @@ workbench issue + acceptance criteria
   -> owner chooses attempt
   -> exact replacements in at most 3 existing files
   -> deterministic patch validation
-  -> new branch + draft PR
+  -> optional test-only branch and check
+  -> fix commit + draft PR
   -> GitHub review + reported checks
   -> up to two repairs on the same draft if checks fail
   -> human review + merge
@@ -24,7 +25,7 @@ workbench issue + acceptance criteria
 - no customer code executes on the API server
 - no automatic merge or shipping notifications on PR creation or merge
 - no dependencies, secrets, backend, auth, payments, migrations, infrastructure or workflow edits
-- no file creation, deletion, rename, binary edits or test edits in this first version
+- no deletions, renames, binary edits or changes to existing tests. the only new file allowed is one regression test beside an existing test
 - at most 8 context files, 48 KiB per file, 160 KiB combined, 3 edited files and 120 changed lines
 - a changed base branch or issue requires a fresh assessment
 - a failed GitHub check can trigger one repair per head commit, twice at most per run. no checks means manual review, never a claim that tests passed
@@ -62,6 +63,14 @@ installation callbacks do not consume OAuth state. expired links return to the s
 open an issue in the workbench and choose **Assess for a PR**, or pick an issue from the new page. describe the exact behavior you want and how you expect a reviewer to verify the result. assessment selects files at an immutable source commit and explains whether the change fits our limits. successful assessments automatically queue the fix. you can inspect the file paths, hashes and execution trace while it runs. if an unpublished step fails, open its node and choose **Retry this run** to reassess the latest source. publication failures use **Recover publication** to avoid duplicate branches or PRs.
 
 the worker generates an exact patch, checks its scope mechanically, and asks for a separate model preflight review. that review is not a test result. GitHub executes any existing CI after publication. inspect the proposed patch and actual CI output on GitHub before merging.
+
+## evidence on a draft
+
+Run detail includes up to five short, redacted reporter quotes and live yes, no and waiting counts across linked responses notified of a fix. The draft quotes the same excerpts. Redaction is heuristic. Review the source feedback before starting a public draft.
+
+When a connection has a required check and the base tree contains a supported JavaScript or TypeScript test or spec, the worker can publish a test alone on `unified/fix-<run>`. It waits up to one hour for push checks before opening the PR. The named check must pass on the base and report an assertion failure tied to the new file on the test commit. The fix then advances that exact branch. Only a successful check on the fix or repaired head records `passed_after`. Repairs keep the original test tree and share its file, edit and line budgets.
+
+Missing setup, unclear results, a passing test or a timeout produce an unproven draft with a reason. If the test was already pushed, the worker opens the single-commit fix from the original base on a separate `-single` branch. It leaves the test branch untouched. Repositories with only pull request checks cannot prove the before result. Recover publication reconciles the saved commit after an interruption. An outside change or uncertain reset stops further pushes.
 
 ## when checks fail
 

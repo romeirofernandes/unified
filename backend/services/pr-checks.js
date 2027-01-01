@@ -22,7 +22,7 @@ function scrub(value, limit = 160) {
 function failures(run, checks, statuses) {
   return [
     ...checks.filter(item => item.status === "completed" && item.conclusion === "failure" && (!item.head_sha || item.head_sha === run.headSha)),
-    ...statuses.filter(item => ["failure", "error"].includes(item.state)).map(item => ({ statusId: item.id, name: item.context, output: { summary: item.description } })),
+    ...statuses.filter(item => ["failure", "error"].includes(item.state)).map(item => ({ statusId: item.id, conclusion: item.state, name: item.context, output: { summary: item.description } })),
   ].filter(item => !run.requiredCheck || item.name === run.requiredCheck).map(item => ({ ...item }));
 }
 
@@ -39,6 +39,7 @@ async function checkPages(api, path, key) {
   const seen = new Set();
   for (let page = 1; page <= 3; page++) {
     const data = await api(page === 1 ? path : `${path}&page=${page}`).catch(() => null);
+    if (key === "statuses" && data?.sha && data.sha !== path.split("/")[2]) return null;
     const batch = data?.[key];
     if (!Array.isArray(batch) || batch.length > 100) return null;
     if (page === 1) total = data.total_count;
@@ -46,7 +47,7 @@ async function checkPages(api, path, key) {
     for (const item of batch) {
       if (item.id != null && seen.has(item.id)) return null;
       seen.add(item.id);
-      items.push(item);
+      items.push(key === "statuses" ? { ...item, commitSha: data.sha } : item);
     }
     if (total != null && items.length >= total) return items.length === total ? items : null;
     if (batch.length < 100) return total == null ? items : null;

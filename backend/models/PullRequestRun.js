@@ -17,6 +17,14 @@ const schema = new mongoose.Schema({
   failedStage: String,
   workbenchManaged: { type: Boolean, default: false },
   workbenchPreviousStatus: String,
+  testLocation: { type: new mongoose.Schema({ path: String, example: { path: String, sha: String, size: Number } }, { _id: false }), select: false },
+  proof: { type: new mongoose.Schema({
+    tree: String, lines: Number, testSha: String, fixSha: String, checkId: String, fallback: Boolean, pushStarted: Boolean,
+  }, { _id: false }), select: false },
+  evidence: {
+    reports: { type: [{ _id: false, text: String, createdAt: Date }], default: undefined },
+    test: { status: String, path: String, reason: String, beforeUrl: String, afterUrl: String },
+  },
   notification: { status: String, total: Number, sent: Number, pending: Number, failed: Number, message: String },
   active: { type: Boolean, default: true },
   leaseUntil: Date,

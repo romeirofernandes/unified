@@ -22,4 +22,8 @@ const review = {
   type: "object", additionalProperties: false, required: ["approved", "reason"],
   properties: { approved: { type: "boolean" }, reason: { type: "string" } },
 };
-module.exports = { selection, assessment, patch, review };
+const test = {
+  type: "object", additionalProperties: false, required: ["content"],
+  properties: { content: { type: "string" } },
+};
+module.exports = { test, selection, assessment, patch, review };

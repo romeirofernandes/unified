@@ -56,8 +56,8 @@ test.beforeEach(async () => {
   connection = await Connection.create({ projectId: project._id, userId: owner, repository: "owner/repo", repositoryId: 1, installationId: 2, defaultBranch: "main", requiredCheck: "tests", connectedAt: new Date() });
   calls = []; checkResult = []; pull = null; currentSha = sha; answers = []; postFailure = false;
 });
-async function api(path, body, user) {
-  const response = await fetch(base + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(user ? { "x-user": user } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+async function api(path, body, user, method = body ? "POST" : "GET") {
+  const response = await fetch(base + path, { method, headers: { "Content-Type": "application/json", ...(user ? { "x-user": user } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return { status: response.status, data: await response.json() };
 }
 async function assessed(automatic = false) {
@@ -687,4 +687,209 @@ test("an editor can queue work on the owner's connection without gaining access 
   await Project.updateOne({ _id: project._id }, { $pull: { members: { userId: editor } } });
   assert.equal((await api(detail, null, String(editor))).status, 404);
   assert.equal((await api(detail + "/cancel", {}, String(editor))).status, 404);
+});
+
+test("public quotes are bounded and private fields stay out of the draft and live verdicts", async () => {
+  const Feedback = require("../models/Feedback");
+  const message = "Jane Doe saw **save fail**\n> @owner #123 <b> me@example.com +1 (555) 123-4567 https://example.invalid/private ghp_private " + "more ".repeat(100);
+  const rows = await Feedback.insertMany(Array.from({ length: 8 }, (_, i) => ({
+    projectId: i === 7 ? new mongoose.Types.ObjectId() : project._id, issueIds: i ? [issue._id] : [],
+    formAnswers: { [project.fields[0]._id]: message, unknown: "private" },
+    shippedIssueIds: i < 5 ? [issue._id] : [], subscriptionEmail: "private@example.com",
+    verdict: i < 2 ? { answer: i ? "yes" : "no", at: new Date() } : undefined,
+  })));
+  await Project.updateOne({ _id: project._id }, { $set: { "workbenchIssues.0.responseIds": [rows[0]._id] } });
+  const run = await publish();
+  const detail = (await api(`/pr/${project._id}/runs/${run._id}`)).data;
+  assert.deepEqual(detail.evidence.verdicts, { yes: 1, no: 1, waiting: 3 });
+  assert.equal(detail.evidence.reports.length, 5);
+  const body = calls.find(call => call.path === "/pulls").body.body;
+  assert.equal(body.match(/^> /gm).length, 5);
+  for (const report of detail.evidence.reports) {
+    assert.ok(report.text.length <= 320 && report.createdAt && body.includes(report.text));
+    assert.match(report.text, /save fail/);
+    assert.doesNotMatch(report.text, /Jane|Doe|private|555|example|@|#|[*<>]/);
+  }
+});
+
+async function proofDraft() {
+  const { testLocation } = require("../services/pr-proof");
+  const run = await assessed(true);
+  const location = testLocation([{ type: "blob", mode: "100644", path: "src/Button.test.tsx", sha: blobSha, size: 80 }], run._id);
+  await Run.updateOne({ _id: run._id }, { $set: { testLocation: location } });
+  const refs = new Map();
+  const client = await fakeGithub.repositoryClient();
+  const state = { base: "success", before: "failure", after: "success", updates: 0,
+    summary: `FAIL ${location.path}: AssertionError: expected Save changes, received Save` };
+  const github = { repositoryClient: async () => ({
+    updateBranch: async (name, old, next) => {
+      assert.equal(refs.get(name), old);
+      refs.set(name, next);
+      state.updates++;
+      if (state.timeout) throw Error("lost response");
+      if (pull) pull.head.sha = next;
+    },
+    api: async (path, options = {}) => {
+      if (path.startsWith("/git/ref/heads/")) return refs.has(path.slice(15)) ? { object: { sha: refs.get(path.slice(15)) } } : null;
+      if (path === "/git/refs") refs.set(options.body.ref.slice(11), options.body.sha);
+      if (path === "/git/trees") { await client.api(path, options); return { sha: "1".repeat(40) }; }
+      if (path === "/git/commits") {
+        await client.api(path, options);
+        return { sha: !refs.size ? headSha : pull ? "f".repeat(40) : "e".repeat(40) };
+      }
+      if (path.includes("/check-runs?")) {
+        const hash = path.split("/")[2];
+        const conclusion = hash === sha ? state.base : hash === headSha ? state.before : state.after;
+        return { check_runs: [{ id: 1, name: "tests", status: conclusion ? "completed" : "in_progress", conclusion,
+          head_sha: state.wrongHead || hash, output: { summary: state.summary, annotations_count: 0 } }] };
+      }
+      const result = await client.api(path, options);
+      if (path === "/pulls") result.head.sha = refs.get(options.body.head);
+      return result;
+    },
+  }) };
+  const d = { ...dependencies, github };
+  answers = [...repairAnswers("Save", "Save changes"), { content: 'test("shows the label", () => expect(screen.getByText("Save changes")).toBeVisible())' }, { approved: true }];
+  await workflow.processRun(run._id, d);
+  const read = () => Run.findById(run._id).select("+proof +takeoverReason").lean();
+  const saved = await read();
+  assert.equal(saved.evidence.test.status, "checking_before", saved.message);
+  assert.equal(refs.get(saved.branch), headSha);
+  assert.deepEqual(calls.filter(call => call.path === "/git/trees").at(-1).body.tree.map(file => file.path), [location.path]);
+  return { id: run._id, d, refs, state, read, branch: saved.branch };
+}
+
+test("the test fails alone, the fix keeps its tree and only the exact green head proves it", async () => {
+  const { id, d, state, read } = await proofDraft();
+  state.before = null;
+  await workflow.syncRun(id, d);
+  assert.equal(state.updates, 0);
+  state.before = "failure";
+  await Promise.all([workflow.syncRun(id, d), workflow.syncRun(id, d)]);
+  const saved = await read();
+  assert.equal(saved.evidence.test.status, "failed_before", saved.message);
+  assert.equal(state.updates, 1);
+  assert.equal(calls.filter(call => call.path === "/git/trees").at(-1).body.base_tree, saved.proof.tree);
+  assert.deepEqual(calls.filter(call => call.path === "/git/commits").at(-1).body.parents, [headSha]);
+  state.wrongHead = headSha;
+  await workflow.syncRun(id, d);
+  assert.equal((await read()).evidence.test.status, "failed_before");
+  state.wrongHead = null;
+  await workflow.syncRun(id, d);
+  assert.equal((await read()).evidence.test.status, "passed_after");
+});
+test("a lost response between commits recovers the same fix without a second push", async () => {
+  const { id, d, state, read } = await proofDraft();
+  state.timeout = true;
+  await workflow.syncRun(id, d);
+  assert.equal((await read()).status, "failed");
+  await workflow.recoverRun(id, d);
+  assert.equal((await read()).prNumber, 7);
+  assert.equal(state.updates, 1);
+});
+test("a human test-branch change permanently stops publication", async () => {
+  const { id, d, refs, branch, state, read } = await proofDraft();
+  refs.set(branch, sha);
+  await workflow.syncRun(id, d);
+  refs.set(branch, headSha);
+  await workflow.syncRun(id, d);
+  assert.ok((await read()).takeoverReason);
+  assert.equal(state.updates, 0);
+  assert.equal(pull, null);
+});
+test("an expired lease after staging the fix prevents publication until explicit recovery", async () => {
+  const { id, d, state, read } = await proofDraft();
+  const intercepted = Object.create(Run);
+  intercepted.updateOne = async (filter, update, options) => {
+    const result = await Run.updateOne(filter, update, options);
+    if (update.$set.proof?.fixSha) await Run.updateOne({ _id: id }, { $set: { leaseUntil: new Date(0) } });
+    return result;
+  };
+  await workflow.syncRun(id, { ...d, Run: intercepted });
+  await workflow.tick(d);
+  assert.equal((await read()).status, "failed");
+  assert.equal(state.updates, 0);
+  await workflow.recoverRun(id, d);
+  assert.equal(state.updates, 1);
+});
+test("ambiguous failures, red bases, timeouts and already passing tests publish only the fix", async () => {
+  for (const change of [{ summary: "install failed" }, { base: "failure" }, { before: null }, { before: "success" }]) {
+    pull = null;
+    const { id, d, state, read } = await proofDraft();
+    Object.assign(state, change);
+    await Run.updateOne({ _id: id }, { $set: { publishedAt: new Date(0) } });
+    await workflow.syncRun(id, d);
+    const saved = await read();
+    assert.equal(saved.evidence.test.status, "unproven", saved.message);
+    assert.equal(state.updates, 0);
+    assert.equal(calls.filter(call => call.path === "/git/trees").at(-1).body.base_tree, tree);
+    assert.deepEqual(calls.filter(call => call.path === "/git/commits").at(-1).body.parents, [sha]);
+    assert.match(calls.filter(call => call.path === "/pulls").at(-1).body.body, /Unproven/);
+  }
+});
+
+test("repairs retain the proving test tree and reject edits to the test", async () => {
+  const { id, d, state, read } = await proofDraft();
+  await workflow.syncRun(id, d);
+  state.after = "failure";
+  await workflow.syncRun(id, d);
+  answers = repairAnswers();
+  await workflow.processRepair(id, d);
+  const saved = await read();
+  assert.equal(saved.repairs[0].status, "pushed", saved.message);
+  assert.equal(calls.filter(call => call.path === "/git/trees").at(-1).body.base_tree, saved.proof.tree);
+  await workflow.syncRun(id, d);
+  answers = [{ edits: [{ path: saved.evidence.test.path, before: "expect", after: "skip" }] }];
+  await workflow.processRepair(id, d);
+  assert.equal((await read()).repairs[1].status, "stopped");
+  assert.equal(state.updates, 2);
+});
+
+test("a reset after a lost push response cannot authorize another push", async () => {
+  const { id, d, state, refs, branch, read } = await proofDraft();
+  state.timeout = true;
+  await workflow.syncRun(id, d);
+  refs.set(branch, headSha);
+  await workflow.recoverRun(id, d);
+  assert.ok((await read()).takeoverReason);
+  assert.equal(state.updates, 1);
+  assert.equal(pull, null);
+});
+
+test("a missing test setup gives a plain reason and old runs still have a complete response", async () => {
+  const run = await publish();
+  assert.equal(run.evidence.test.status, "unproven");
+  assert.match(calls.find(call => call.path === "/pulls").body.body, /No supported test location/);
+  await Run.updateOne({ _id: run._id }, { $unset: { evidence: 1 } });
+  const { data } = await api(`/pr/${project._id}/runs/${run._id}`);
+  assert.deepEqual(data.evidence, { reports: [], test: { status: "none", path: "", reason: "", beforeUrl: "", afterUrl: "" }, verdicts: { yes: 0, no: 0, waiting: 0 } });
+});
+
+test("test paths and budgets stay inside the same boundary as the fix", () => {
+  const { testLocation, checkBudget } = require("../services/pr-proof");
+  const sample = { type: "blob", mode: "100644", size: 100, path: "src/tests/Button.spec.tsx" };
+  const location = testLocation([sample], "123");
+  assert.equal(location.path, "src/tests/regression-123.spec.tsx");
+  assert.equal(testLocation([sample, { path: location.path }], "123"), undefined);
+  for (const path of ["backend/Button.test.tsx", ".github/test.spec.js", "src/Button.jsx", "auth/Button.spec.jsx"])
+    assert.equal(testLocation([{ ...sample, path }], "123"), undefined);
+  const edit = { path: "src/Button.tsx", before: "old", after: "new" };
+  assert.throws(() => checkBudget([edit], 119));
+  assert.throws(() => checkBudget([edit, { ...edit, path: "a" }, { ...edit, path: "b" }], 1));
+  assert.throws(() => checkBudget(Array(12).fill(edit), 1));
+});
+
+test("the owner picks the check that proves a fix from the ones on the default branch", async () => {
+  const path = `/pr/${project.id}`;
+  const editor = new mongoose.Types.ObjectId();
+  await Project.updateOne({ _id: project._id }, { $push: { members: { userId: editor, role: "editor" } } });
+  const put = (requiredCheck, user) => api(path + "/connection/check", { requiredCheck }, user, "PUT");
+  assert.equal((await put("test", String(editor))).status, 404);
+  assert.equal((await put("x".repeat(201))).status, 400);
+  assert.equal((await put("test")).status, 200);
+  assert.equal((await api(path)).data.connection.requiredCheck, "test");
+  assert.equal((await api(path + "/checks", null, String(editor))).status, 404);
+  const listed = await api(path + "/checks");
+  assert.equal(listed.status, 200);
+  assert.ok(Array.isArray(listed.data.checks));
 });

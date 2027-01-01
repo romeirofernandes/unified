@@ -42,7 +42,7 @@ function createRouter(overrides = {}) {
     const isOwner = roleOf(req.project, req.user.id) === "owner";
     const [connection, runs, available] = await Promise.all([d.Connection.findOne(owner(req)).select("+pendingRepository").lean(), d.Run.find(owner(req)).sort({ createdAt: -1 }).limit(30).select("-patch -events -files").lean(), isOwner ? repositories(req) : []]);
     res.json({ configured: d.github.configured(), installUrl: isOwner && d.github.configured() ? `https://github.com/apps/${encodeURIComponent(process.env.GITHUB_APP_SLUG)}/installations/new` : null,
-      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: isOwner && connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
+      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: isOwner && connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, requiredCheck: connection.requiredCheck || "", connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
   }));
   router.post("/:projectId/connect", handler(async (req, res) => {
     await idle(req);
@@ -64,6 +64,25 @@ function createRouter(overrides = {}) {
       return d.Connection.findOneAndUpdate(owner(req), { $set: value }, { new: true, upsert: true, session });
     });
     res.json({ repository: connection.repository });
+  }));
+  // A fix is only proven by a check that already runs on the default branch.
+  router.get("/:projectId/checks", handler(async (req, res) => {
+    const connection = roleOf(req.project, req.user.id) === "owner" && await d.Connection.findOne({ ...owner(req), connectedAt: { $exists: true } }).lean();
+    if (!connection) throw fail("Connect a GitHub repository first.", 404);
+    await consumeLimit(`pr-checks:${req.user.id}`, 20);
+    const { api } = await d.github.repositoryClient(connection);
+    const commit = `/commits/${encodeURIComponent(connection.defaultBranch)}`;
+    const [runs, statuses] = await Promise.all([api(`${commit}/check-runs?per_page=100&filter=latest`).catch(() => null), api(`${commit}/status?per_page=100`).catch(() => null)]);
+    if (!runs && !statuses) throw fail("Could not read the checks on GitHub. Try again.", 502);
+    const names = [...(runs?.check_runs || []).map(check => check.name), ...(statuses?.statuses || []).map(status => status.context)];
+    res.json({ checks: [...new Set(names.filter(name => typeof name === "string" && name && name.length <= 200))].sort() });
+  }));
+  router.put("/:projectId/connection/check", handler(async (req, res) => {
+    const name = req.body?.requiredCheck;
+    if (typeof name !== "string" || name.length > 200) throw fail("Choose a check.", 400);
+    const saved = await d.Connection.updateOne({ ...owner(req), connectedAt: { $exists: true } }, { $set: { requiredCheck: name.trim() } });
+    if (!saved.matchedCount) throw fail("Connect a GitHub repository first.", 404);
+    res.json({ requiredCheck: name.trim() });
   }));
   router.delete("/:projectId/connection", handler(async (req, res) => {
     await idle(req);
@@ -94,7 +113,7 @@ function createRouter(overrides = {}) {
     res.status(202).json({ _id: run._id });
   }));
   router.get("/:projectId/runs/:runId/events", (req, res) => require("../services/pr-live").streamRun(req, res, d.Run));
-  router.get("/:projectId/runs/:runId", handler(async (req, res) => res.json({ repairs: [], ...req.run, notification: await notificationState(req.run, req.project), shippingUpdatesEnabled: !!req.project.shippingUpdatesEnabled })));
+  router.get("/:projectId/runs/:runId", handler(async (req, res) => res.json({ repairs: [], ...req.run, evidence: await require("../services/pr-evidence").runEvidence(req.run, req.project), notification: await notificationState(req.run, req.project), shippingUpdatesEnabled: !!req.project.shippingUpdatesEnabled })));
   router.post("/:projectId/runs/:runId/attempt", handler(async (req, res) => {
     const issue = req.project.workbenchIssues.find(item => String(item._id) === String(req.run.issueId) && !item.deleted && item.status !== "done");
     if (!issue || fingerprint(issue) !== req.run.issue.fingerprint) throw fail("The issue changed. Start a fresh assessment.", 409);

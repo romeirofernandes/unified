@@ -66,6 +66,6 @@ async function selectContext(run, api, ask = groqJson, Blob = RepositoryBlob, tr
   const files = await Promise.all(selected.map(file => sourceFile(run, api, file, Blob, trace)));
   if (files.reduce((total, file) => total + file.size, 0) > 14000) throw fail("The source files exceed the 14 KB AI context budget. Narrow the issue to one small component.");
   await trace(`Loaded ${files.reduce((total, file) => total + file.size, 0)} bytes at commit ${head.sha.slice(0, 12)}. Source hashes are saved for the fix.`);
-  return { baseSha: head.sha, baseTree: head.commit.tree.sha, files };
+  return { testLocation: require("./pr-proof").testLocation(tree.tree, run._id), baseSha: head.sha, baseTree: head.commit.tree.sha, files };
 }
 module.exports = { system, sourceFile, selectContext };
