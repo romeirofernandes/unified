@@ -89,7 +89,17 @@ const projectSchema = new mongoose.Schema({
     ref: "User",
     required: true,
   },
+  members: { type: [new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    role: { type: String, enum: ["editor", "viewer"], required: true },
+    addedAt: { type: Date, default: Date.now },
+  }, { _id: false })], default: [] },
   description: String,
+  // Both are off until the project owner turns them on.
+  capture: {
+    details: { type: Boolean, default: false },
+    screenshot: { type: Boolean, default: false },
+  },
   shippingUpdatesEnabled: { type: Boolean, default: false },
   appearance: {
     type: appearanceSchema,
@@ -132,6 +142,7 @@ const projectSchema = new mongoose.Schema({
 });
 
 projectSchema.index({ userId: 1 });
+projectSchema.index({ "members.userId": 1 });
 projectSchema.index({ slackOAuthStateHash: 1 }, { sparse: true });
 projectSchema.index({ "notifications.slack.enabled": 1, "notifications.slack.nextRunAt": 1 });
 projectSchema.index({ "notifications.email.enabled": 1, "notifications.email.nextRunAt": 1 });
