@@ -1,6 +1,7 @@
 const express = require("express");
 const { createHash } = require("node:crypto");
 const { submitFeedback } = require("../services/project-lifecycle");
+const { reportUrl } = require("../services/reporter-link");
 const router = express.Router();
 router.post("/:projectId", async (req, res) => {
   try {
@@ -8,7 +9,7 @@ router.post("/:projectId", async (req, res) => {
     if (!key) return res.status(401).json({ message: "Provide a project submission key as a Bearer token." });
     if (!/^[a-f0-9]{24}$/i.test(req.params.projectId)) return res.status(404).json({ message: "Project not found" });
     const feedback = await submitFeedback({ _id: req.params.projectId, submissionKeyHash: createHash("sha256").update(key).digest("hex") }, req.body?.formAnswers, req.body?.subscriptionEmail);
-    return res.status(201).json({ id: feedback._id });
+    return res.status(201).json({ id: feedback._id, reportUrl: reportUrl(feedback._id) });
   } catch (error) {
     return res.status(error.status || 500).json({ message: error.status ? error.message : "Could not submit feedback." });
   }

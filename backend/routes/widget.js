@@ -3,6 +3,7 @@ const Project = require("../models/Project");
 const User = require("../models/User");
 const { submitFeedback } = require("../services/project-lifecycle");
 const { consumeLimit } = require("../services/rate-limit");
+const { reportUrl } = require("../services/reporter-link");
 const router = express.Router();
 
 // The widget is public: expose questions and accept feedback, never owner data/actions.
@@ -26,7 +27,7 @@ router.get("/:projectId", async (req, res) => {
 router.post("/:projectId", async (req, res) => {
   try {
     const feedback = await submitFeedback({ _id: req.params.projectId }, req.body?.formAnswers, req.body?.subscriptionEmail);
-    res.status(201).json({ id: feedback._id });
+    res.status(201).json({ id: feedback._id, reportUrl: reportUrl(feedback._id) });
   } catch (error) { res.status(error.status || 500).json({ message: error.status ? error.message : "Could not submit feedback." }); }
 });
 module.exports = router;
