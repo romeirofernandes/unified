@@ -1,6 +1,7 @@
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import FormSection from "@/components/project/FormSection";
+import PublicSection from "@/components/project/PublicSection";
 import SetupSection from "@/components/project/SetupSection";
 import TeamSection from "@/components/project/TeamSection";
 import { LoadError } from "@/components/shared/PageState";
@@ -8,7 +9,7 @@ import { useApiResource } from "@/hooks/use-api-resource";
 import { useAuth } from "@/hooks/use-auth";
 import Feedbacks from "./Feedbacks";
 
-const sections = { feedbacks: "Responses", form: "Form", setup: "Setup", team: "Team" };
+const sections = { feedbacks: "Responses", form: "Form", public: "Public page", setup: "Setup", team: "Team" };
 
 export default function Project() {
   const { projectId, section } = useParams();
@@ -25,6 +26,7 @@ export default function Project() {
       : error && !project ? <LoadError onRetry={reload}>{error}</LoadError>
         : !project ? <div role="status" aria-label="Loading project" className="loading-hold"><div className="shimmer-block h-96 rounded-xl" /></div>
           : section === "form" ? <FormSection {...shared} onSaved={setData} />
+            : section === "public" ? <PublicSection key={projectId} {...shared} />
             : section === "setup" ? <SetupSection key={projectId} {...shared} />
               : <TeamSection key={projectId} {...shared} email={user?.email} />}
   </>;

@@ -1,4 +1,4 @@
-const { randomBytes, createHash } = require("node:crypto");
+const { createHash } = require("node:crypto");
 const { Page, Entry, Item, Vote } = require("../models/PublicPage");
 const { publicText, reportsFor } = require("./pr-evidence");
 const { redact } = require("./feedback-item");
@@ -9,7 +9,7 @@ function validSlug(value) {
 }
 function defaults(project) {
   const prefix = redact(project.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 41).replace(/^-|-$/g, "");
-  return { enabled: false, slug: (prefix || "project") + "-" + randomBytes(3).toString("hex"), tagline: "", changelog: true, board: true };
+  return { enabled: false, slug: (prefix || "project") + "-" + createHash("sha256").update("page:" + project._id).digest("hex").slice(0, 6), tagline: "", changelog: true, board: true };
 }
 const settingsFor = (project, session) => Page.findById(project._id).select("-_id -__v").session(session).lean()
   .then(page => page || defaults(project));

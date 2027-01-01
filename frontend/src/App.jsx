@@ -12,6 +12,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Project = lazy(() => import("./pages/Project"));
 const Answers = lazy(() => import("./pages/Answers"));
 const Report = lazy(() => import("./pages/Report"));
+const PublicPage = lazy(() => import("./pages/PublicPage"));
 const Invite = lazy(() => import("./pages/Invite"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const Workbench = lazy(() => import("./pages/Workbench"));
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/r/:token" element={<Report />} />
+          <Route path="/p/:slug" element={<PublicPage />} />
           <Route path="/invite/:token" element={<Invite />} />
           <Route element={<WorkspaceLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
