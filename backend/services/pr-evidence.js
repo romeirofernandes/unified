@@ -28,6 +28,12 @@ function linked(run, project) {
   const issue = project.workbenchIssues?.find(item => String(item._id) === String(run.issueId) && !item.deleted);
   return { projectId: run.projectId, $or: [{ issueIds: run.issueId }, { _id: { $in: issue?.responseIds || [] } }] };
 }
+async function pinsFor(run, project) {
+  const rows = await Feedback.find({ ...linked(run, project), "pins.0": { $exists: true } })
+    .sort({ timestamp: -1 }).limit(5).select("pins").lean();
+  return rows.flatMap(row => Array.isArray(row.pins) ? row.pins : []).filter(Boolean).slice(0, 10)
+    .map(pin => ({ component: modelText(pin.component, 120), text: modelText(pin.text, 80), selector: modelText(pin.selector, 150) }));
+}
 async function reportsFor(run, project) {
   const fields = project.fields.filter(field => ["text", "textarea"].includes(field.type)
     && !/name|contact|email|phone|address|user|company|url|website/i.test(field.label));
@@ -50,4 +56,4 @@ async function runEvidence(run, project) {
   const test = { status: "none", path: "", reason: "", beforeUrl: "", afterUrl: "", ...run.evidence?.test };
   return { reports: run.evidence?.reports ?? await reportsFor(run, project), test, verdicts };
 }
-module.exports = { publicText, modelText, reportsFor, runEvidence };
+module.exports = { publicText, modelText, pinsFor, reportsFor, runEvidence };

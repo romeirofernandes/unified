@@ -1,5 +1,5 @@
 const { createHash } = require("node:crypto");
-const limits = { files: 8, fileBytes: 48 * 1024, contextBytes: 160 * 1024, changedFiles: 3, changedLines: 120, edits: 12, treeFiles: 3000 };
+const limits = { files: 16, fileBytes: 512 * 1024, contextBytes: 4 * 1024 * 1024, changedFiles: 3, changedLines: 120, edits: 12, treeFiles: 25000 };
 const fail = (message, status = 422) => Object.assign(new Error(message), { status });
 function repositoryName(value) {
   if (typeof value !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}$/.test(value) || /\/\.{1,2}$/.test(value)) throw fail("Enter a repository as owner/repository.", 400);
@@ -7,7 +7,7 @@ function repositoryName(value) {
 }
 function safePath(path) {
   const words = typeof path === "string" ? path.replace(/([a-z0-9])([A-Z])/g, "$1/$2") : "";
-  return typeof path === "string" && path.length <= 240 && !path.startsWith("/") && !path.split("/").some(part => !part || part === "." || part === ".." || part.startsWith(".")) && !/[\\\x00-\x1f]/.test(path)
+  return typeof path === "string" && path.length <= 240 && /^[\w./-]+$/.test(path) && !sensitive(path) && !path.startsWith("/") && !path.split("/").some(part => !part || part === "." || part === ".." || part.startsWith(".")) && !/[\\\x00-\x1f]/.test(path)
     && !/(^|[\/_.-])(auth(?:entication|orization)?|login|signup|sign[-_]?in|session|tokens?|secrets?|credentials?|password|permissions?|payments?|billing|checkout|stripe|razorpay|middleware|server|backend|api|migrations?|database|schema|config|lock|vendor|dist|build|node_modules)([\/_.-]|$)/i.test(words)
     && /\.(jsx?|tsx?|css|md|mdx)$/.test(path);
 }

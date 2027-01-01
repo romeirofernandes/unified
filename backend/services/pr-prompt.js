@@ -1,0 +1,67 @@
+const { words, hints } = require("./pr-ranking");
+const { fail } = require("./pr-policy");
+const { modelText } = require("./pr-evidence");
+const schemas = require("./pr-ai-schemas");
+
+function excerpt(file, query, limit) {
+  if (!file.content || file.content.length <= limit) return file;
+  const lines = file.content.split("\n");
+  const ranked = [];
+  const imports = [];
+  for (const [index, line] of lines.entries()) {
+    if (/^\s*import\b/.test(line) && imports.length < 6) imports.push(index);
+    if (line.length > limit) continue;
+    let score = 0;
+    for (const word of words(line)) {
+      if (query.terms.has(word)) score++;
+      if (query.title.has(word)) score += 3;
+      if (query.components.includes(word)) score += 12;
+    }
+    if (score && /\b(function|class|const|export)\b/.test(line)) score += 5;
+    if (score) ranked.push({ index, score });
+  }
+  const selected = new Set();
+  function add(index) {
+    if (lines[index] == null || selected.has(index) || lines[index].length + 1 > limit) return;
+    limit -= lines[index].length + 1;
+    selected.add(index);
+  }
+  const centers = ranked.sort((a, b) => b.score - a.score).slice(0, 3).map(item => item.index);
+  if (!centers.length) centers.push(0);
+  add(centers[0]);
+  imports.forEach(add);
+  for (let distance = 0; distance < 100 && limit > 0; distance++)
+    for (const index of centers) { add(index + distance); add(index - distance); }
+  const excerpts = [];
+  for (const index of [...selected].sort((a, b) => a - b)) {
+    const last = excerpts.at(-1);
+    if (last && last.endLine === index) { last.endLine++; last.content += "\n" + lines[index]; }
+    else excerpts.push({ startLine: index + 1, endLine: index + 1, content: lines[index] });
+  }
+  return { path: file.path, excerpts };
+}
+
+function fitRequest(options, model, pins) {
+  const input = JSON.parse(options.messages[1].content);
+  input.issue = { title: modelText(input.issue.title, 2000), description: modelText(input.issue.description, 4000) };
+  input.acceptance = modelText(input.acceptance, 4000);
+  if (pins?.length) input.pins = pins;
+  const budget = model === "qwen/qwen3.8-27b" ? 36000 - options.maxTokens * 3 : 22000;
+  const fits = () => {
+    options.messages[1].content = JSON.stringify(input);
+    return Buffer.byteLength(JSON.stringify(options.messages)) <= budget;
+  };
+  if (fits()) return;
+  if (options.schema === schemas.selection) {
+    while (input.files.length > 1) { input.files.pop(); if (fits()) return; }
+  } else if (input.files?.length) {
+    const files = input.files;
+    const query = hints({ ...input, issue: { ...input.issue, title: [input.issue.title, input.step?.title, input.untrustedDiagnostics].join(" ") } });
+    for (let size = Math.floor(budget / files.length); size >= 100; size = Math.floor(size * 0.65)) {
+      input.files = files.map(file => excerpt(file, query, size));
+      if (fits() && input.files.every(file => file.excerpts?.length !== 0)) return;
+    }
+  }
+  throw fail("The source or patch cannot fit a safe review. Split the issue or name a smaller component.");
+}
+module.exports = { fitRequest, excerpt };
