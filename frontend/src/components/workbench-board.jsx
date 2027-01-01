@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownTrigger, DropdownContent, DropdownSeparator } from "@/components/ui/dropdown";
 import { MenuItem } from "@/components/ui/menu-item";
 import { menuIcon } from "@/components/shared/menu-icon";
+import { raisedCardSurface } from "@/components/ui/cardStyles";
 import IconButton from "@/components/shared/IconButton";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 
@@ -42,8 +43,8 @@ function CardMenu({ issue, pending, onDelete, onMove }) {
 function CardView({ issue, pending, readOnly, onEdit, onDelete, onMove, handle, overlay = false }) {
   const responses = issue.responseIds?.length || 0;
   const done = issue.status === "done";
-  return <article className="group/card relative rounded-xl bg-card shadow-(--shadow-control)">
-    <button type="button" {...handle} disabled={pending} onClick={onEdit} className={`block w-full touch-manipulation rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${readOnly ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}>
+  return <article className="group/card relative rounded-lg border border-border bg-background transition-colors hover:border-foreground/25">
+    <button type="button" {...handle} disabled={pending} onClick={onEdit} className={`block w-full touch-manipulation rounded-lg p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${readOnly ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}>
       <h3 className={`flex items-start gap-2.5 text-sm font-medium leading-5 ${readOnly ? "" : "pe-7"} ${done ? "text-muted-foreground" : ""}`}><span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${done ? "opacity-50" : ""}`} style={{ background: issueColor(issue._id) }} /><span className="min-w-0 break-words">{issue.title}</span></h3>
       {issue.description && <p className="mt-1.5 line-clamp-2 break-words ps-[18px] text-[13px] leading-5 text-muted-foreground">{issue.description}</p>}
       {(responses > 0 || issue.sourceKey) && <p className="mt-3 flex items-center gap-1.5 ps-[18px] text-xs tabular-nums text-muted-foreground"><HugeiconsIcon icon={Message01Icon} size={14} aria-hidden="true" />{responses ? `${responses} ${responses === 1 ? "response" : "responses"}` : "From feedback"}</p>}
@@ -59,8 +60,10 @@ function DraggableCard({ issue, pending, readOnly, onEdit, onDelete, onMove, can
 }
 function Stage({ column, children, count, pending, readOnly, onCreate, onDelete }) {
   const { setNodeRef } = useDroppable({ id: column.id });
-  return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="group/stage flex h-full min-h-0 w-[82vw] shrink-0 flex-col border-border px-2 not-first:border-s sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
-    <header className="flex h-9 shrink-0 items-center gap-2 px-2">
+  return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="group/stage h-full min-h-0 w-[82vw] shrink-0 sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
+    {/* The card fits its issues, while the whole column still accepts a drop. */}
+    <div className={`flex max-h-full flex-col ${raisedCardSurface}`}>
+    <header className="flex h-12 shrink-0 items-center gap-2 pe-2 ps-4">
       <HugeiconsIcon icon={column.icon} size={16} strokeWidth={2} aria-hidden="true" className={column.color} />
       <h2 className="text-sm font-medium">{column.label}</h2><span className="text-sm tabular-nums text-muted-foreground">{count}</span>
       {!readOnly && <div className="ms-auto flex items-center">
@@ -68,7 +71,8 @@ function Stage({ column, children, count, pending, readOnly, onCreate, onDelete 
         <IconButton icon={Add01Icon} label={`New issue in ${column.label}`} tooltip="New issue" disabled={pending} onClick={onCreate} />
       </div>}
     </header>
-    <Motion.div layoutScroll className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-2 pb-3 pt-2">{children}</Motion.div>
+    <Motion.div layoutScroll className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-2 pb-2">{children}</Motion.div>
+    </div>
   </section>;
 }
 export default function WorkbenchBoard({ issues, pending, readOnly = false, onCreate, onEdit, onDelete, onDeleteColumn, onMove }) {
@@ -102,7 +106,7 @@ export default function WorkbenchBoard({ issues, pending, readOnly = false, onCr
     }
     finish();
   }} accessibility={{ screenReaderInstructions: { draggable: "Drag an issue to move it. Use its actions menu to move it with a keyboard." } }}>
-    <div className="-mx-4 flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden pb-1" aria-label="Issue board">
+    <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto overflow-y-hidden pb-1" aria-label="Issue board">
       {columns.map(column => {
         const all = ordered.filter(issue => issue.status === column.id);
         const cards = all.filter(issue => issue._id !== activeId);
@@ -111,10 +115,10 @@ export default function WorkbenchBoard({ issues, pending, readOnly = false, onCr
         let slotIndex = beforeId ? cards.findIndex(issue => issue._id === beforeId) : cards.length;
         if (slotIndex < 0) slotIndex = cards.length;
         const nodes = cards.map(issue => <DraggableCard key={issue._id} issue={issue} pending={pending} readOnly={readOnly} onEdit={onEdit} onDelete={onDelete} onMove={onMove} canOpen={() => Date.now() - endedAt.current > 250} reduced={reduced} />);
-        if (slot) nodes.splice(slotIndex, 0, <Motion.div key="insertion-slot" layout="position" aria-hidden="true" transition={{ layout: reduced ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0 } }} className="rounded-xl border border-dashed border-border bg-(--panel)"><div className="invisible"><CardView issue={active} overlay /></div></Motion.div>);
-        return <Stage key={column.id} column={column} count={all.length} pending={pending} readOnly={readOnly} onCreate={() => onCreate(column.id)} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <p className="px-1 py-2 text-[13px] text-muted-foreground">{column.empty}</p>}</Stage>;
+        if (slot) nodes.splice(slotIndex, 0, <Motion.div key="insertion-slot" layout="position" aria-hidden="true" transition={{ layout: reduced ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0 } }} className="rounded-lg border border-dashed border-foreground/20"><div className="invisible"><CardView issue={active} overlay /></div></Motion.div>);
+        return <Stage key={column.id} column={column} count={all.length} pending={pending} readOnly={readOnly} onCreate={() => onCreate(column.id)} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <p className="px-2 pb-3 pt-1 text-[13px] text-muted-foreground">{column.empty}</p>}</Stage>;
       })}
     </div>
-    {typeof document !== "undefined" && createPortal(<DragOverlay dropAnimation={null} zIndex={80} className="pointer-events-none">{active && <Motion.div initial={{ rotate: 0, boxShadow: "0 2px 4px rgb(0 0 0 / 0.04)" }} animate={{ rotate: reduced ? 0 : -4, boxShadow: "0 0 0 1px rgb(210 68 12 / 0.4), 0 0 0 4px rgb(210 68 12 / 0.16), 0 6px 16px rgb(0 0 0 / 0.12)" }} transition={{ duration: reduced ? 0 : 0.2, ease: [0.215, 0.61, 0.355, 1] }} className="rounded-xl"><CardView issue={active} overlay /></Motion.div>}</DragOverlay>, document.body)}
+    {typeof document !== "undefined" && createPortal(<DragOverlay dropAnimation={null} zIndex={80} className="pointer-events-none">{active && <Motion.div initial={{ rotate: 0, boxShadow: "0 2px 4px rgb(0 0 0 / 0.04)" }} animate={{ rotate: reduced ? 0 : -4, boxShadow: "0 0 0 1px rgb(210 68 12 / 0.4), 0 0 0 4px rgb(210 68 12 / 0.16), 0 6px 16px rgb(0 0 0 / 0.12)" }} transition={{ duration: reduced ? 0 : 0.2, ease: [0.215, 0.61, 0.355, 1] }} className="rounded-lg"><CardView issue={active} overlay /></Motion.div>}</DragOverlay>, document.body)}
   </DndContext>;
 }
