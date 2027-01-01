@@ -41,8 +41,8 @@ export default function ScreenshotField({ screenshot, disabled }) {
     </div> : <button type="button" className="uf-button uf-button-secondary uf-button-wide" data-screenshot-focus="" disabled={disabled || working} onClick={canCapture ? screenshot.take : pick}>
       {working ? <><span className="uf-spinner" aria-hidden="true" />{canCapture ? "Waiting for your browser" : "Opening the picture"}</> : <><HugeiconsIcon icon={canCapture ? Camera01Icon : ImageAdd01Icon} size={17} aria-hidden="true" />Add a screenshot</>}
     </button>}
-    {error && <p role="alert" className="uf-error">{error}</p>}
+    {error && !screenshot.busy && <p role="alert" className="uf-error">{error}</p>}
     {error && canCapture && !result && <button type="button" className="uf-text-button uf-pick" disabled={disabled || working} onClick={pick}>Choose a picture instead</button>}
-    {screenshot.picture && screenshot.busy && <ScreenshotEditor picture={screenshot.picture} covers={screenshot.covers} saving={status === "working"} onCancel={screenshot.cancel} onDone={screenshot.attach} />}
+    {screenshot.picture && screenshot.busy && <ScreenshotEditor picture={screenshot.picture} covers={screenshot.covers} saving={status === "working"} error={error} onCancel={screenshot.cancel} onDone={screenshot.attach} />}
   </div>;
 }

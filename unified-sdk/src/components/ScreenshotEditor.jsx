@@ -7,7 +7,7 @@ const percent = value => `${value * 100}%`;
 const box = cover => ({ left: percent(cover.x), top: percent(cover.y), width: percent(cover.width), height: percent(cover.height), background: coverColor });
 const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export default function ScreenshotEditor({ picture, covers: saved, saving, onCancel, onDone }) {
+export default function ScreenshotEditor({ picture, covers: saved, saving, error, onCancel, onDone }) {
   const dialog = useRef(null), canvas = useRef(null), stage = useRef(null), title = useRef(null), start = useRef(null), nextId = useRef(0), add = useRef(null);
   const [covers, setCovers] = useState(() => saved.map(cover => ({ ...cover, id: nextId.current++ })));
   const [draft, setDraft] = useState(null);
@@ -93,6 +93,7 @@ export default function ScreenshotEditor({ picture, covers: saved, saving, onCan
     </div>
     <p id={`${id}-keys`} hidden>Arrow keys move this cover. Shift and arrow keys resize it. Delete removes it.</p>
     <p role="status" className="uf-sr-only">{notice}</p>
+    {error && <p role="alert" className="uf-error">{error}</p>}
     <footer className="uf-editor-footer">
       <button ref={add} type="button" className="uf-button uf-button-secondary" disabled={saving} onClick={() => focusCover(addCover({ x: 0.35, y: 0.4, width: 0.3, height: 0.2 }))}><HugeiconsIcon icon={PlusSignIcon} size={16} aria-hidden="true" />Add cover</button>
       <button type="button" className="uf-button uf-button-plain" disabled={saving || !covers.length} onClick={() => { setCovers([]); setNotice("Covers cleared"); focusCover(); }}>Clear covers</button>

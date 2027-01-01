@@ -93,7 +93,7 @@ function App() {
 
 ## page details, screenshots and report links
 
-both of these are off until you turn them on for the project, and the person sending feedback sees exactly what goes out before it does.
+both of these are off until you turn them on for the project, and the person sending feedback can open View to check every detail, or untick it. it's read once when the form opens, so nothing gets added after they've looked.
 
 ```jsx
 <UnifiedFeedback

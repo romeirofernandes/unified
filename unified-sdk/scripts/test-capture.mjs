@@ -105,7 +105,7 @@ for (const theme of ["light", "dark"]) {
       window.dispatchEvent(new ErrorEvent("error", { message: "Export failed for ada@example.com at https://api.example.com/export?token=abc" }));
     });
     await start();
-    const include = page.getByRole("checkbox", { name: "Includes page and browser details" });
+    const include = page.getByRole("checkbox", { name: "Includes page, browser and error details" });
     await expect(include).toBeChecked();
     await button("View the details").click();
     await expect(page.locator(".uf-details")).toContainText("Export failed for [email] at https://api.example.com/export");
@@ -230,7 +230,7 @@ scenarios["left out"] = async () => {
     // Left out means left out, and a removed screenshot is gone.
     const { page, sent, button, start, close } = await open({ args: thisTab });
     await start();
-    await page.getByRole("checkbox", { name: "Includes page and browser details" }).press("Space");
+    await page.getByRole("checkbox", { name: "Includes page, browser and error details" }).press("Space");
     await button("Add a screenshot").click();
     await button("Use screenshot").click({ timeout: 15000 });
     await button("Remove the screenshot").click();
@@ -238,6 +238,28 @@ scenarios["left out"] = async () => {
     await button("Send feedback").click();
     await expect(page.getByText("Thank you!")).toBeVisible();
     assert.deepEqual(Object.keys(sent[0]), ["formAnswers"]);
+    await close();
+  };
+scenarios["failed cover"] = async () => {
+    // Covers that could not be saved must never leave the older, less covered picture ready to send.
+    const { page, sent, button, start, close } = await open({ args: thisTab });
+    await start();
+    await button("Add a screenshot").click();
+    await button("Use screenshot").click({ timeout: 15000 });
+    await button("Check or cover the screenshot").click();
+    await button("Add cover").click();
+    await page.evaluate(() => { window.encode = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (done) { done(null); }; });
+    await button("Use screenshot").click();
+    await expect(page.getByRole("dialog", { name: "Check your screenshot" }).getByRole("alert")).toBeVisible();
+    await expect(button("Remove cover 1")).toBeVisible();
+    // Errors after the form opened stay out of what was already shown.
+    await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = window.encode; window.dispatchEvent(new ErrorEvent("error", { message: "Too late" })); });
+    await button("Use screenshot").click();
+    await button("Send feedback").click();
+    await expect(page.getByText("Thank you!")).toBeVisible();
+    const picture = await readPicture(page, sent[0].screenshot, [[0.5, 0.5]]);
+    assert.ok(isCover(picture.colors[0]), "The new cover is in the picture");
+    assert.equal(sent[0].context.errors, undefined);
     await close();
   };
 scenarios["older backend"] = async () => {

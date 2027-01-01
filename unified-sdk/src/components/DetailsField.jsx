@@ -11,7 +11,7 @@ export default function DetailsField({ details, included, onIncludedChange, disa
   const listId = useId();
   return <div className="uf-extra">
     <div className="uf-details-row">
-      <Checkbox formTheme checked={included} onCheckedChange={onIncludedChange} disabled={disabled} label="Includes page and browser details" />
+      <Checkbox formTheme checked={included} onCheckedChange={onIncludedChange} disabled={disabled} label="Includes page, browser and error details" />
       <button type="button" className="uf-text-button" aria-expanded={shown} aria-controls={listId} aria-label={shown ? "Hide the details" : "View the details"} onClick={() => setShown(value => !value)}>{shown ? "Hide" : "View"}</button>
     </div>
     <div id={listId}>

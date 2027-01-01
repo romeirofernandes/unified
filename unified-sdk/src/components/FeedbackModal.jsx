@@ -70,7 +70,7 @@ const FeedbackModal = memo(function FeedbackModal({ isOpen, onClose, formData, t
       {currentStep === total - 1 && details?.details && <DetailsField details={details.details} included={details.included} onIncludedChange={details.setIncluded} disabled={pending} />}
       {(error || fieldError) && <p role="alert" className="uf-error">{fieldError || error}</p>}
       <footer className="uf-form-footer">
-        <button type="button" className="uf-button uf-button-back" disabled={pending} style={{ visibility: currentStep === 0 ? "hidden" : undefined }} onClick={() => { setFieldError(""); setCurrentStep(value => Math.max(0, value - 1)); }}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />Back</button>
+        <button type="button" className="uf-button uf-button-back" disabled={pending || screenshot?.busy} style={{ visibility: currentStep === 0 ? "hidden" : undefined }} onClick={() => { setFieldError(""); setCurrentStep(value => Math.max(0, value - 1)); }}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />Back</button>
         <button type="submit" disabled={pending || screenshot?.busy} className="uf-button uf-button-primary">
           {pending ? <><span className="uf-spinner" aria-hidden="true" />Sending…</> : <>{currentStep === total - 1 ? "Send feedback" : "Continue"}<HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" /></>}
         </button>

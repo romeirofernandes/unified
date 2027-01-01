@@ -26,7 +26,7 @@ export function useScreenshot(enabled, privateSelector) {
   const controller = useRef(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const run = useCallback(async (work) => {
+  const run = useCallback(async (work, after = "idle") => {
     if (controller.current) return;
     const current = new AbortController();
     controller.current = current;
@@ -37,7 +37,7 @@ export function useScreenshot(enabled, privateSelector) {
       await work(engine, current.signal);
     } catch (problem) {
       if (current.signal.aborted) return;
-      setStatus("idle");
+      setStatus(after);
       setError(problem.code === "cancelled" ? "" : messages[problem.code] || messages.failed);
     } finally {
       if (controller.current === current) controller.current = null;
@@ -55,15 +55,17 @@ export function useScreenshot(enabled, privateSelector) {
     busy: status === "working" || status === "editing",
     take: () => run(async (engine, signal) => open(await engine.capturePage({ privateSelector, coverColor, signal }), "page", signal)),
     choose: file => run(async (engine, signal) => open(await engine.readPicture(file), "file", signal)),
-    edit: () => setStatus("editing"),
+    edit: () => { setError(""); setStatus("editing"); },
     attach: next => run(async (engine, signal) => {
       const finished = await engine.finishPicture(picture.canvas, next, coverColor);
       if (signal.aborted) return;
       setCovers(next);
       setResult(finished);
       setStatus("ready");
-    }),
+      // If this fails the editor stays open, so an older picture with fewer covers is never sent by mistake.
+    }, "editing"),
     cancel: () => {
+      setError("");
       if (!result) setPicture(null);
       setStatus(result ? "ready" : "idle");
     },
