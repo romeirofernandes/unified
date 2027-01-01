@@ -14,6 +14,7 @@ const { planFor, replay, loadFiles } = require("./pr-plan");
 const { fitRequest } = require("./pr-prompt");
 const proof = require("./pr-proof");
 const schemas = require("./pr-ai-schemas");
+const finalStep = "Address the final review";
 const working = ["assessing", "generating", "publishing"];
 const watched = ["awaiting_checks", "checks_passed", "ready_for_review", "needs_attention"];
 function deps(overrides) { return { Project, Connection, Run, Blob, github, ask: groqJson, selectContext, sourceFile, ...overrides }; }
@@ -59,6 +60,45 @@ async function findPull(api, run) {
   const pulls = await api(`/pulls?state=all&head=${encodeURIComponent(`${owner}:${run.branch}`)}&base=${encodeURIComponent(run.baseBranch)}&per_page=10`);
   return pulls.find(pull => pull.head?.ref === run.branch && pull.base?.ref === run.baseBranch);
 }
+const assessTask = [
+  "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}],missing:string[]}.",
+  "Use one step for small fixes. Otherwise plan 2 to 6 ordered steps, each leaving the app working. A change that spans several components, hooks or helpers is suitable when its steps are clear, so never reject an issue only for its size.",
+  "Each step reads and changes at most 6 files combined, changes 1 to 3 files, up to 12 edits and 200 changed lines. At most 12 changed files and 60 edits total. Use provided paths or create a new component, hook, helper, CSS or docs file beside them.",
+  "If you need to read or change an existing file that is listed in otherPaths, return its path in missing and you will be asked again with its source. Otherwise return missing as an empty array.",
+  "Reject vague requests, security-sensitive changes, or behavior with no clear way for a reviewer to verify it. Do not count confidence as evidence.",
+].join(" ");
+const savedFiles = files => files.map(({ path, sha, size }) => ({ path, sha, size }));
+// One more look when files are missing, and one when the plan breaks a rule. Then it is a real no.
+async function assess(run, d, api, context, trace, filter) {
+  let problem, looked = false, corrected = false;
+  for (;;) {
+    const others = looked ? [] : (context.candidates || []).filter(file => !context.files.some(item => item.path === file.path));
+    const value = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
+      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, problem,
+    }) }], maxTokens: 1800, schema: schemas.assessment });
+    const wanted = others.filter(file => value?.missing?.includes(file.path)).slice(0, Math.min(6, limits.files - context.files.length));
+    if (wanted.length) {
+      looked = true;
+      let bytes = context.files.reduce((sum, file) => sum + (file.size || 0), 0);
+      for (const file of wanted) {
+        if ((bytes += file.size) > limits.contextBytes) break;
+        try { context.files.push(await d.sourceFile(run, api, file, d.Blob, trace)); }
+        catch (error) { if (error.status !== 422) throw error; }
+      }
+      await d.Run.updateOne(filter, { $set: { files: savedFiles(context.files) } });
+      await trace(`The model asked for ${wanted.length} more file${wanted.length === 1 ? "" : "s"}. Assessing again with them.`);
+      problem = "The files you asked for are now included where they could be read. Finish the assessment.";
+      continue;
+    }
+    try { return planFor(value, context); }
+    catch (error) {
+      if (corrected || error.status !== 422) throw error;
+      corrected = true;
+      problem = `Your last plan was rejected. ${error.detail || error.message}`;
+      await trace("The plan broke a limit. Asking for a corrected one.");
+    }
+  }
+}
 async function assessRun(run, d, filter) {
   const { api, search } = await d.github.repositoryClient(run);
   run.pins = await pinsFor(run, await liveProject(run, d));
@@ -66,10 +106,9 @@ async function assessRun(run, d, filter) {
   const trace = (message, detail) => event(d, filter, "assessing", message, {}, "scope", detail);
   await trace("GitHub access verified. Selecting repository context.");
   const context = await d.selectContext(run, api, d.ask, d.Blob, trace, search);
-  await d.Run.updateOne(filter, { $set: { baseSha: context.baseSha, baseTree: context.baseTree, files: context.files.map(({ path, sha, size }) => ({ path, sha, size })) } });
+  await d.Run.updateOne(filter, { $set: { baseSha: context.baseSha, baseTree: context.baseTree, files: savedFiles(context.files) } });
   await trace("Repository context saved. Asking the model to assess scope.");
-  const value = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ task: "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}]}. Use one step for small fixes. Otherwise plan 2 to 6 ordered steps. Each reads and changes at most 6 files combined, changes 1 to 3 files, up to 12 edits and 120 changed lines. At most 12 changed files and 60 edits total. Use provided paths or create a new component, CSS or docs file beside them. Reject vague requests, changes requiring other existing files, security-sensitive changes, or behavior with no clear way for a reviewer to verify it. Do not count confidence as evidence.", issue: run.issue, acceptance: run.acceptance, files: context.files }) }], maxTokens: 1800, schema: schemas.assessment });
-  const plan = planFor(value, context);
+  const plan = await assess(run, d, api, context, trace, filter);
   const { assessment } = plan;
   await liveProject(run, d);
   const snapshot = { ...plan, requiredCheck: connection.requiredCheck || run.requiredCheck || "", testLocation: context.testLocation || null, baseSha: context.baseSha, baseTree: context.baseTree };
@@ -86,12 +125,16 @@ async function assessRun(run, d, filter) {
     await d.Project.updateOne({ _id: project._id, userId: run.userId, "workbenchIssues._id": issue._id }, { $set: { "workbenchIssues.$.status": "in_progress" } }, { session });
   });
 }
+function rejected(message, review) {
+  const reason = typeof review.reason === "string" ? modelText(review.reason, 400) : "";
+  return Object.assign(fail([message, reason].filter(Boolean).join(" ")), { rejected: true });
+}
 async function reviewPatch(run, d, files, edits, step, earlier) {
   const task = "Apply the proposed replacements in order and review the combined patch against the original files and acceptance criteria. For an individual step review its contribution only. Reject incorrect changes, new sensitive behavior, missing context, out-of-scope changes, and weakened validation. This is a preflight review, not proof that tests passed. Return {approved:boolean,reason:string}.";
   const review = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
     task, issue: run.issue, acceptance: run.acceptance, files, edits, step, earlier,
   }) }], maxTokens: 600, schema: schemas.review });
-  if (review.approved !== true || typeof review.reason !== "string" || review.reason.length > 2000) throw fail("The proposed patch did not pass the scope review. A human should investigate this issue.");
+  if (review.approved !== true || typeof review.reason !== "string" || review.reason.length > 2000) throw rejected("The proposed patch did not pass the scope review.", review);
   return { approved: true, reason: modelText(review.reason, 1000) };
 }
 
@@ -113,11 +156,11 @@ async function reviewCombined(run, d, files, patch, earlier) {
   const review = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
     task, issue: run.issue, acceptance: run.acceptance, reports, earlier,
   }) }], maxTokens: 600, schema: schemas.review });
-  if (review.approved !== true || typeof review.reason !== "string" || review.reason.length > 2000) throw fail("The combined fix did not pass review. Split the issue and reassess.");
+  if (review.approved !== true || typeof review.reason !== "string" || review.reason.length > 2000) throw rejected("The combined fix did not pass review.", review);
   return { approved: true, reason: modelText(review.reason, 1000) };
 }
 
-async function proposePatch(run, d, originals, trace, diagnostics, step, earlier) {
+async function tryPatch(run, d, originals, trace, diagnostics, step, earlier, problem, rejectedEdits) {
   const budget = run.size === "large" ? large : limits;
   const previous = diagnostics ? run.patch : [];
   if (diagnostics && !previous.length) throw fail("The original patch is unavailable. Review the draft on GitHub.");
@@ -130,23 +173,53 @@ async function proposePatch(run, d, originals, trace, diagnostics, step, earlier
     "Preserve surrounding conventions, existing imports and component props. Check every changed identifier is defined.",
     "Return {edits:[{path,before,after}]}. Each before must be an exact unique substring of a provided file. Use short replacements with enough context to match uniquely.",
     "Only for a file marked newFile use an empty before and supply its full content. Never change tests, widen scope, add network calls, change security behavior or rewrite whole existing files.",
-    `At most 3 files, ${Math.min(limits.edits, budget.edits - previous.length)} more replacements, 120 lines counting before plus after in this step. Return {edits:[]} if it cannot be done precisely.`,
-  ].join(" ");
+    `At most 3 files, ${Math.min(limits.edits, budget.edits - previous.length)} more replacements, ${limits.changedLines} lines counting before plus after in this step. Return {edits:[]} if it cannot be done precisely.`,
+    problem && "An earlier attempt was rejected for the reason in problem. Nothing from it was applied. Correct that and return the complete set of edits.",
+  ].filter(Boolean).join(" ");
   const proposal = await d.ask({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-      task, issue: run.issue, acceptance: run.acceptance, assessment: step ? undefined : run.assessment, step, earlier, files, untrustedDiagnostics: diagnostics,
+      task, issue: run.issue, acceptance: run.acceptance, assessment: step ? undefined : run.assessment, step, earlier, files, problem, rejectedEdits, untrustedDiagnostics: diagnostics,
     }) }],
-    maxTokens: 2000, schema: schemas.patch,
+    maxTokens: 2600, schema: schemas.patch,
   });
-  const updated = applyPatch(files, proposal.edits);
-  if (step && (updated.some(file => !step.changes.includes(file.path)) || updated.length !== step.changes.length))
-    throw fail("The edit did not match the planned files. Retry the step or narrow the issue.");
+  let updated;
+  try {
+    updated = applyPatch(files, proposal.edits);
+    if (step) {
+      const extra = updated.find(file => !step.changes.includes(file.path));
+      if (extra) throw fail(`The edit did not match the planned files. ${extra.path} is not part of this step.`);
+      const skipped = files.find(file => file.newFile && !file.content && step.changes.includes(file.path) && !updated.some(item => item.path === file.path));
+      if (skipped) throw fail(`The edit did not match the planned files. ${skipped.path} still has to be created.`);
+    }
+  } catch (error) {
+    // No edits for a failed check means the model found nothing safe to repair.
+    throw Object.assign(error, { rejected: !(diagnostics && !proposal.edits?.length), edits: proposal.edits });
+  }
   const patch = [...previous, ...proposal.edits];
   if (run.proof && !run.proof.fallback) proof.checkBudget(patch, run.proof.lines, budget);
   const cumulative = previous.length ? applyPatch(originals, patch, budget) : updated;
   await trace(`Validated ${proposal.edits.length} exact replacements across ${updated.length} files against the source.`, { tool: "edit", label: "Validate edits", target: `${updated.length} files`, state: "complete" });
-  const review = diagnostics ? await reviewCombined(run, d, originals, patch) : await reviewPatch(run, d, originals, patch, step, earlier);
+  let review;
+  try { review = diagnostics ? await reviewCombined(run, d, originals, patch) : await reviewPatch(run, d, originals, patch, step, earlier); }
+  catch (error) { throw Object.assign(error, { edits: proposal.edits }); }
   return { patch, updated: cumulative, review };
+}
+
+// A near miss is worth correcting. Tries are saved with the step, so a resumed run cannot start the count again.
+async function proposePatch(run, d, originals, trace, diagnostics, step, earlier, progress = {}, save = async () => {}) {
+  let edits;
+  for (;;) {
+    try { return await tryPatch(run, d, originals, trace, diagnostics, step, earlier, progress.problem, edits); }
+    catch (error) {
+      if (!error.rejected) throw error;
+      const tries = (progress.tries || 0) + 1;
+      Object.assign(progress, { tries: tries > 2 ? 0 : tries, problem: modelText(error.message, 600) });
+      await save();
+      if (tries > 2) throw error;
+      edits = JSON.stringify(error.edits || []).length <= 4000 ? error.edits : undefined;
+      await trace(`Attempt ${tries} was turned down. ${progress.problem} Correcting it.`, { tool: "edit", label: "Correct edits", state: "complete" });
+    }
+  }
 }
 
 async function generateSteps(run, d, api, filter, files, trace) {
@@ -169,7 +242,8 @@ async function generateSteps(run, d, api, filter, files, trace) {
       }, "patch", { ...detail, state: "running" });
       if (!started.matchedCount) throw fail("Worker lease lost.");
       const current = replay(files, patch, budget).filter(file => step.files.includes(file.path));
-      const result = await proposePatch(run, d, current, trace, null, { title: step.title, changes: progress.changes }, earlier);
+      const result = await proposePatch(run, d, current, trace, null, { title: step.title, changes: progress.changes, note: progress.note }, earlier, progress,
+        () => d.Run.updateOne(filter, { $set: { progress: run.progress } }));
       patch.push(...result.patch);
       applyPatch(files, patch, budget);
       progress.end = patch.length;
@@ -186,7 +260,18 @@ async function generateSteps(run, d, api, filter, files, trace) {
   if (run.size === "large") {
     if (run.review?.approved && run.patch?.length === patch.length) review = run.review;
     else {
-      review = await reviewCombined(run, d, files, patch, earlier);
+      try { review = await reviewCombined(run, d, files, patch, earlier); }
+      catch (error) {
+        // The final review sees what single steps cannot. Give it one step to put things right.
+        if (!error.rejected || run.progress.some(item => item.note)) throw error;
+        const touched = [...new Set(patch.map(edit => edit.path))];
+        run.patch = patch;
+        run.steps.push({ title: finalStep, files: touched, status: "waiting", reason: "", commitSha: "" });
+        run.progress.push({ changes: touched, note: modelText(error.message, 600) });
+        const saved = await event(d, filter, "generating", `${error.message} Correcting it in one more step.`, { patch, steps: run.steps, progress: run.progress }, "patch");
+        if (!saved.matchedCount) throw fail("Worker lease lost.");
+        return generateSteps(run, d, api, filter, files, trace);
+      }
       const saved = await d.Run.updateOne(filter, { $set: { review } });
       if (!saved.matchedCount) throw fail("Worker lease lost.");
     }
@@ -286,10 +371,12 @@ async function fixRun(run, d, filter) {
 }
 function traceModel(run, d, owned, repair = false) {
   const ask = d.ask;
+  let scale = 1;
   d.ask = async options => {
     const status = repair ? "awaiting_checks" : run.status === "queued" ? "assessing" : "generating";
     const model = run.model || process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
-    fitRequest(options, model, run.pins);
+    const request = options.messages[1].content;
+    fitRequest(options, model, run.pins, scale);
     const characters = JSON.stringify(options.messages).length;
     const operation = randomUUID();
     const label = options.schema === schemas.test ? "Write test" : options.schema === schemas.selection ? "Select files" : options.schema === schemas.assessment ? "Assess scope" : options.schema === schemas.patch ? "Generate patch" : "Review patch";
@@ -298,8 +385,29 @@ function traceModel(run, d, owned, repair = false) {
     const started = Date.now();
     const startedEvent = await event(d, owned(), status, `AI request started · ${model} · ${characters} input characters · up to ${options.maxTokens} output tokens.`, {}, stage, { ...detail, state: "running" });
     if (!startedEvent.matchedCount) throw fail("Worker lease lost.");
+    const send = async (waits = 0) => {
+      try { return await ask({ ...options, model, onRetry: message => event(d, owned(), status, message, {}, stage, { ...detail, state: "running" }) }); }
+      catch (error) {
+        let note;
+        if (error.code === "too_large" && scale > 0.3) {
+          // Later requests start at the size this account accepted.
+          scale *= 0.6;
+          options.messages[1].content = request;
+          fitRequest(options, model, run.pins, scale);
+          note = "That was more source than the AI plan accepts at once. Sending the most relevant parts.";
+        } else if (error.retryAfterMs < 60000 && waits < 3) {
+          // Going back to the queue would repeat the requests that used up the limit.
+          note = `Waiting ${Math.ceil(error.retryAfterMs / 1000)}s for the request limit.`;
+          waits++;
+        } else throw error;
+        const waiting = await event(d, owned(), status, note, {}, stage, { ...detail, state: "running" });
+        if (!waiting.matchedCount) throw fail("Worker lease lost.");
+        if (error.retryAfterMs) await new Promise(resolve => setTimeout(resolve, error.retryAfterMs));
+        return send(waits);
+      }
+    };
     try {
-      const result = await ask({ ...options, model, onRetry: message => event(d, owned(), status, message, {}, stage, { ...detail, state: "running" }) });
+      const result = await send();
       await event(d, owned(), status, `AI response received in ${((Date.now() - started) / 1000).toFixed(1)}s.`, {}, stage, { ...detail, state: "complete", durationMs: Date.now() - started });
       return result;
     } catch (error) {
@@ -775,4 +883,4 @@ function startPullRequestWorker() {
   const timer = setInterval(scan, 15000); timer.unref(); scan();
   return () => clearInterval(timer);
 }
-module.exports = { processRun, processRepair, syncRun, recoverRun, markShipped, checkState, prBody, tick, startPullRequestWorker, liveProject, restoreWorkbench };
+module.exports = { finalStep, processRun, processRepair, syncRun, recoverRun, markShipped, checkState, prBody, tick, startPullRequestWorker, liveProject, restoreWorkbench };

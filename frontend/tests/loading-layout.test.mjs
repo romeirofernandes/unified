@@ -25,7 +25,7 @@ new Function("require", "module", "exports", result.outputFiles[0].text)(
 for (const [path, heading, content] of [
   ["/dashboard", "Projects", "Customer feedback"],
   ["/project/project-1/feedbacks", "Responses", "person@example.com"],
-  ["/dashboard/integrations", "Integrations", "Where feedback goes"],
+  ["/dashboard/integrations", "Integrations", "When feedback arrives"],
   ["/dashboard/workbench", "Workbench", "In progress"],
   ["/dashboard/pull-requests", "Pull requests", "Proof it works"],
   ["/dashboard/settings", "Settings", "Sign-in"],

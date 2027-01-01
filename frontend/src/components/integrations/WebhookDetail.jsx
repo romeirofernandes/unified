@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { WebhookIcon } from "@hugeicons/core-free-icons";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import FormField from "@/components/shared/FormField";
 import { ErrorMessage } from "@/components/shared/PageState";
@@ -8,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/motion/checkbox";
 import { InputCopy } from "@/components/ui/input-copy";
 import { apiRequest } from "@/lib/api";
-import { IntegrationCard, useAction, when } from "./parts";
+import { SettingsGroup } from "@/components/settings/SettingsGroup";
+import { integrations } from "./catalog";
+import MessagePreview from "./MessagePreview";
+import { IntegrationDetail, useAction, when } from "./parts";
 
 const events = { "feedback.created": "New feedback arrives", "feedback.answered": "Someone answers it", "feedback.reopened": "It’s opened again", "feedback.confirmed": "The reporter says it’s fixed" };
 
-export default function WebhookCard({ project, settings, uid, onSaved }) {
+export default function WebhookDetail({ project, settings, uid, onSaved }) {
   const saved = settings.webhook || {};
   const hook = { ...saved, events: saved.events?.length ? saved.events : Object.keys(events) };
   const connected = !!settings.webhookConnected;
@@ -37,31 +39,33 @@ export default function WebhookCard({ project, settings, uid, onSaved }) {
     if (confirming === "disconnect") setSecret("");
     setConfirming("");
   };
-  return <IntegrationCard icon={WebhookIcon} title="Webhook" connected={connected} error={hook.error}
-    description={connected ? `Sends to ${hook.host}` : "Send signed events to anything else."}
-    action={connected ? <Button variant="destructive-outline" disabled={!!pending} onClick={() => { setError(""); setConfirming("disconnect"); }}>Disconnect</Button> : !adding && <Button variant="secondary" onClick={() => setAdding(true)}>Connect</Button>}>
+  return <><IntegrationDetail icon={integrations.webhook.icon} title="Webhook" error={hook.error && `The last delivery didn’t go through (${hook.error}).`}
+    description={connected ? `Sends signed events to ${hook.host}.` : "Sends a signed event to your own server the moment something happens."}
+    action={connected ? <Button variant="secondary" loading={pending === "test"} disabled={!!pending} onClick={test}>Send a test</Button> : !adding && <Button onClick={() => setAdding(true)}>Add a webhook</Button>}
+    preview={<MessagePreview channel="webhook" project={project} />}>
     {(connected || adding) && <>
-      {adding && !connected && <form onSubmit={connect} className="space-y-3">
+      {adding && !connected && <form onSubmit={connect} className="space-y-4 rounded-xl border border-border p-5">
         <FormField label="Address" type="url" required autoComplete="off" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/hooks/feedback" />
         <div className="flex gap-2"><Button type="submit" loading={pending === "save"} disabled={!url.trim()}>Connect</Button><Button variant="ghost" disabled={!!pending} onClick={() => { setAdding(false); setError(""); }}>Cancel</Button></div>
       </form>}
-      {secret && <div className="space-y-2 rounded-lg border border-border bg-background p-4"><InputCopy label="Signing secret" value={secret} /><p className="text-[13px] leading-5 text-muted-foreground">Copy it now, it won’t be shown again. Use it to check that a request came from us.</p></div>}
-      {connected && <>
-        <Checkbox label="Send events" checked={hook.enabled} disabled={!!pending} onCheckedChange={(enabled) => save({ enabled })} />
-        <fieldset className="grid gap-2.5 @lg/card:grid-cols-2"><legend className="mb-2 text-[13px] leading-5">When</legend>{Object.entries(events).map(([value, label]) => {
-          const on = hook.events.includes(value);
-          return <Checkbox key={value} label={label} checked={on} disabled={!!pending || (on && hook.events.length === 1)} onCheckedChange={(next) => save({ events: next ? [...hook.events, value] : hook.events.filter((item) => item !== value) })} />;
-        })}</fieldset>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] leading-5 text-muted-foreground">{hook.lastDeliveredAt ? `Last delivered ${when(hook.lastDeliveredAt)}` : "Nothing delivered yet"}</p>
-          <div className="ms-auto flex gap-2"><Button variant="ghost" disabled={!!pending} onClick={() => { setError(""); setConfirming("secret"); }}>New secret</Button><Button variant="secondary" loading={pending === "test"} disabled={!!pending} onClick={test}>Send a test</Button></div>
-        </div>
-      </>}
+      {secret && <div className="space-y-2 rounded-xl border border-border bg-background p-4"><InputCopy label="Signing secret" value={secret} /><p className="text-[13px] leading-5 text-muted-foreground">Copy it now, it won’t be shown again. Use it to check that a request came from us.</p></div>}
       {!confirming && <ErrorMessage>{error}</ErrorMessage>}
+      {connected && <>
+        <SettingsGroup title="Delivery">
+          <div className="px-5 py-4"><Checkbox label="Send events" checked={hook.enabled} disabled={!!pending} onCheckedChange={(enabled) => save({ enabled })} /></div>
+          <fieldset className="grid gap-3 px-5 py-4"><legend className="sr-only">When to send</legend><p aria-hidden="true" className="text-sm leading-6 font-medium">When</p>{Object.entries(events).map(([value, label]) => {
+            const on = hook.events.includes(value);
+            return <Checkbox key={value} label={label} checked={on} disabled={!!pending || (on && hook.events.length === 1)} onCheckedChange={(next) => save({ events: next ? [...hook.events, value] : hook.events.filter((item) => item !== value) })} />;
+          })}</fieldset>
+          <p className="px-5 py-3 text-[13px] leading-5 text-muted-foreground">{hook.lastDeliveredAt ? `Last delivered ${when(hook.lastDeliveredAt)}.` : "Nothing delivered yet."}</p>
+        </SettingsGroup>
+        <div className="-ms-3 flex flex-wrap"><Button variant="ghost" disabled={!!pending} onClick={() => { setError(""); setConfirming("secret"); }}>New secret</Button><Button variant="ghost" disabled={!!pending} onClick={() => { setError(""); setConfirming("disconnect"); }}>Disconnect</Button></div>
+      </>}
     </>}
+  </IntegrationDetail>
     <ConfirmDialog open={!!confirming} onClose={() => setConfirming("")} onConfirm={confirm} pending={!!pending} error={error}
       title={confirming === "secret" ? "Make a new secret?" : "Disconnect the webhook?"}
       description={confirming === "secret" ? "The old secret stops working straight away, so update the other side right after." : "Events stop and anything still waiting to be sent is dropped."}
       confirmLabel={confirming === "secret" ? "Make new secret" : "Disconnect"} />
-  </IntegrationCard>;
+  </>;
 }

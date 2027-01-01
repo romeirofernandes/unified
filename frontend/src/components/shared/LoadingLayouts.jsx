@@ -21,7 +21,7 @@ const routePages = {
   answers: ["Answers", "Everything you’ve told people, and whether it held up."],
   projects: ["Projects", "Loading your projects"],
   responses: ["Responses"],
-  integrations: ["Integrations", "Bring feedback summaries to your team, in Slack or your inbox."],
+  integrations: ["Integrations", "Send feedback where your team already is."],
   workbench: ["Workbench", "Turn feedback into action. Track your project’s issues through to completion."],
   run: ["Fix"],
   "pull-requests": ["Pull requests", "Turn an issue into a draft pull request you can review."],

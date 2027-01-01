@@ -1,5 +1,10 @@
 const { createHash } = require("node:crypto");
 let nextKey = 0;
+// Paid plans accept far more per minute than the free one, so its size is a setting.
+function contextBytes() {
+  const value = Number(process.env.GROQ_CONTEXT_BYTES);
+  return Number.isFinite(value) && value > 0 ? Math.min(200000, Math.max(20000, value)) : 0;
+}
 
 async function groqRequest(path, { headers = {}, body, signal }) {
   const keys = [
@@ -70,6 +75,7 @@ async function groqRequest(path, { headers = {}, body, signal }) {
       if (!response.bodyUsed) await response.body?.cancel();
       const error = new Error(`${guidance[response.status] || "Groq is temporarily unavailable. Try again shortly."} (HTTP ${response.status}).${reference}`);
       error.status = 502;
+      if (response.status === 413) error.code = "too_large";
       if (response.status === 429) {
         const delay = Number(response.headers.get("retry-after")) || 60;
         error.retryAfterMs = Math.min(3600, Math.max(1, delay)) * 1000;
@@ -90,7 +96,7 @@ function matchesSchema(value, schema) {
   return true;
 }
 async function groqJson({ messages, maxTokens = 4096, signal, schema, onRetry, model = process.env.GROQ_MODEL || "qwen/qwen3.8-27b" }) {
-  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 8192 || Buffer.byteLength(JSON.stringify(messages), "utf8") > 64000) {
+  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 8192 || Buffer.byteLength(JSON.stringify(messages), "utf8") > Math.max(64000, contextBytes())) {
     throw Object.assign(new Error("This AI request exceeds the supported context or output budget. Narrow the request."), { status: 422 });
   }
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -119,4 +125,4 @@ async function groqJson({ messages, maxTokens = 4096, signal, schema, onRetry, m
     }
   }
 }
-module.exports = { groqJson, groqRequest };
+module.exports = { contextBytes, groqJson, groqRequest };

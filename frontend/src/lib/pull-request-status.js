@@ -12,9 +12,15 @@ const finishedStatuses = ["not_suitable", "closed", "shipped", "cancelled"];
 
 const groupOf = (status) => workingStatuses.includes(status) ? "working" : finishedStatuses.includes(status) ? "finished" : "yours";
 
+const sameIssue = (a, b) => (a.issueId && a.issueId === b.issueId) || (a.issue?.title && a.issue.title === b.issue?.title);
+/** A stopped run needs nobody once its issue has shipped or has a newer run that got further. */
+export const isReplaced = (run, runs = []) => run.status === "failed" && !run.branch && runs.some((other) => other !== run && sameIssue(other, run)
+  && (other.status === "shipped" || (new Date(other.createdAt) > new Date(run.createdAt) && !["failed", "cancelled", "not_suitable"].includes(other.status))));
+export const replacedLabel = "Replaced by another run";
+
 /** Runs in the order they matter: what needs a person, what is moving, then the rest. */
 export function groupRuns(runs = []) {
   return [["yours", "Needs you"], ["working", "In progress"], ["finished", "Finished"]]
-    .map(([id, label]) => ({ id, label, runs: runs.filter((run) => groupOf(run.status) === id) }))
+    .map(([id, label]) => ({ id, label, runs: runs.filter((run) => (isReplaced(run, runs) ? "finished" : groupOf(run.status)) === id) }))
     .filter((group) => group.runs.length);
 }

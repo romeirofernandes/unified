@@ -143,7 +143,7 @@ the project ID can live in your frontend. the submission key stays on your serve
 
 ## the PR bit
 
-honestly, this part has a fairly narrow scope. it attempts focused React UI and documentation fixes, and splits bigger ones into up to 6 steps. each step changes at most 3 files and 120 lines, gets its own review and becomes its own commit, and the whole thing stops at 12 files and 800 lines. it can add a component, css or docs file next to the ones it read. no new dependencies, edits to your existing tests, backend changes, auth, payments or infrastructure work.
+honestly, this part has a fairly narrow scope. it attempts focused React UI, hook, helper and documentation fixes, and splits bigger ones into up to 6 steps. each step changes at most 3 files and 200 lines, gets its own review and becomes its own commit, and the whole thing stops at 12 files and 800 lines. it can add a component, hook, helper, css or docs file next to the ones it read, and when an edit or a review fails it gets a couple of tries to correct it. no new dependencies, edits to your existing tests, backend changes, auth, payments or infrastructure work.
 
 assessment reads the repo at a fixed commit. the worker prepares a patch, checks its boundaries, and opens a draft PR. GitHub runs whatever CI the repo already has. a model saying the patch looks fine isn't a passing test, and a repo without CI still needs manual verification.
 

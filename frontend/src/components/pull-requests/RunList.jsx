@@ -3,7 +3,7 @@ import { Add01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 import GithubMark from "@/components/shared/GithubMark";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { groupRuns, runLabels } from "@/lib/pull-request-status";
+import { groupRuns, isReplaced, replacedLabel, runLabels } from "@/lib/pull-request-status";
 
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
@@ -28,7 +28,7 @@ export default function RunList({ runs, selectedId, explicit, composing, canCrea
           const selected = run._id === selectedId;
           return <li key={run._id}><button type="button" aria-current={selected ? "true" : undefined} onClick={() => onSelect(run._id)} className={`w-full px-5 py-3 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selected ? explicit ? "bg-active shadow-[inset_2px_0_0_var(--ring)]" : "hover:bg-hover lg:bg-active lg:shadow-[inset_2px_0_0_var(--ring)]" : "hover:bg-hover"}`}>
             <span className="line-clamp-2 break-words text-[13px] leading-5">{run.issue.title}</span>
-            <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted-foreground"><Dot group={group.id} status={run.status} /><span className="truncate">{runLabels[run.status] || run.status}</span><time dateTime={run.createdAt} className="ms-auto shrink-0 tabular-nums">{date.format(new Date(run.createdAt))}</time></span>
+            <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted-foreground"><Dot group={group.id} status={run.status} /><span className="truncate">{isReplaced(run, runs) ? replacedLabel : runLabels[run.status] || run.status}</span><time dateTime={run.createdAt} className="ms-auto shrink-0 tabular-nums">{date.format(new Date(run.createdAt))}</time></span>
           </button></li>;
         })}</ul>
       </section>)}

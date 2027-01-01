@@ -14,7 +14,7 @@ import { apiRequest } from "@/lib/api";
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const mcpUrl = `${(import.meta.env.VITE_BACKEND_URL || "http://localhost:8000").replace(/\/$/, "")}/api/mcp`;
 
-export default function CodeAccess({ project, uid }) {
+export default function CodeAccess({ project, uid, intro = true }) {
   const path = `/tokens/${project._id}`;
   const { data, error: loadError, reload, setData } = useApiResource(path, uid);
   const [name, setName] = useState("");
@@ -46,7 +46,7 @@ export default function CodeAccess({ project, uid }) {
   const config = JSON.stringify({ mcpServers: { unified: { type: "http", url: mcpUrl, headers: { Authorization: `Bearer ${created?.secret || "YOUR_TOKEN"}` } } } }, null, 2);
 
   return <div className="space-y-5">
-    <p className="max-w-2xl text-pretty text-sm leading-6 text-muted-foreground">Read this project’s feedback from your code editor and suggest answers as you fix things. Suggestions wait in the inbox until someone accepts them.</p>
+    {intro && <p className="max-w-2xl text-pretty text-sm leading-6 text-muted-foreground">Read this project’s feedback from your code editor and suggest answers as you fix things. Suggestions wait in the inbox until someone accepts them.</p>}
     <form onSubmit={create} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-56"><FormField label="Token name" maxLength={80} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} placeholder="My editor" /></div>

@@ -4,10 +4,11 @@ const selection = {
   properties: { paths: { type: "array", items: { type: "string" } } },
 };
 const assessment = {
-  type: "object", additionalProperties: false, required: ["suitable", "category", "reason", "plan"],
+  type: "object", additionalProperties: false, required: ["suitable", "category", "reason", "plan", "missing"],
   properties: {
     suitable: { type: "boolean" },
     category: { type: "string", enum: ["ui_copy", "ui_style", "ui_behavior", "documentation", "unsupported"] },
+    missing: selection.properties.paths,
     reason: { type: "string" }, plan: { type: "array", items: {
       type: "object", additionalProperties: false, required: ["title", "reads", "changes"],
       properties: { title: { type: "string" }, reads: selection.properties.paths, changes: selection.properties.paths },
