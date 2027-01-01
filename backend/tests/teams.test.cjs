@@ -88,6 +88,8 @@ test("replacement invalidates the old link and only one verified recipient can a
 });
 
 test("invalid, expired, revoked and excessive invites fail safely, email failure leaves a usable link", async t => {
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
   const path = "/members/" + project.id;
   await call("owner", "PATCH", path + "/" + users.owner.id, 404, { role: "viewer" });
   await call("owner", "DELETE", path + "/" + users.owner.id, 404);
@@ -136,13 +138,14 @@ for (const role of ["owner", "editor", "viewer", "stranger"]) {
     const listed = list.find(item => item._id === id);
     assert.equal(Boolean(listed), permitted.view);
     const read = await check("view", "GET", detail);
-    const saved = await check("edit", "PUT", detail, { ...form, fields: project.fields });
+    const saved = await check("edit", "PUT", detail, { ...form, fields: project.fields, shippingUpdatesEnabled: false });
     for (const value of [listed, read, saved].filter(value => value?._id)) {
       assert.equal(value.role, role);
       assert.equal(value.memberCount, 3);
       assert.ok(!("members" in value));
       assert.ok(!JSON.stringify(value).includes("private"));
     }
+    await check("own", "PUT", detail, { ...form, fields: project.fields, shippingUpdatesEnabled: true });
     for (const method of ["POST", "GET", "DELETE"]) await check("own", method, detail + "/submission-key");
     const rows = await check("view", "GET", feedback);
     assert.ok(!JSON.stringify(rows).includes("subscriptionEmail"));
@@ -212,3 +215,16 @@ for (const role of ["owner", "editor", "viewer", "stranger"]) {
     await check("own", "DELETE", detail);
   });
 }
+
+test("concurrent acceptances cannot fill the last seat twice", async () => {
+  const first = await send();
+  const second = await send("editor", users.other.email);
+  const extra = Array.from({ length: Invite.maxMembers - 4 }, () => ({ userId: new mongoose.Types.ObjectId(), role: "viewer" }));
+  await Project.updateOne({ _id: project.id }, { $push: { members: { $each: extra } } });
+  const accept = (invite, role) => fetch(base + link(invite) + "/accept", { method: "POST", headers: { role } });
+  const attempts = await Promise.all([accept(first, "stranger"), accept(second, "other")]);
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
+  const result = await call("owner", "GET", "/members/" + project.id, 200);
+  assert.equal(result.members.length, Invite.maxMembers);
+  assert.equal(result.invites.length, 1);
+});

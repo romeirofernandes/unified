@@ -82,7 +82,6 @@ router.use((error, req, res, next) => {
   next(error);
 });
 
-// Create project
 function projectFor(project, userId) {
   const { members = [], notifications, ...data } = project.toObject ? project.toObject() : project;
   const role = roleOf(project, userId);
@@ -201,8 +200,14 @@ router.put("/:id", async (req, res) => {
     if (req.body.shippingUpdatesEnabled !== undefined && typeof req.body.shippingUpdatesEnabled !== "boolean") return res.status(400).json({ message: "Shipping updates must be enabled or disabled." });
     validateFields(fields);
     const appearance = validateAppearance(req.body.appearance);
+    const filter = accessFilter(req.user.id, req.params.id, "edit");
+    // Form saves include the current email setting even when it was not changed.
+    if (req.body.shippingUpdatesEnabled !== undefined) {
+      const unchanged = req.body.shippingUpdatesEnabled ? true : { $ne: true };
+      filter.$and = [{ $or: [{ userId: req.user.id }, { shippingUpdatesEnabled: unchanged }] }];
+    }
     const project = await Project.findOneAndUpdate(
-      accessFilter(req.user.id, req.params.id, "edit"),
+      filter,
       {
         name,
         description,
