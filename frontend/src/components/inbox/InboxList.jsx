@@ -6,6 +6,9 @@ import { inboxResponse } from "@/lib/inbox";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
+const selectedRow = "bg-active shadow-[inset_2px_0_0_var(--ring)]";
+const selectedRowWide = "lg:bg-active lg:shadow-[inset_2px_0_0_var(--ring)]";
+
 export default function InboxList({ items, fields, selectedId, explicit, checked, onSelect, onCheck, onCheckAll, more }) {
   const list = useRef(null);
   useEffect(() => {
@@ -26,7 +29,7 @@ export default function InboxList({ items, fields, selectedId, explicit, checked
           const { primary, timestamp } = inboxResponse(item, fields);
           const selected = item._id === selectedId;
           const text = primary?.value || "No written answer";
-          return <li key={item._id} className={`flex items-start ps-1 ${selected ? explicit ? "bg-accent" : "lg:bg-accent" : ""}`}>
+          return <li key={item._id} className={`flex items-start ps-1 ${selected ? explicit ? selectedRow : selectedRowWide : "hover:bg-hover"}`}>
             <Checkbox className="mt-1 size-10 shrink-0 justify-center" aria-label={`Select response: ${text.slice(0, 80)}`} checked={checked.has(item._id)} onCheckedChange={(value) => onCheck(item._id, value)} />
             <button type="button" data-inbox-row aria-current={selected ? "true" : undefined} onClick={() => onSelect(item._id)} className="min-w-0 flex-1 rounded-md py-3.5 pe-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
               <span className="line-clamp-2 break-words text-[13px] leading-5">{text}</span>

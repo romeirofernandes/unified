@@ -63,12 +63,12 @@ export default function Settings() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-7.5rem)] flex-col gap-7 sm:min-h-[calc(100dvh-8rem)] lg:min-h-[calc(100dvh-9rem)] lg:gap-8">
+    <div className="space-y-6">
       <PageHeader
         title="Settings"
         description="Manage your account and make the workspace feel like yours."
       />
-      <div className="grid flex-1 grid-rows-[auto_1fr_auto] gap-6 lg:gap-8">
+      <div className="space-y-6 divide-y divide-border *:pb-6 *:last:pb-0">
         <SettingsSection
           id="account"
           title="Account"
@@ -90,21 +90,18 @@ export default function Settings() {
           </div>
           <dl className="space-y-3">
             {[
-              ["Email address", user?.email || "Unavailable"],
               [
                 "Sign-in method",
                 isGoogleUser ? "Google" : "Email and password",
               ],
-              [
+              user?.metadata?.creationTime && [
                 "Member since",
-                user?.metadata?.creationTime
-                  ? new Date(user.metadata.creationTime).toLocaleDateString(
-                      undefined,
-                      { year: "numeric", month: "long", day: "numeric" },
-                    )
-                  : "Unavailable",
+                new Date(user.metadata.creationTime).toLocaleDateString(
+                  undefined,
+                  { year: "numeric", month: "long", day: "numeric" },
+                ),
               ],
-            ].map(([label, value]) => (
+            ].filter(Boolean).map(([label, value]) => (
               <div
                 key={label}
                 className="grid gap-1 sm:grid-cols-[140px_minmax(0,1fr)]"
@@ -116,7 +113,6 @@ export default function Settings() {
           </dl>
         </SettingsSection>
         <SettingsSection
-          className="lg:items-stretch"
           id="appearance"
           title="Appearance"
           description="Choose how the workspace looks on this device."

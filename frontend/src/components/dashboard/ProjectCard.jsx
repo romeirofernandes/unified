@@ -3,6 +3,7 @@ import { prefetchResource } from "@/lib/resource-cache";
 import { preloadPage } from "@/lib/preload-page";
 import { Link } from "react-router-dom";
 import { Delete01Icon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
+import { resolveFormTheme } from "../../../../shared/form-theme.mjs";
 import { Button } from "@/components/ui/button";
 import IconButton from "@/components/shared/IconButton";
 
@@ -12,10 +13,15 @@ export default function ProjectCard({ project, onEdit, onDelete, onPreview }) {
     preloadPage(`/project/${project._id}/feedbacks`);
     void prefetchResource(`/feedback/project/${project._id}`, user?.uid).catch(() => {});
   };
+  const form = resolveFormTheme(project.appearance);
   const count = project.feedbackCount ?? 0;
   return (
-    <article className="relative flex min-h-36 min-w-0 flex-col rounded-xl border border-border bg-card p-4 transition-colors has-[a:hover]:border-foreground/25">
-      <h2 className="text-[15px] leading-6">
+    <article className="relative flex min-h-32 min-w-0 flex-col rounded-xl border border-border bg-card p-4 transition-colors has-[a:hover]:border-foreground/25">
+      <div className="flex items-start gap-3">
+      {/* The tile wears the form's own button color, so projects are easy to tell apart. */}
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold uppercase" style={{ background: `color-mix(in oklab, ${form.accent} 16%, transparent)`, color: `color-mix(in oklab, ${form.accent} 72%, var(--foreground))` }}>{[...project.name.trim()][0]}</span>
+      <div className="min-w-0 flex-1">
+      <h2 className="text-[15px] leading-5">
         <Link
           to={`/project/${project._id}/feedbacks`}
           onPointerEnter={prepare}
@@ -26,11 +32,13 @@ export default function ProjectCard({ project, onEdit, onDelete, onPreview }) {
         </Link>
       </h2>
       {project.description && (
-        <p className="mt-1 line-clamp-2 text-pretty text-[13px] leading-5 text-muted-foreground">
+        <p className="mt-0.5 line-clamp-2 text-pretty text-[13px] leading-5 text-muted-foreground">
           {project.description}
         </p>
       )}
-      <div className="mt-auto flex min-h-11 items-end justify-between gap-3 pt-3">
+      </div>
+      </div>
+      <div className="mt-auto flex min-h-11 items-end justify-between gap-3 pt-4">
         <p className="pb-1 text-xs tabular-nums text-muted-foreground">
           {count} {count === 1 ? "response" : "responses"}
         </p>

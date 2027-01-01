@@ -12,6 +12,9 @@ const columns = [
   { id: "in_progress", label: "In progress", color: "bg-amber-500" },
   { id: "done", label: "Done", color: "bg-emerald-500" },
 ];
+// Delete stays out of sight until the card or column is in use. Touch screens always show it.
+const quiet = "opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 pointer-coarse:opacity-100";
+const quietColumn = "ms-auto opacity-0 transition-opacity group-hover/stage:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100";
 export function StatusSelect({ value, onChange, disabled, label, id, compact = false }) {
   return <Select value={value} onValueChange={onChange} disabled={disabled} size={compact ? "compact" : "default"}>
     <SelectTrigger id={id} aria-label={label} className={compact ? "w-36 dark:bg-background dark:hover:bg-muted/40" : "w-full rounded-md bg-card hover:bg-muted/50 dark:bg-card dark:hover:bg-muted"} />
@@ -19,15 +22,15 @@ export function StatusSelect({ value, onChange, disabled, label, id, compact = f
   </Select>;
 }
 function CardView({ issue, pending, onEdit, onDelete, onMove, handle, overlay = false }) {
-  return <article className="rounded-lg bg-popover shadow-(--shadow-control)">
+  return <article className="group/card rounded-lg bg-card shadow-(--shadow-control)">
     <button type="button" {...handle} disabled={pending} onClick={onEdit} className="block w-full cursor-grab touch-manipulation space-y-2 rounded-t-lg p-4 text-left outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring">
       <h3 className="break-words text-sm font-medium leading-6"><span aria-hidden="true" className="me-2 inline-block size-2 rounded-full" style={{ background: issueColor(issue._id) }} />{issue.title}</h3>
       {issue.description && <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{issue.description}</p>}
-      <span className="block text-xs text-muted-foreground">{issue.sourceKey ? "From feedback summary" : "Created in Workbench"}</span>
+      {issue.sourceKey && <span className="block text-xs text-muted-foreground">From feedback</span>}
     </button>
     <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
       {overlay ? <span className="h-7 text-xs text-muted-foreground">{columns.find(column => column.id === issue.status)?.label}</span> : <StatusSelect compact label={`Status for ${issue.title}`} value={issue.status} disabled={pending} onChange={onMove} />}
-      <IconButton variant="destructive-ghost" icon={Delete01Icon} label={`Delete ${issue.title}`} tooltip="Delete issue" disabled={pending || overlay} onClick={onDelete} />
+      <IconButton className={quiet} variant="destructive-ghost" icon={Delete01Icon} label={`Delete ${issue.title}`} tooltip="Delete issue" disabled={pending || overlay} onClick={onDelete} />
     </div>
   </article>;
 }
@@ -39,9 +42,9 @@ function DraggableCard({ issue, pending, onEdit, onDelete, onMove, canOpen, redu
 }
 function Stage({ column, children, count, pending, onDelete }) {
   const { setNodeRef } = useDroppable({ id: column.id });
-  return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="flex h-full min-h-0 w-[82vw] shrink-0 flex-col rounded-xl border border-border bg-(--panel) sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
-    <header className="flex shrink-0 items-center gap-2 p-4"><span aria-hidden="true" className={`size-2 rounded-full ${column.color}`} /><h2 className="text-sm font-medium">{column.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{count}</span><IconButton className="ms-auto" variant="destructive-ghost" icon={Delete01Icon} label={`Delete all tickets in ${column.label}`} tooltip="Delete all" disabled={pending || !count} onClick={onDelete} /></header>
-    <Motion.div layoutScroll className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3">{children}</Motion.div>
+  return <section ref={setNodeRef} data-stage={column.id} aria-label={column.label} className="group/stage flex h-full min-h-0 w-[82vw] shrink-0 flex-col rounded-xl bg-(--panel) sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
+    <header className="flex shrink-0 items-center gap-2 py-2.5 pe-2.5 ps-4"><span aria-hidden="true" className={`size-2 rounded-full ${column.color}`} /><h2 className="text-sm font-medium">{column.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{count}</span><IconButton className={quietColumn} variant="destructive-ghost" icon={Delete01Icon} label={`Delete all tickets in ${column.label}`} tooltip="Delete all" disabled={pending || !count} onClick={onDelete} /></header>
+    <Motion.div layoutScroll className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 pt-0.5">{children}</Motion.div>
   </section>;
 }
 export default function WorkbenchBoard({ issues, pending, onEdit, onDelete, onDeleteColumn, onMove }) {
@@ -88,6 +91,6 @@ export default function WorkbenchBoard({ issues, pending, onEdit, onDelete, onDe
         return <Stage key={column.id} column={column} count={all.length} pending={pending} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <p className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">No issues yet</p>}</Stage>;
       })}
     </div>
-    {typeof document !== "undefined" && createPortal(<DragOverlay dropAnimation={null} zIndex={80} className="pointer-events-none">{active && <Motion.div initial={{ rotate: 0, boxShadow: "0 2px 4px rgb(0 0 0 / 0.04)" }} animate={{ rotate: reduced ? 0 : -4, boxShadow: "0 0 0 1px rgb(37 117 255 / 0.24), 0 0 0 4px rgb(37 117 255 / 0.16), 0 6px 16px rgb(0 0 0 / 0.12)" }} transition={{ duration: reduced ? 0 : 0.2, ease: [0.215, 0.61, 0.355, 1] }} className="rounded-lg"><CardView issue={active} overlay /></Motion.div>}</DragOverlay>, document.body)}
+    {typeof document !== "undefined" && createPortal(<DragOverlay dropAnimation={null} zIndex={80} className="pointer-events-none">{active && <Motion.div initial={{ rotate: 0, boxShadow: "0 2px 4px rgb(0 0 0 / 0.04)" }} animate={{ rotate: reduced ? 0 : -4, boxShadow: "0 0 0 1px rgb(210 68 12 / 0.4), 0 0 0 4px rgb(210 68 12 / 0.16), 0 6px 16px rgb(0 0 0 / 0.12)" }} transition={{ duration: reduced ? 0 : 0.2, ease: [0.215, 0.61, 0.355, 1] }} className="rounded-lg"><CardView issue={active} overlay /></Motion.div>}</DragOverlay>, document.body)}
   </DndContext>;
 }

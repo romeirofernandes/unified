@@ -61,16 +61,16 @@ export default function FeedbackList({ responses, fields, issues = [] }) {
             {visible.length} of {responses.length}
           </p>
           <Select value={order} onValueChange={setOrder} className="w-40">
-            <SelectTrigger className="h-10 rounded-md"><span className="sr-only">Response order: </span><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-10 rounded-lg bg-card"><span className="sr-only">Response order: </span><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="newest">Newest first</SelectItem><SelectItem value="oldest">Oldest first</SelectItem></SelectContent>
           </Select>
         </div>
       </div>
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-7 lg:grid-cols-[230px_minmax(0,1fr)] xl:gap-8">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="responses-issue-rail min-w-0" aria-label="Filter responses by issue">
-          <h2 className="mb-3 text-[13px] font-medium tracking-normal text-muted-foreground">Follow the issue</h2>
+          <h2 className="mb-3 text-[13px] font-medium tracking-normal text-muted-foreground">Issues</h2>
           <SharedLayoutBg inset={0} pillClassName="rounded-md bg-muted" className="responses-issue-options gap-1">
-            {issueOptions.map(issue => <button type="button" key={issue._id} aria-pressed={selected === String(issue._id)} onClick={() => setSelectedIssue(selected === String(issue._id) ? "all" : String(issue._id))} className={`w-full rounded-md px-3 py-3 text-left text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected === String(issue._id) ? "bg-muted" : ""}`}>
+            {issueOptions.map(issue => <button type="button" key={issue._id} aria-pressed={selected === String(issue._id)} onClick={() => setSelectedIssue(selected === String(issue._id) ? "all" : String(issue._id))} className={`w-full rounded-md px-3 py-2 text-left text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected === String(issue._id) ? "bg-muted" : ""}`}>
               <span className="flex items-start gap-3"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: issueColor(issue._id), opacity: issue.status === "done" ? 0.5 : 1 }} />
               <span className={`min-w-0 flex-1 break-words ${issue.status === "done" ? "text-muted-foreground line-through" : ""}`}>{issue.title}</span>
               <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{issue.count}</span>
@@ -78,7 +78,7 @@ export default function FeedbackList({ responses, fields, issues = [] }) {
             </button>)}
           </SharedLayoutBg>
         </aside>
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3">
           {visible.map(response => <EvidenceResponse key={response.feedback._id} response={response} />)}
           {!visible.length && <div className="space-y-2 rounded-xl border border-dashed border-border px-5 py-12 text-center"><p className="text-sm font-medium">No matching responses</p><p className="text-sm text-muted-foreground">Try another issue, email address or word from an answer.</p></div>}
         </div>

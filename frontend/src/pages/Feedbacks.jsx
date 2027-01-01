@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useFeedbackSummary } from "@/hooks/use-feedback-summary";
 import PageHeader from "@/components/shared/PageHeader";
-import { ErrorMessage, LoadingState } from "@/components/shared/PageState";
+import { LoadError, LoadingState } from "@/components/shared/PageState";
 import FeedbackList from "@/components/feedback/FeedbackList";
 import SummaryLoading from "@/components/feedback/SummaryLoading";
 import SummaryCard from "@/components/feedback/SummaryCard";
@@ -62,7 +62,7 @@ function ProjectFeedback({ projectId }) {
           description={
             loading
               ? "Loading your customer conversations…"
-              : `${responses.length} ${responses.length === 1 ? "response" : "responses"}. Read the original feedback or follow a linked issue.`
+              : `${responses.length} ${responses.length === 1 ? "response" : "responses"}`
           }
           action={<Button variant="destructive-ghost" disabled={loading || !!error || resetPending || (!responses.length && !analysis.summary)} onClick={() => { setResetError(""); setResetting(true); }}>Reset responses</Button>}
         />
@@ -70,20 +70,9 @@ function ProjectFeedback({ projectId }) {
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       <ConfirmDialog open={resetting} onClose={() => setResetting(false)} title="Reset all responses?" description={`Permanently delete all responses, email update opt-ins, and the AI summary for ${project.data?.name || "this project"}. Your form, workbench issues, and PR runs stay. This cannot be undone.`} confirmLabel="Reset responses" onConfirm={reset} pending={resetPending} error={resetError} />
       {error && (
-        <div className="space-y-3">
-          <ErrorMessage>{error}</ErrorMessage>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              project.reload();
-              feedback.reload();
-            }}
-          >
-            Try again
-          </Button>
-        </div>
+        <LoadError onRetry={() => { project.reload(); feedback.reload(); }}>{error}</LoadError>
       )}
-      {analysis.error && <div className="space-y-3"><ErrorMessage>{analysis.error}</ErrorMessage><Button variant="secondary" onClick={analysis.generate} disabled={analysis.pending}>Retry summary</Button></div>}
+      {analysis.error && !analysis.pending && <LoadError onRetry={analysis.generate}>{analysis.error}</LoadError>}
       {loading && <LoadingState variant="responses" />}
       {!loading && !error && (
         <>

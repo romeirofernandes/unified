@@ -1,12 +1,12 @@
 import ProjectPicker from "@/components/shared/ProjectPicker";
-import { AlertDialog } from "@animate-ui/react/primitives/base-ui/alert-dialog";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { Delete01Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import PageHeader from "@/components/shared/PageHeader";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import ToastNotice from "@/components/shared/ToastNotice";
-import { ErrorMessage, LoadingState, EmptyState } from "@/components/shared/PageState";
+import { ErrorMessage, LoadingState, EmptyState, LoadError } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import IconButton from "@/components/shared/IconButton";
 import { Checkbox } from "@/components/motion/checkbox";
@@ -20,7 +20,7 @@ function IntegrationSelect({ label, value, onChange, options, disabled = false }
   return <div className="flex min-w-0 flex-col gap-2">
     <p id={id} className="text-sm text-muted-foreground">{label}</p>
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger aria-labelledby={id} className="h-10 w-full rounded-md" />
+      <SelectTrigger aria-labelledby={id} className="h-10 w-full rounded-lg" />
       <SelectContent>{options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
     </Select>
   </div>;
@@ -67,6 +67,8 @@ function Channel({ channel, project, settings, uid, onSaved }) {
   const dismissMessage = useCallback(() => setMessage(""), []);
   const slack = channel === "slack";
   const ready = slack ? settings.slackConnected : settings.emailReady;
+  // Nothing to schedule until there is somewhere to send it, unless an old schedule still needs switching off.
+  const adjustable = ready || state.enabled;
   const dirty = enabled !== !!state.enabled || cadence !== (state.cadence || "daily") || (slack && destination !== (settings.slackChannelId || ""));
   async function save(disconnect = false) {
     setPending(true); setError(""); setMessage("");
@@ -101,45 +103,35 @@ function Channel({ channel, project, settings, uid, onSaved }) {
       </div>
       {slack ? <div className="space-y-2">
         <Button variant="secondary" onClick={installSlack} disabled={pending || !settings.slackInstallReady}><span className="inline-flex items-center gap-2"><img src="/logos/slack.svg" alt="" className="size-4" />{settings.slackConnected ? settings.slackCanChooseChannel ? "Change workspace" : "Reconnect Slack" : "Install in workspace"}</span></Button>
-        {!settings.slackInstallReady && <p className="text-xs text-muted-foreground">Slack installation hasn’t been configured for this workspace yet.</p>}
-      </div> : !settings.emailReady && <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">Email delivery hasn’t been configured for this workspace yet.</p>}
+        {!settings.slackInstallReady && <p className="text-[13px] leading-5 text-muted-foreground">Slack installation hasn’t been configured for this workspace yet.</p>}
+      </div> : !settings.emailReady && <p className="text-[13px] leading-5 text-muted-foreground">Email delivery hasn’t been configured for this workspace yet.</p>}
       {slack && settings.slackConnected && (settings.slackCanChooseChannel
         ? <SlackChannelSelect project={project} uid={uid} value={destination} onChange={setDestination} currentName={settings.slackChannel} disabled={pending} />
         : <p className="text-xs text-muted-foreground">Reconnect Slack to choose channels here.</p>)}
-      <div className="grid items-end gap-4 sm:grid-cols-2">
+      {adjustable && <><div className="grid items-end gap-4 sm:grid-cols-2">
         <IntegrationSelect label="Digest frequency" value={cadence} onChange={setCadence} disabled={pending} options={[{ value: "hourly", label: "Every hour" }, { value: "daily", label: "Every 24 hours" }]} />
-        <div className="flex h-10 items-center"><Checkbox label="Send feedback digests" checked={enabled} onCheckedChange={setEnabled} disabled={pending || !ready} /></div>
+        <div className="flex h-10 items-center"><Checkbox label="Send feedback digests" checked={enabled} onCheckedChange={setEnabled} disabled={pending || (!ready && !enabled)} /></div>
       </div>
       <dl className="grid gap-3 border-y border-border py-4 text-xs sm:grid-cols-2">
         <div><dt className="text-muted-foreground">Next check</dt><dd className="mt-1">{state.enabled ? date(state.nextRunAt) : "Delivery paused"}</dd></div>
         <div><dt className="text-muted-foreground">Last delivered</dt><dd className="mt-1">{date(state.lastSentAt)}{state.lastSentAt ? ` · ${state.lastCount} responses` : ""}</dd></div>
-      </dl>
+      </dl></>}
       {state.error && <ErrorMessage>{state.error}</ErrorMessage>}
       <ErrorMessage>{error}</ErrorMessage>
-      <AlertDialog.Root open={disconnecting} onOpenChange={(open) => { if (!pending) setDisconnecting(open); }}>
-        <AlertDialog.Portal>
-          <AlertDialog.Backdrop forceRender onClick={() => { if (!pending) setDisconnecting(false); }} className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" />
-          <AlertDialog.Popup className="fixed left-1/2 top-1/2 z-[71] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-md border border-border bg-background p-6 text-foreground shadow-xl">
-            <AlertDialog.Title className="text-xl">Disconnect Slack?</AlertDialog.Title>
-            <AlertDialog.Description className="text-sm leading-6 text-muted-foreground">Slack digests for this project will stop. You can reconnect the workspace anytime.</AlertDialog.Description>
-            <ErrorMessage>{error}</ErrorMessage>
-            <div className="flex justify-end gap-2"><Button variant="secondary" disabled={pending} onClick={() => setDisconnecting(false)}>Cancel</Button><Button variant="destructive" loading={pending} onClick={() => save(true)}>Disconnect Slack</Button></div>
-          </AlertDialog.Popup>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+      <ConfirmDialog open={disconnecting} onClose={() => setDisconnecting(false)} title="Disconnect Slack?" description="Slack digests for this project will stop. You can reconnect the workspace anytime." confirmLabel="Disconnect Slack" pending={pending} error={error} onConfirm={() => save(true)} />
       <ToastNotice message={message} onClose={dismissMessage} />
-      <div className="flex flex-wrap gap-2">
+      {adjustable && <div className="flex flex-wrap gap-2">
         <Button onClick={() => save()} disabled={pending || !dirty}>Save {slack ? "Slack" : "email"}</Button>
         <Button variant="secondary" onClick={test} disabled={pending || !ready || dirty}>Send test digest</Button>
-      </div>
+      </div>}
     </div>
   </SettingsSection>;
 }
 function ProjectConnections({ project, uid }) {
   const { data, loading, error, reload, setData } = useApiResource(`/integrations/${project._id}`, uid);
   if (loading) return <LoadingState variant="integrations" />;
-  if (error) return <div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button onClick={reload}>Try again</Button></div>;
-  return <div className="space-y-10">
+  if (error) return <LoadError onRetry={reload}>{error}</LoadError>;
+  return <div className="space-y-6 divide-y divide-border *:pb-6 *:last:pb-0">
     <Channel channel="slack" project={project} settings={data} uid={uid} onSaved={setData} />
     <Channel channel="email" project={project} settings={data} uid={uid} onSaved={setData} />
   </div>;
@@ -162,6 +154,6 @@ export default function Integrations() {
   return <>
     <PageHeader title="Integrations" description="Bring feedback summaries to your team, in Slack or your inbox." action={selector} />
     <ToastNotice message={toast} onClose={dismissToast} />
-    {loading ? <LoadingState variant="integrations" /> : error ? <div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button onClick={reload}>Try again</Button></div> : !projects.length ? <EmptyState title="Create a project first" description="Once you have a project, you can connect Slack and email digests here." /> : <ProjectConnections key={project._id} project={project} uid={user?.uid} />}
+    {loading ? <LoadingState variant="integrations" /> : error ? <LoadError onRetry={reload}>{error}</LoadError> : !projects.length ? <EmptyState title="Create a project first" description="Once you have a project, you can connect Slack and email digests here." /> : <ProjectConnections key={project._id} project={project} uid={user?.uid} />}
   </>;
 }

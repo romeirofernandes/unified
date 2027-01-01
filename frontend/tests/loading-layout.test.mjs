@@ -23,8 +23,8 @@ new Function("require", "module", "exports", result.outputFiles[0].text)(
   createRequire(import.meta.url), mod, mod.exports,
 );
 for (const [path, heading, content] of [
-  ["/dashboard", "Your projects", "Customer feedback"],
-  ["/project/project-1/feedbacks", "Responses", "Response preview"],
+  ["/dashboard", "Projects", "Customer feedback"],
+  ["/project/project-1/feedbacks", "Responses", "person@example.com"],
   ["/dashboard/integrations", "Integrations", "Digest frequency"],
   ["/dashboard/workbench", "Workbench", "In progress"],
   ["/dashboard/pull-requests", "Pull requests", "Expected result"],
@@ -46,7 +46,7 @@ for (const path of ["/login", "/signup", "/docs", "/missing"]) {
   test(`${path} has no fabricated workspace skeleton`, () => {
     const markup = mod.exports.render(path, "route");
     assert.match(markup, /Loading page/);
-    assert.doesNotMatch(markup, /aria-busy|Customer feedback|Your projects/);
+    assert.doesNotMatch(markup, /aria-busy|Customer feedback|Loading your projects/);
   });
 }
 test("skeleton visibility has no timer", async () => {

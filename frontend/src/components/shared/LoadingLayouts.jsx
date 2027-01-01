@@ -17,14 +17,14 @@ import "skullet/styles.css";
 // Titles match the loaded pages, so the header never changes under the reader.
 const routePages = {
   inbox: ["Inbox", "Every response gets an answer."],
-  projects: ["Your projects"],
+  projects: ["Projects", "Loading your projects"],
   responses: ["Responses"],
-  integrations: ["Integrations", "Send new feedback to Slack or your inbox."],
-  workbench: ["Workbench"],
+  integrations: ["Integrations", "Bring feedback summaries to your team, in Slack or your inbox."],
+  workbench: ["Workbench", "Turn feedback into action. Track your project’s issues through to completion."],
   run: ["Fix pipeline"],
   "pull-requests": ["Pull requests", "Turn a small feedback issue into a draft you can review."],
-  settings: ["Settings"],
-  docs: ["Documentation"],
+  settings: ["Settings", "Manage your account and make the workspace feel like yours."],
+  docs: ["Documentation", "Set up the widget, connect your own form, and bring feedback into your workflow."],
 };
 const pickerPages = ["inbox", "workbench", "integrations", "pull-requests"];
 

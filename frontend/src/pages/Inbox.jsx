@@ -9,7 +9,7 @@ import OutcomeActions from "@/components/inbox/OutcomeActions";
 import { useInbox } from "@/components/inbox/use-inbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import PageHeader from "@/components/shared/PageHeader";
-import { EmptyState, ErrorMessage, LoadingState } from "@/components/shared/PageState";
+import { EmptyState, LoadingState, LoadError } from "@/components/shared/PageState";
 import ProjectPicker from "@/components/shared/ProjectPicker";
 import ToastNotice from "@/components/shared/ToastNotice";
 import { Button } from "@/components/ui/button";
@@ -115,13 +115,13 @@ function ProjectInbox({ project, uid, params, setParams }) {
   return <div className="flex min-h-0 flex-1 flex-col gap-5">
     <ToastNotice noticeId={notice.id} message={notice.message} action={notice.action} onClose={dismiss} />
     <Tabs value={filter} onValueChange={showFilter} variant="underline" className="shrink-0">
-      <TabsList aria-label="Filter responses">
+      <TabsList aria-label="Filter responses" className="flex w-full">
         {inboxStates.map((state) => <TabsTrigger key={state} value={state} onMouseEnter={() => inbox.prefetchFilter(state)} onFocus={() => inbox.prefetchFilter(state)}>
           {outcomeLabels[state]}{counts && <span className="ms-2 text-xs font-normal tabular-nums text-muted-foreground">{counts[state]}</span>}
         </TabsTrigger>)}
       </TabsList>
     </Tabs>
-    {inbox.error && !page ? <div className="space-y-3"><ErrorMessage>{inbox.error}</ErrorMessage><Button variant="secondary" onClick={inbox.refresh}>Try again</Button></div>
+    {inbox.error && !page ? <LoadError onRetry={inbox.refresh}>{inbox.error}</LoadError>
       : waiting ? <div className="min-h-0 flex-1 animate-in fade-in delay-200 fill-mode-backwards"><Skeleton loading id="inbox-responses" label="Loading responses"><InboxPanesLoading /></Skeleton></div>
         : !items.length && !page.nextCursor ? <InboxEmpty filter={filter} counts={counts} onFilter={showFilter} />
           : <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex-row">
@@ -153,7 +153,7 @@ export default function Inbox() {
   const project = projects.find((item) => item._id === params.get("project")) || projects[0];
   return <>
     <PageHeader title="Inbox" description="Every response gets an answer." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={(value) => setParams({ project: value })} />} />
-    {loading ? <LoadingState variant="inbox" /> : error && !data ? <div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button variant="secondary" onClick={reload}>Try again</Button></div>
+    {loading ? <LoadingState variant="inbox" /> : error && !data ? <LoadError onRetry={reload}>{error}</LoadError>
       : !project ? <EmptyState title="Create a project first" description="Its responses will arrive here, ready for an answer." />
         : <ProjectInbox key={`${user?.uid}:${project._id}`} project={project} uid={user?.uid} params={params} setParams={setParams} />}
   </>;

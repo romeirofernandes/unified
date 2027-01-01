@@ -35,7 +35,7 @@ export default function AppearanceSettings() {
             <span className="flex w-full flex-col overflow-hidden rounded-lg border border-border p-2 transition-colors hover:bg-muted/60 peer-checked:border-fluid-accent peer-checked:ring-1 peer-checked:ring-fluid-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
               <span
                 aria-hidden="true"
-                className={`flex min-h-20 flex-1 overflow-hidden rounded-md border border-black/10 ${value === "light" ? "bg-white" : value === "dark" ? "bg-[#141414]" : "bg-linear-to-r from-white from-50% to-[#141414] to-50%"}`}
+                className={`flex min-h-20 flex-1 overflow-hidden rounded-md border border-black/10 bg-origin-border ${value === "light" ? "bg-white" : value === "dark" ? "bg-[#141414]" : "bg-linear-to-r from-white from-50% to-[#141414] to-50%"}`}
               >
                 <span
                   className={`w-1/4 border-e border-black/10 ${value === "dark" ? "bg-white/5" : "bg-black/5"}`}

@@ -9,7 +9,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import ProjectPicker from "@/components/shared/ProjectPicker";
 import FormField from "@/components/shared/FormField";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
-import { ErrorMessage, LoadingState, EmptyState } from "@/components/shared/PageState";
+import { ErrorMessage, LoadingState, EmptyState, LoadError } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -65,7 +65,7 @@ function RunDetail({ runId, projectId, uid, refreshList }) {
     finally { guard.current = false; setPending(false); }
   }
   if (loading) return <LoadingState variant="run" />;
-  if (loadError) return <div className="space-y-3"><ErrorMessage>{loadError}</ErrorMessage><Button variant="secondary" onClick={reload}>Retry</Button></div>;
+  if (loadError) return <LoadError onRetry={reload}>{loadError}</LoadError>;
   const stages = pipelineStates(run);
   const current = stages.find(stage => stage.state === "failed") || stages.find(stage => stage.state === "active") || stages[0];
   const stage = stages.find(item => item.id === selected) || current;
@@ -113,12 +113,12 @@ function ProjectPullRequests({ project, uid, params, setParams }) {
     finally { guard.current = false; setPending(false); }
   }
   if (loading) return <LoadingState variant="pull-requests" />;
-  if (error) return <div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button variant="secondary" onClick={reload}>Retry</Button></div>;
+  if (error) return <LoadError onRetry={reload}>{error}</LoadError>;
   return <>
     <RepositoryConnection key={`${project._id}-${data.connection?.connectedAt || "new"}-${params.get("github") || ""}`} projectId={project._id} uid={uid} data={data} busy={busy} reload={reload} result={params.get("github")} />
     {data.connection && <>
       <section aria-label="New assessment" className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6"><h2 className="text-base font-semibold">Start with one issue</h2>
-        {board.error ? <div className="space-y-2"><ErrorMessage>{board.error}</ErrorMessage><Button variant="secondary" onClick={board.reload}>Reload issues</Button></div> : <form onSubmit={assess} className="space-y-4">
+        {board.error ? <LoadError onRetry={board.reload}>{board.error}</LoadError> : <form onSubmit={assess} className="space-y-4">
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
             <div className="space-y-3"><div className="space-y-2"><p id={selectId} className="text-sm text-muted-foreground">Workbench issue</p><Select value={issueId} disabled={pending || board.loading || !issues.length || busy} onValueChange={value => { setParams(previous => { const next = new URLSearchParams(previous); next.set("issue", value); return next; }); setAcceptance(""); setSubmitError(""); }}><SelectTrigger aria-labelledby={selectId} placeholder={board.loading ? "Loading issues…" : issues.length ? "Choose an open issue" : "No open issues"} className="h-10 w-full rounded-md bg-background" /><SelectContent>{issues.map(item => <SelectItem key={item._id} value={item._id}>{item.title}</SelectItem>)}</SelectContent></Select></div>{issue?.description && <p className="break-words text-sm leading-6 text-muted-foreground">{issue.description}</p>}</div>
             <FormField as="textarea" label="Expected result" rows={3} maxLength={4000} minLength={20} required value={acceptance} disabled={pending || busy} onChange={event => setAcceptance(event.target.value)} placeholder="Describe the exact behavior this fix should produce." />
@@ -137,5 +137,5 @@ export default function PullRequests() {
   const [params, setParams] = useSearchParams();
   const projects = data || [];
   const project = projects.find(item => item._id === params.get("project")) || projects[0];
-  return <><PageHeader title="Pull requests" description="Turn a small feedback issue into a draft you can review." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={value => setParams({ project: value })} />} />{loading ? <LoadingState variant="pull-requests" /> : error ? <div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button onClick={reload}>Retry</Button></div> : !project ? <EmptyState title="Create a project first" description="Connect a repository once your project has feedback to work on." /> : <ProjectPullRequests key={project._id} project={project} uid={user?.uid} params={params} setParams={setParams} />}</>;
+  return <><PageHeader title="Pull requests" description="Turn a small feedback issue into a draft you can review." action={project && <ProjectPicker projects={projects} value={project._id} triggerClassName="bg-card hover:bg-card" onChange={value => setParams({ project: value })} />} />{loading ? <LoadingState variant="pull-requests" /> : error ? <LoadError onRetry={reload}>{error}</LoadError> : !project ? <EmptyState title="Create a project first" description="Connect a repository once your project has feedback to work on." /> : <ProjectPullRequests key={project._id} project={project} uid={user?.uid} params={params} setParams={setParams} />}</>;
 }

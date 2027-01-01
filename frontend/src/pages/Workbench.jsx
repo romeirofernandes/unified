@@ -7,7 +7,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import ProjectPicker from "@/components/shared/ProjectPicker";
 import FormField from "@/components/shared/FormField";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
-import { ErrorMessage, LoadingState, EmptyState } from "@/components/shared/PageState";
+import { ErrorMessage, LoadingState, EmptyState, LoadError } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
@@ -127,9 +127,9 @@ function ProjectBoard({ project, uid, renderHeader }) {
   }
   function create(status = "todo") { setError(""); setEditing({ status }); }
   if (loading) return <>{renderHeader()}<LoadingState variant="workbench" /></>;
-  if (loadError) return <>{renderHeader()}<div className="space-y-3"><ErrorMessage>{loadError}</ErrorMessage><Button onClick={reload}>Try again</Button></div></>;
+  if (loadError) return <>{renderHeader()}<LoadError onRetry={reload}>{loadError}</LoadError></>;
   return <>
-    {renderHeader(<><Button variant="secondary" disabled={pending} onClick={() => mutate("POST", { _id: "load-unresolved" })}>Load unresolved</Button><Button className="gap-2" disabled={pending} onClick={() => create()}><HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />New issue</Button></>)}
+    {renderHeader(<><Button variant="secondary" disabled={pending} onClick={() => mutate("POST", { _id: "load-unresolved" })}>Load unresolved</Button><Button disabled={pending} onClick={() => create()}><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />New issue</span></Button></>)}
     <div className="flex min-h-0 flex-1 flex-col gap-5">
     <p role="status" className="sr-only">{announcement}</p>
     {!editing && !deleting && <ErrorMessage>{error}</ErrorMessage>}
@@ -152,7 +152,7 @@ export default function Workbench() {
     {action}
   </div>} />;
   if (loading) return <>{renderHeader()}<LoadingState variant="workbench" /></>;
-  if (error) return <>{renderHeader()}<div className="space-y-3"><ErrorMessage>{error}</ErrorMessage><Button onClick={reload}>Try again</Button></div></>;
+  if (error) return <>{renderHeader()}<LoadError onRetry={reload}>{error}</LoadError></>;
   if (!project) return <>{renderHeader()}<EmptyState title="Create a project first" description="Your project’s feedback issues will appear here once a summary is generated." /></>;
   return <ProjectBoard key={project._id} project={project} uid={user?.uid} renderHeader={renderHeader} />;
 }

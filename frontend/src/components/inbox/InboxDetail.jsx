@@ -34,29 +34,31 @@ export default function InboxDetail({ item, fields, projectId, form, onEdit, onC
         <MoveButton label="Next response" keys="J" icon={ArrowDown01Icon} disabled={last} onClick={() => onMove(1)} />
       </div>
     </header>
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-7 lg:px-8 lg:py-10">
-      <div className="max-w-2xl space-y-8">
-        <div className="space-y-3">
-          {primary ? <>
+    <div ref={scroller} className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="grid min-h-full @3xl:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0 space-y-8 px-5 py-6 lg:px-8 lg:py-8">
+          {primary ? <div className="space-y-2">
             <p className="text-xs text-muted-foreground">{primary.label}</p>
-            <blockquote className="whitespace-pre-wrap break-words font-heading text-xl leading-[1.4] font-semibold tracking-[-0.022em] text-pretty lg:text-2xl">{primary.value}</blockquote>
-          </> : <p className="text-sm text-muted-foreground">This response has no answers.</p>}
+            <blockquote className="max-w-2xl whitespace-pre-wrap break-words font-heading text-xl leading-[1.4] font-semibold tracking-[-0.022em] text-pretty">{primary.value}</blockquote>
+          </div> : <p className="text-sm text-muted-foreground">This response has no answers.</p>}
+          <div className="max-w-2xl space-y-5">
+            {state !== "open" && <div className="flex flex-wrap items-center gap-2 text-sm">
+              <OutcomeIcon state={state} /><span>{outcomeLabels[state]}</span>
+              <span className="text-muted-foreground">{dateFormat.format(new Date(item.outcome.decidedAt))}{replied ? `. Reply sent ${dateFormat.format(new Date(replied))}` : ""}</span>
+              <Button variant="ghost" className="ms-auto" onClick={() => onChoose("open")}>Reopen</Button>
+            </div>}
+            <FormField as="textarea" label="Note" rows={4} maxLength={1000} value={form.note} onChange={(event) => onEdit({ note: event.target.value })} />
+            {item.canReply && !replied && <Checkbox checked={form.send} onCheckedChange={(send) => onEdit({ send })} label="Send this reply" description="Choosing Fixed emails your note to the reporter. An email can’t be unsent." />}
+          </div>
         </div>
-        {facts.length > 0 && <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">{facts.map((answer) => <div key={answer.id} className="min-w-0 space-y-1"><dt className="text-xs text-muted-foreground">{answer.label}</dt><dd className="whitespace-pre-wrap break-words text-sm leading-6">{answer.value}</dd></div>)}</dl>}
-        {item.issues?.length > 0 && <div className="space-y-2"><p className="text-xs text-muted-foreground">Linked issues</p><IssueTags issues={item.issues} projectId={projectId} /></div>}
-        <div className="space-y-5 border-t border-border pt-7">
-          {state !== "open" && <div className="flex flex-wrap items-center gap-2 text-sm">
-            <OutcomeIcon state={state} /><span>{outcomeLabels[state]}</span>
-            <span className="text-muted-foreground">{dateFormat.format(new Date(item.outcome.decidedAt))}{replied ? `. Reply sent ${dateFormat.format(new Date(replied))}` : ""}</span>
-            <Button variant="ghost" className="ms-auto" onClick={() => onChoose("open")}>Reopen</Button>
-          </div>}
-          <FormField label="Owner" maxLength={80} autoComplete="off" value={form.owner} onChange={(event) => onEdit({ owner: event.target.value })} className="sm:max-w-xs" />
-          <FormField as="textarea" label="Note" rows={3} maxLength={1000} value={form.note} onChange={(event) => onEdit({ note: event.target.value })} />
-          {item.canReply && !replied && <Checkbox checked={form.send} onCheckedChange={(send) => onEdit({ send })} label="Send this reply" description="Choosing Fixed emails your note to the reporter. An email can’t be unsent." />}
+        <div className="min-w-0 space-y-6 border-border px-5 py-6 max-@3xl:border-t lg:px-8 @3xl:border-s @3xl:px-5 @3xl:py-8">
+          <FormField label="Owner" maxLength={80} autoComplete="off" value={form.owner} onChange={(event) => onEdit({ owner: event.target.value })} />
+          {facts.length > 0 && <dl className="space-y-4">{facts.map((answer) => <div key={answer.id} className="min-w-0 space-y-1"><dt className="text-xs text-muted-foreground">{answer.label}</dt><dd className="whitespace-pre-wrap break-words text-sm leading-6">{answer.value}</dd></div>)}</dl>}
+          {item.issues?.length > 0 && <div className="space-y-2"><p className="text-xs text-muted-foreground">Linked issues</p><IssueTags issues={item.issues} projectId={projectId} /></div>}
         </div>
       </div>
     </div>
-    <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border px-5 py-4 lg:px-8">
+    <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border px-5 py-3 lg:px-8">
       <OutcomeActions current={state} sending={form.send} onChoose={onChoose} />
       {changed && !form.send && <Button onClick={onSave}>Save changes</Button>}
     </footer>

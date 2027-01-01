@@ -1,5 +1,5 @@
 export const backgroundOptions = [
-  { value: "cursor", label: "Cursor trail", description: "Blue pixels follow your pointer." },
+  { value: "cursor", label: "Cursor trail", description: "Pixels follow your pointer." },
   { value: "glyph", label: "Glyphs", description: "A drifting field of characters." },
   { value: "plain", label: "Plain", description: "A clean, still background." },
 ];

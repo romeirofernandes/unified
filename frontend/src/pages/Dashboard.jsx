@@ -88,7 +88,8 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        title="Your projects"
+        title="Projects"
+        description={data ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}` : "Loading your projects"}
         action={
           <Button onClick={openCreate} disabled={loading}>
             Create project
@@ -101,7 +102,7 @@ export default function Dashboard() {
       ) : (
         data &&
         (projects.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {projects.map((project) => (
               <ProjectCard
                 key={project._id}
