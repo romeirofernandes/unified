@@ -17,10 +17,11 @@ router.use("/:projectId", async (req, res, next) => {
 });
 router.get("/:projectId", async (req, res) => {
   try {
-    const project = await Project.findOne({ _id: req.params.projectId }).select("name fields appearance theme userId shippingUpdatesEnabled").lean();
+    const project = await Project.findOne({ _id: req.params.projectId }).select("name fields appearance theme userId shippingUpdatesEnabled capture").lean();
     if (!project || !await User.exists({ _id: project.userId, deleting: { $ne: true } })) return res.status(404).json({ message: "Form not found." });
     const { name, fields, appearance, theme } = project;
-    res.json({ name, fields, appearance, theme, shippingUpdatesEnabled: project.shippingUpdatesEnabled === true });
+    const capture = { details: project.capture?.details === true, screenshot: project.capture?.screenshot === true };
+    res.json({ capture, name, fields, appearance, theme, shippingUpdatesEnabled: project.shippingUpdatesEnabled === true });
   } catch { res.status(503).json({ message: "Could not load feedback form." }); }
 });
 router.post("/:projectId", async (req, res) => {

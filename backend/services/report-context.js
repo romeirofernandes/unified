@@ -1,0 +1,60 @@
+const { redact } = require("./feedback-item");
+
+function captureSettings(value = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.entries(value).some(([key, flag]) => !["details", "screenshot"].includes(key) || typeof flag !== "boolean")) {
+    throw Object.assign(new Error("Use true or false for details and screenshot capture."), { status: 400 });
+  }
+  return value;
+}
+
+function clean(value) {
+  return typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}]/gu, "").trim() : "";
+}
+
+function pageUrl(value) {
+  try {
+    const url = new URL(clean(value));
+    if (!["https:", "http:"].includes(url.protocol)) return;
+    const path = url.pathname.split("/").map(segment => {
+      const part = decodeURIComponent(segment);
+      if (part.length >= 20 || /[@%/?#\p{Cc}\p{Cf}]|^\d+$|[a-f\d]{8,}|\d{5,}|^(?:token|key|sk|pk)[_=-]/iu.test(part) ||
+          (part.length >= 8 && /\d/.test(part) && /[a-z]/i.test(part))) return ":id";
+      return segment;
+    });
+    return (url.origin + path.join("/")).slice(0, 500);
+  } catch { return undefined; }
+}
+
+function errorMessage(value) {
+  if (typeof value !== "string" || value.length > 8192) return "";
+  return redact(clean(value))
+    .replace(/\b(?:bearer|basic)\s+\S+/gi, "[redacted]")
+    .replace(/\b(?:[\w-]*token|[\w-]*key|password|secret|authorization|cookie)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi, "[redacted]")
+    .replace(/\S+/g, word => /@|%40|(?:sk|pk|ghp|github_pat|xox[baprs])[-_]|[\w+/-]{20,}|\d{6,}/i.test(word) ? "[redacted]" : word)
+    .slice(0, 300);
+}
+
+function cleanContext(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const result = {};
+  const page = pageUrl(value.page);
+  if (page) result.page = page;
+  for (const [key, limit] of Object.entries({ browser: 120, system: 120, viewport: 20, language: 35, appVersion: 80 })) {
+    const text = redact(clean(value[key])).slice(0, limit);
+    if (text) result[key] = text;
+  }
+  if (Array.isArray(value.errors)) {
+    const errors = [];
+    for (const entry of value.errors.slice(0, 5)) {
+      const message = errorMessage(entry?.message);
+      if (!message) continue;
+      const at = typeof entry.at === "string" || typeof entry.at === "number" ? new Date(entry.at) : null;
+      errors.push(at && Number.isFinite(at.getTime()) ? { message, at } : { message });
+    }
+    if (errors.length) result.errors = errors;
+  }
+  if (Object.keys(result).length) return result;
+}
+
+module.exports = { captureSettings, cleanContext };
