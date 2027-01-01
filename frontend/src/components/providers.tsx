@@ -1,4 +1,3 @@
-import { cycleWorkspaceBackground } from "@/lib/workspace-background";
 import { useEffect, type ReactNode } from "react";
 import { ThemeProvider, useTheme } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -17,7 +16,7 @@ function AppearanceShortcut() {
           ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
       if (
-        !["d", "b"].includes(event.key.toLowerCase()) ||
+        event.key.toLowerCase() !== "d" ||
         event.defaultPrevented ||
         event.isComposing ||
         event.repeat ||
@@ -31,12 +30,8 @@ function AppearanceShortcut() {
       }
 
       event.preventDefault();
-      if (event.key.toLowerCase() === "b") {
-        cycleWorkspaceBackground();
-      } else {
-        // A keyboard toggle is instant; the button cross-fades.
-        setTheme(resolvedTheme === "dark" ? "light" : "dark");
-      }
+      // A keyboard toggle is instant; the button cross-fades.
+      setTheme(resolvedTheme === "dark" ? "light" : "dark");
     }
 
     window.addEventListener("keydown", handleKeyDown);
