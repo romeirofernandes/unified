@@ -133,12 +133,12 @@ async function fixRun(run, d, filter) {
   const { patch, updated, review } = await proposePatch(run, d, files, trace);
   if (run.requiredCheck && run.testLocation) await event(d, filter, "generating", "Writing one regression test.", { "evidence.test": { status: "writing" } });
   const { content, lines, ...test } = await proof.prepareTest(run, d, api, files, patch, system);
-  await liveProject(run, d);
+  const project = await liveProject(run, d);
   if ((await api(`/commits/${encodeURIComponent(run.baseBranch)}`)).sha !== run.baseSha) throw fail("The base branch changed during generation. Assess the issue again.");
-  run.evidence = { test, reports: await reportsFor(run, await liveProject(run, d)) };
+  run.evidence = { test, reports: await reportsFor(run, project) };
   run.patch = patch;
   run.branch = `unified/fix-${run._id}`;
-  const saved = await event(d, filter, "publishing", "Patch validated. Opening a draft pull request.", { patch, evidence: run.evidence, branch: run.branch, review: { approved: true, reason: review.reason } });
+  const saved = await event(d, filter, "publishing", content ? "Publishing the regression test alone." : "Patch validated. Opening a draft pull request.", { patch, evidence: run.evidence, branch: run.branch, review: { approved: true, reason: review.reason } });
   if (!saved.matchedCount) return;
   // Persist the deterministic branch before any external write. A timeout can be reconciled by branch/PR identity.
   const existing = await api(`/git/ref/heads/${run.branch}`, { allow404: true });
@@ -147,7 +147,7 @@ async function fixRun(run, d, filter) {
   const commit = content
     ? await createCommit(api, run.baseTree, [{ path: test.path, content }], run.baseSha, "test: reproduce reported behavior")
     : await createCommit(api, run.baseTree, updated, run.baseSha, `fix: ${publicText(run.issue.title, 160)}`);
-  await event(d, filter, "publishing", `Created commit ${commit.sha.slice(0, 12)} for the proposed fix.`, {}, "pr", { operation: "publish:commit", tool: "git", label: "Create commit", target: run.branch, state: "complete" });
+  await event(d, filter, "publishing", `Created commit ${commit.sha.slice(0, 12)} for the ${content ? "regression test" : "proposed fix"}.`, {}, "pr", { operation: "publish:commit", tool: "git", label: "Create commit", target: run.branch, state: "complete" });
   // Recheck project ownership immediately before the first visible side effect.
   await liveProject(run, d);
   if (!await d.Run.exists({ ...filter, leaseUntil: { $gt: new Date() } })) return;
@@ -170,6 +170,13 @@ async function fixRun(run, d, filter) {
 function traceModel(run, d, owned, repair = false) {
   const ask = d.ask;
   d.ask = async options => {
+    // Feedback-derived issue text can contain the same contact details as a report.
+    const input = JSON.parse(options.messages[1].content);
+    if (input.issue) {
+      input.issue = { title: publicText(input.issue.title), description: publicText(input.issue.description, 4000) };
+      input.acceptance = publicText(input.acceptance, 4000);
+      options.messages[1].content = JSON.stringify(input);
+    }
     const status = repair ? "awaiting_checks" : run.status === "queued" ? "assessing" : "generating";
     const model = run.model || process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
     const characters = JSON.stringify(options.messages).length;
@@ -231,7 +238,8 @@ async function readChecks(api, run) {
   // Keep failures visible even when the saved check list is capped.
   result.checks.sort((a, b) => Number(a.conclusion === "success") - Number(b.conclusion === "success"));
   const matching = checks.filter(item => item.name === run.requiredCheck);
-  const exact = matching.length === 1 && matching[0].head_sha === run.headSha && !statuses.some(item => item.context === run.requiredCheck);
+  const contexts = statuses.filter(item => item.context === run.requiredCheck);
+  const exact = matching.length + contexts.length === 1 && (matching[0]?.head_sha || contexts[0]?.commitSha) === run.headSha;
   const failed = result.status === "needs_attention" ? failures(run, checks, statuses) : [];
   return { result, failed: failed.map(item => ({ ...item, exact })), exactSuccess: exact && result.status === "checks_passed" };
 }
@@ -365,9 +373,9 @@ async function continueProof(run, d) {
   if (!saved.matchedCount) return;
   const owned = () => ({ _id: run._id, active: true, leaseToken: token, takeoverReason: null, leaseUntil: { $gt: new Date() } });
   const waiting = { active: false, leaseUntil: null, nextCheckAt: new Date(Date.now() + 60000) };
-  async function renew() {
+  async function renew(pushing = false) {
     const leaseUntil = lease();
-    const renewed = await d.Run.updateOne(owned(), { $set: { leaseUntil } });
+    const renewed = await d.Run.updateOne(owned(), { $set: { leaseUntil, ...(pushing && { "proof.pushStarted": true }) } });
     return renewed.matchedCount && await d.Run.exists(owned()) && Date.now() + 20000 < +leaseUntil;
   }
   async function stop() {
@@ -388,8 +396,8 @@ async function continueProof(run, d) {
     const state = run.proof;
     const current = await ref(branch);
     if (!current && !state.fixSha && run.status === "failed") {
-      await event(d, owned(), "closed", "No test branch was created. Start a fresh assessment.", { active: false, leaseUntil: null });
-      await restoreWorkbench(run, d);
+      const closed = await event(d, owned(), "closed", "No test branch was created. Start a fresh assessment.", { active: false, leaseUntil: null });
+      if (closed.matchedCount) await restoreWorkbench(run, d);
       return;
     }
     if (current !== state.testSha && !(state.fixSha && !state.fallback && current === state.fixSha)) return stop();
@@ -403,6 +411,8 @@ async function continueProof(run, d) {
       const files = await Promise.all(run.files.map(file => d.sourceFile(run, api, file, d.Blob)));
       const updated = applyPatch(files, run.patch);
       state.fallback = test.status === "unproven";
+      state.checkId = test.checkId;
+      delete test.checkId;
       if (!await d.Run.exists(owned())) return;
       const commit = await createCommit(api, state.fallback ? run.baseTree : state.tree, updated,
         state.fallback ? run.baseSha : state.testSha, `fix: ${publicText(run.issue.title, 160)}`);
@@ -415,13 +425,21 @@ async function continueProof(run, d) {
     const target = await ref(run.branch);
     if (!state.fallback && target !== current) return stop();
     if (target !== state.fixSha) {
-      if (state.fallback ? target : target !== state.testSha) return stop();
+      // A previous write might have succeeded and then been reset by a person.
+      if (state.pushStarted || (state.fallback ? target : target !== state.testSha)) return stop();
       if (await findPull(api, { ...run, branch })) return stop();
       if (state.fallback && (await ref(branch) !== state.testSha || await findPull(api, run))) return stop();
-      if (!state.fallback && (await proof.beforeResult(api, run, readChecks))?.status !== "failed_before")
-        throw fail("The test results changed. Recover publication after reviewing the checks.");
+      if (!state.fallback && (await proof.beforeResult(api, run, readChecks))?.checkId !== state.checkId) {
+        // Nothing was pushed. Drop the proposal and evaluate fresh results on the next poll.
+        const reason = "The test results changed. Waiting for fresh checks.";
+        await event(d, owned(), "awaiting_checks", reason, {
+          ...waiting, "proof.fixSha": null, "proof.checkId": null,
+          "evidence.test": { status: "checking_before", path: run.evidence.test.path, reason },
+        });
+        return;
+      }
       await verifyBase();
-      if (!await renew()) return;
+      if (!await renew(true)) return;
       if (state.fallback) await api("/git/refs", { method: "POST", body: { ref: `refs/heads/${run.branch}`, sha: state.fixSha } });
       else await updateBranch(branch, state.testSha, state.fixSha);
     }

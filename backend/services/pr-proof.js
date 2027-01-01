@@ -12,7 +12,7 @@ function testLocation(tree, id) {
   }
 }
 function checkBudget(patch, lines) {
-  if (!lines) return;
+  if (!Number.isInteger(lines) || lines < 1) throw fail("The saved test budget is missing.");
   const total = patch.reduce((sum, edit) => sum + edit.before.split("\n").length + edit.after.split("\n").length, lines);
   if (new Set(patch.map(edit => edit.path)).size >= limits.changedFiles || total > limits.changedLines || patch.length >= limits.edits)
     throw fail("The fix and its test exceed the combined patch limit.");
@@ -49,12 +49,15 @@ async function beforeResult(api, run, readChecks) {
   if (failed.length !== 1 || !failed[0].exact || failed[0].conclusion !== "failure")
     return unproven("The check did not identify a single test failure.");
   const details = await evidence(api, failed);
-  if (!details.includes(path) || !/assertionerror|expect\(|expected\b.*(?:received|actual|to be|to equal)|unable to find an element/is.test(details)
+  const related = details.split("\n").some((line, index, lines) => line.includes(path)
+    && /assertionerror|expect\(|expected\b.*(?:received|actual|to be|to equal)|unable to find an element/i.test(line + " " + (lines[index + 1] || "")));
+  const id = failed[0].statusId ?? failed[0].id;
+  if (!Number.isSafeInteger(id) || !related
     || /\b(?:install|setup|lint|eslint|syntaxerror|typeerror|referenceerror|compilation|cannot find module|failed to resolve|timeout|timed out)\b/i.test(details))
     return unproven("The failure could not be attributed to the new test.");
   const base = await readChecks(api, { ...run, headSha: run.baseSha });
   if (!base.exactSuccess) return unproven("The required check was not green on the base commit.");
-  return { status: "failed_before", reason: "The new test failed before the fix. Check the fix commit before merging.", path, beforeUrl: commitUrl(run, run.headSha) };
+  return { status: "failed_before", checkId: `${failed[0].statusId ? "status" : "check"}:${id}`, reason: "The new test failed before the fix. Check the fix commit before merging.", path, beforeUrl: commitUrl(run, run.headSha) };
 }
 function commitUrl(run, sha) { return `https://github.com/${run.repository}/commit/${sha}/checks`; }
 module.exports = { testLocation, prepareTest, checkBudget, beforeResult, commitUrl, unproven };

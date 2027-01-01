@@ -3,15 +3,16 @@ const { redact } = require("./feedback-item");
 const { scrub } = require("./pr-checks");
 
 function publicText(value, limit = 320) {
-  const text = scrub(redact(String(value || "").normalize("NFKC")), 16000)
-    .replace(/\p{Cf}/gu, "")
-    .replace(/\S+/gu, word => /@|:\/\/|www\.|[\p{L}\d-]+\.[\p{L}]{2,}\b|#\d|[\w-]{24}/iu.test(word) ? "[removed]" : word)
+  const text = scrub(redact(String(value || "").normalize("NFKC").replace(/\p{Cf}/gu, "")), 16000)
+    .replace(/\b(?:token|password|passcode|api[ _-]?key|secret)\s+(?:is\s+)?\S+/gi, "[removed]")
+    .replace(/\S+/gu, word => /@|:\/\/|www\.|[\p{L}\d-]\.[\p{L}]{2,}\b|#\d|(?:^|\W)\/\S+|[\w-]{24}/iu.test(word) ? "[removed]" : word)
     .replace(/(?:\+?\d[\s().-]*){7,}/g, "[phone] ")
     .replace(/\b\p{Lu}[\p{L}'’-]+(?:[ \t]+\p{Lu}[\p{L}'’-]+)+/gu, "[name]")
-    .replace(/\b(?:my name is|i am|i'm|this is|regards|thanks,|name:|signed|contact|hi|hello)\s+[\p{L}'’-]+/giu, "[name]")
+    .replace(/\b(?:my name is|i am|i['’]m|this is|regards|thanks,|reported by|ask|mr\.?|ms\.?|mrs\.?|dr\.?|name:|signed|contact|hi|hello)\s+[\p{L}'’-]+/giu, "[name]")
     .replace(/[\r\n]+\s*[-–—]?\s*\p{Lu}\p{Ll}+\s*$/u, "")
     .replace(/[^\p{L}\p{M}\p{N} .,!?'"’():;\s-]/gu, " ")
-    .replace(/\s+/g, " ").trim();
+    .replace(/\s+/g, " ").trim()
+    .replace(/^(?:-+|\d+[.)])\s+/, "");
   return text.length > limit ? text.slice(0, limit - 1) + "…" : text;
 }
 

@@ -826,3 +826,37 @@ test("repairs retain the proving test tree and reject edits to the test", async 
   assert.equal((await read()).repairs[1].status, "stopped");
   assert.equal(state.updates, 2);
 });
+
+test("a reset after a lost push response cannot authorize another push", async () => {
+  const { id, d, state, refs, branch, read } = await proofDraft();
+  state.timeout = true;
+  await workflow.syncRun(id, d);
+  refs.set(branch, headSha);
+  await workflow.recoverRun(id, d);
+  assert.ok((await read()).takeoverReason);
+  assert.equal(state.updates, 1);
+  assert.equal(pull, null);
+});
+
+test("a missing test setup gives a plain reason and old runs still have a complete response", async () => {
+  const run = await publish();
+  assert.equal(run.evidence.test.status, "unproven");
+  assert.match(calls.find(call => call.path === "/pulls").body.body, /No supported test location/);
+  await Run.updateOne({ _id: run._id }, { $unset: { evidence: 1 } });
+  const { data } = await api(`/pr/${project._id}/runs/${run._id}`);
+  assert.deepEqual(data.evidence, { reports: [], test: { status: "none", path: "", reason: "", beforeUrl: "", afterUrl: "" }, verdicts: { yes: 0, no: 0, waiting: 0 } });
+});
+
+test("test paths and budgets stay inside the same boundary as the fix", () => {
+  const { testLocation, checkBudget } = require("../services/pr-proof");
+  const sample = { type: "blob", mode: "100644", size: 100, path: "src/tests/Button.spec.tsx" };
+  const location = testLocation([sample], "123");
+  assert.equal(location.path, "src/tests/regression-123.spec.tsx");
+  assert.equal(testLocation([sample, { path: location.path }], "123"), undefined);
+  for (const path of ["backend/Button.test.tsx", ".github/test.spec.js", "src/Button.jsx", "auth/Button.spec.jsx"])
+    assert.equal(testLocation([{ ...sample, path }], "123"), undefined);
+  const edit = { path: "src/Button.tsx", before: "old", after: "new" };
+  assert.throws(() => checkBudget([edit], 119));
+  assert.throws(() => checkBudget([edit, { ...edit, path: "a" }, { ...edit, path: "b" }], 1));
+  assert.throws(() => checkBudget(Array(12).fill(edit), 1));
+});

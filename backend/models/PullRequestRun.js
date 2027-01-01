@@ -19,7 +19,7 @@ const schema = new mongoose.Schema({
   workbenchPreviousStatus: String,
   testLocation: { type: new mongoose.Schema({ path: String, example: { path: String, sha: String, size: Number } }, { _id: false }), select: false },
   proof: { type: new mongoose.Schema({
-    tree: String, lines: Number, testSha: String, fixSha: String, fallback: Boolean,
+    tree: String, lines: Number, testSha: String, fixSha: String, checkId: String, fallback: Boolean, pushStarted: Boolean,
   }, { _id: false }), select: false },
   evidence: {
     reports: { type: [{ _id: false, text: String, createdAt: Date }], default: undefined },
