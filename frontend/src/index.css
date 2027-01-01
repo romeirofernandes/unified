@@ -367,8 +367,10 @@ button {
   --checker-a: #bbbbbb;
   --checker-b: #ffffff;
   --rail: #bdbdbd;
-  --hatch: rgb(0 0 0 / 6%);
+  --hatch: rgb(0 0 0 / 3.5%);
   --panel: #fafafa;
+  --raised: #ffffff;
+  --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 14px -6px rgb(0 0 0 / 0.12);
   --shadow-primary: inset 0 0 0 1px #1f5be0, inset 0 0 0 2px rgb(255 255 255 / 0.2), inset 0 0 10px rgb(255 255 255 / 0.18);
   --shadow-primary-hover: inset 0 0 0 1px #1f5be0, inset 0 0 0 2px rgb(255 255 255 / 0.28), inset 0 0 18px rgb(255 255 255 / 0.32);
   --shadow-danger: inset 0 0 0 1px #b8282c, inset 0 0 0 2px rgb(255 255 255 / 0.18);
@@ -448,8 +450,10 @@ button {
   --checker-a: #1f1f1f;
   --checker-b: #2a2a2a;
   --rail: #3d3d3d;
-  --hatch: rgb(255 255 255 / 5.5%);
+  --hatch: rgb(255 255 255 / 2.5%);
   --panel: #111111;
+  --raised: #212121;
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.13), 0 8px 18px -8px rgb(0 0 0 / 0.8);
   --shadow-control: 0 0 0 1px rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 28px -14px rgb(0 0 0 / 0.7);
   --chart-positive: oklch(0.765 0.177 163.223);

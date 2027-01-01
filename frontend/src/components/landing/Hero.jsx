@@ -13,7 +13,7 @@ export default function Hero() {
   return (
     <section aria-labelledby="landing-title">
       <div className="px-5 pt-14 pb-12 sm:px-8 sm:pt-20 lg:pt-24 lg:pb-16">
-        <h1 id="landing-title" className="flex flex-col text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[1.25] tracking-[-0.036em] whitespace-nowrap lg:flex-row lg:items-center">
+        <h1 id="landing-title" className="flex flex-col text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[1.25] tracking-[-0.03em] whitespace-nowrap lg:flex-row lg:items-center">
           <span>Every piece of feedback </span>
           <Wire joined className="mx-4 mt-[0.15em] min-w-0 flex-1 max-lg:hidden">
             <Motion.span

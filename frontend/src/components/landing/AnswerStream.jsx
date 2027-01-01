@@ -5,7 +5,6 @@ import { Cancel01Icon, Clock01Icon, Tick02Icon } from "@hugeicons/core-free-icon
 import FallbackAvatar from "@/components/fallback-avatar";
 import { cn } from "@/lib/utils";
 import Cursor from "./Cursor";
-import PlayToggle from "./PlayToggle";
 import Wire from "./Wire";
 import { feed } from "./story";
 
@@ -27,7 +26,7 @@ function Row({ report, place, phase }) {
       style={{ transform: `translateY(calc(var(--row) * ${place}))` }}
     >
       <div className="flex animate-in items-center fade-in slide-in-from-top-4 duration-500 max-md:flex-col max-md:items-stretch max-md:gap-3">
-        <div className="flex h-[68px] items-center gap-3 rounded-xl bg-card px-4 shadow-(--shadow-control) max-md:mr-[10%] md:w-[43%] md:shrink-0">
+        <div className="flex h-[68px] items-center gap-3 rounded-xl bg-(--raised) px-4 shadow-(--shadow-raised) max-md:mr-[10%] md:w-[43%] md:shrink-0">
           <FallbackAvatar name={report.name} size={32} />
           <div className="min-w-0">
             <p className="text-sm leading-5 font-medium lg:text-[15px]">{report.message}</p>
@@ -44,7 +43,7 @@ function Row({ report, place, phase }) {
 
         <div className="relative max-md:ml-[10%] md:w-[38%] md:shrink-0">
           <span aria-hidden="true" className={cn("absolute right-full top-[-12px] mr-1 h-[46px] w-[5%] min-w-4 rounded-bl-lg border-b-2 border-l-2 transition-colors duration-300 md:hidden", drawn && !place ? "border-ring" : "border-(--rail)")} />
-          <div className={cn("flex h-[68px] items-center rounded-xl border border-dashed px-4 transition-[background-color,border-color,box-shadow] duration-200", joined ? "border-transparent bg-card shadow-(--shadow-control)" : "border-(--rail)")}>
+          <div className={cn("flex h-[68px] items-center rounded-xl border border-dashed px-4 transition-[background-color,border-color,box-shadow] duration-200", joined ? "border-transparent bg-(--raised) shadow-(--shadow-raised)" : "border-(--rail) bg-(--panel)")}>
             {joined ? (
               <div className="flex animate-in items-center gap-3 fade-in zoom-in-95 duration-250">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><HugeiconsIcon icon={icons[report.outcome]} size={16} strokeWidth={2.2} /></span>
@@ -62,7 +61,7 @@ export default function AnswerStream() {
   const reduce = useReducedMotion();
   const root = useRef(null);
   const inView = useInView(root, { amount: 0.3 });
-  const [playing, setPlaying] = useState(true);
+  const [held, setHeld] = useState(false);
   // Opens with a full list, so the page never starts empty.
   const [beat, setBeat] = useState(SHOWN * phases.length);
 
@@ -70,13 +69,14 @@ export default function AnswerStream() {
   const phase = reduce ? "land" : phases[beat % phases.length][0];
 
   useEffect(() => {
-    if (reduce || !playing || !inView) return;
+    if (reduce || held || !inView) return;
     const timer = setTimeout(() => setBeat((value) => value + 1), phases[beat % phases.length][1]);
     return () => clearTimeout(timer);
-  }, [beat, playing, inView, reduce]);
+  }, [beat, held, inView, reduce]);
 
+  // Resting the pointer on the list holds it still, so there is time to read.
   return (
-    <div ref={root} className="hatch relative overflow-clip border-y border-border px-4 py-12 sm:px-8 [--row:172px] md:[--row:84px]">
+    <div ref={root} onPointerEnter={(event) => setHeld(event.pointerType === "mouse")} onPointerLeave={() => setHeld(false)} className="hatch relative overflow-clip border-y border-border px-4 py-12 sm:px-8 [--row:172px] md:[--row:84px]">
       <div role="img" aria-label="Reports come in on the left. Each one is joined to an answer on the right: fixed, planned or declined, with a reason.">
         <ol aria-hidden="true" className="relative m-0 h-[calc(var(--row)*3-24px)] list-none p-0 select-none md:h-[calc(var(--row)*4-16px)]">
           {Array.from({ length: SHOWN + 1 }, (_, place) => {
@@ -87,7 +87,6 @@ export default function AnswerStream() {
           })}
         </ol>
       </div>
-      {!reduce && <div className="absolute right-2 top-1.5 text-muted-foreground"><PlayToggle playing={playing} onToggle={() => setPlaying((value) => !value)} /></div>}
     </div>
   );
 }
