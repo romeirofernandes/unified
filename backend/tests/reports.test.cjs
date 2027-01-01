@@ -87,3 +87,33 @@ test("a team decision between read and submit invalidates the verdict", async t 
   assert.equal((await request(path + "/verdict", { fixed: true })).status, 409);
   assert.equal((await request()).data.verdict, null);
 });
+
+test("planned dates and assignees are scoped, and bulk changes cap history", async () => {
+  const url = "/outcomes/" + project._id;
+  const patch = body => request(url + "/" + row._id, body, "PATCH");
+  const today = new Date().toISOString().slice(0, 10);
+  for (const dueAt of ["2025-02-30", "1999-01-01", "2100-01-01", 42, today.slice(0, 4) + "-02-31"]) {
+    assert.equal((await patch({ state: "planned", dueAt })).status, 400);
+  }
+  assert.equal((await patch({ state: "declined", dueAt: today })).status, 400);
+  assert.equal((await patch({ state: "planned", ownerId: id() })).status, 400);
+  for (const ownerId of [member, userId]) {
+    const { data } = await patch({ state: "planned", dueAt: today, ownerId, note: "$subscriptionEmail" });
+    assert.equal(data.item.ownerId, String(ownerId));
+    assert.equal(data.item.dueAt, today + "T00:00:00.000Z");
+    assert.equal(data.item.outcome.note, "$subscriptionEmail");
+  }
+  await Feedback.updateOne({ _id: row._id }, { $set: { history: Array(50).fill({ event: "planned", at: new Date() }) } });
+  for (const state of ["declined", "open", "fixed"]) {
+    assert.equal((await request(url, { state, feedbackIds: [row._id] }, "PATCH")).status, 200);
+  }
+  const saved = await Feedback.findById(row._id);
+  assert.equal(saved.history.length, 50);
+  assert.deepEqual(saved.history.slice(-3).map(h => h.event), ["declined", "reopened", "fixed"]);
+  assert.equal(saved.outcome.dueAt, undefined);
+  assert.equal(saved.outcome.ownerId, undefined);
+  const result = await request(path + "/verdict", { fixed: true });
+  assert.equal(result.data.history.at(-1).event, "confirmed");
+  assert.equal(result.data.canVerify, false);
+  assert.equal(result.data.verdict.answer, "yes");
+});

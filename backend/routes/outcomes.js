@@ -1,8 +1,9 @@
 const express = require("express");
+const { Types } = require("mongoose");
 const Project = require("../models/Project");
 const Feedback = require("../models/Feedback");
 const { notifyFixed } = require("../services/feedback-subscriptions");
-const { accessFilter } = require("../services/project-access");
+const { accessFilter, roleOf } = require("../services/project-access");
 const { itemFor } = require("../services/feedback-item");
 
 const router = express.Router();
@@ -10,13 +11,27 @@ const states = ["open", "planned", "fixed", "declined"];
 const validId = value => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 const pageSize = 30;
 
-function validPatch(body, bulk) {
+function validDueDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?$/.test(value)) return false;
+  const date = new Date(value);
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value.slice(0, 10)) return false;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const last = new Date(today);
+  last.setUTCFullYear(today.getUTCFullYear() + 2);
+  last.setUTCHours(23, 59, 59, 999);
+  return date >= today && date <= last;
+}
+
+function validPatch(body, bulk, project) {
   if (!body || !states.includes(body.state)) return false;
-  const keys = ["state", "note", "owner", bulk ? "feedbackIds" : "notify"];
+  const keys = ["state", "note", "owner", ...(bulk ? ["feedbackIds"] : ["notify", "dueAt", "ownerId"])];
   if (Object.keys(body).some(key => !keys.includes(key))) return false;
   for (const [key, limit] of [["note", 1000], ["owner", 80]]) {
     if (body[key] !== undefined && (typeof body[key] !== "string" || body[key].length > limit)) return false;
   }
+  if (body.dueAt != null && (body.state !== "planned" || !validDueDate(body.dueAt))) return false;
+  if (body.ownerId != null && (!validId(body.ownerId) || !roleOf(project, body.ownerId.toLowerCase()))) return false;
   if (!bulk) return body.notify === undefined || typeof body.notify === "boolean";
   const ids = body.feedbackIds;
   return Array.isArray(ids) && ids.length > 0 && ids.length <= 100 && ids.every(validId)
@@ -57,18 +72,37 @@ async function counts(projectId) {
   return result;
 }
 
-function change({ state, note = "", owner = "", notify = false }) {
-  if (state === "open") return { $unset: { outcome: 1, proposal: 1 }, $set: { outcomeNotify: false } };
-  return { $unset: { proposal: 1 }, $set: {
-    outcomeNotify: state === "fixed" && notify, "outcome.state": state, "outcome.note": note.trim(), "outcome.owner": owner.trim(),
-    "outcome.decidedAt": new Date(), ...(state !== "fixed" && { "outcome.notifiedAt": null }),
-  } };
+function change({ state, note = "", owner = "", notify = false, dueAt, ownerId }) {
+  const at = new Date();
+  const fixed = state === "fixed";
+  const entry = { event: state === "open" ? "reopened" : state, note: note.trim(), at };
+  const set = {
+    proposal: "$$REMOVE", outcomeNotify: fixed && notify,
+    history: { $slice: [{ $concatArrays: [{ $ifNull: ["$history", []] }, { $literal: [entry] }] }, -50] },
+    outcome: state === "open" ? "$$REMOVE" : {
+      state, note: { $literal: entry.note }, owner: { $literal: owner.trim() }, decidedAt: at,
+      notifiedAt: fixed ? { $ifNull: ["$outcome.notifiedAt", null] } : null,
+      ...(dueAt && { dueAt: new Date(dueAt) }),
+      ...(ownerId && { ownerId: new Types.ObjectId(ownerId) }),
+    },
+  };
+  if (fixed) {
+    // A denial permits another delivery. Edits and manual reopens must not
+    // bypass an earlier successful or uncertain send, including legacy rows.
+    const denied = { $eq: ["$verdict.answer", "no"] };
+    const round = { $max: [1, { $ifNull: ["$fixRound", 0] }] };
+    set.fixRound = { $cond: [denied, { $add: [round, 1] }, round] };
+    set.verdict = { $cond: [{ $eq: ["$outcome.state", "fixed"] }, "$verdict", "$$REMOVE"] };
+    set.shippingClaims = { $cond: [denied, [], "$shippingClaims"] };
+    set.shippedIssueIds = { $cond: [denied, [], "$shippedIssueIds"] };
+  }
+  return [{ $set: set }];
 }
 
 router.use("/:projectId", async (req, res, next) => {
   if (!validId(req.params.projectId)) return res.status(400).json({ message: "Invalid project." });
   req.project = await Project.findOne(accessFilter(req.user.id, req.params.projectId, req.method === "GET" ? "view" : "edit"))
-    .select("name fields shippingUpdatesEnabled +workbenchIssues").lean();
+    .select("name fields userId members shippingUpdatesEnabled +workbenchIssues").lean();
   if (!req.project) return res.status(404).json({ message: "Project not found." });
   next();
 });
@@ -86,14 +120,14 @@ router.get("/:projectId", async (req, res) => {
 });
 
 router.patch("/:projectId", async (req, res) => {
-  if (!validPatch(req.body, true)) return res.status(400).json({ message: "Invalid bulk outcome." });
+  if (!validPatch(req.body, true, req.project)) return res.status(400).json({ message: "Invalid bulk outcome." });
   const projectId = req.project._id;
   const { modifiedCount } = await Feedback.updateMany({ projectId, _id: { $in: req.body.feedbackIds } }, change(req.body), { runValidators: true });
   res.json({ updated: modifiedCount, counts: await counts(projectId) });
 });
 
 router.patch("/:projectId/:feedbackId", async (req, res) => {
-  if (!validId(req.params.feedbackId) || !validPatch(req.body, false)) return res.status(400).json({ message: "Invalid outcome." });
+  if (!validId(req.params.feedbackId) || !validPatch(req.body, false, req.project)) return res.status(400).json({ message: "Invalid outcome." });
   const projectId = req.project._id;
   const row = await Feedback.findOneAndUpdate({ projectId, _id: req.params.feedbackId }, change(req.body),
     { new: true, runValidators: true }).select("+subscriptionEmail").lean();
