@@ -58,7 +58,7 @@ export function useInbox(projectId, uid, filter) {
   // Each change is { item, state, note, owner, ownerId, dueAt }. The list moves first; failed writes move back.
   async function save(changes, { notify = false } = {}) {
     const { path: target, filter: shown } = active.current;
-    const optimistic = new Map(changes.map((change) => [change.item._id, withOutcome(change.item, change)]));
+    const optimistic = new Map(changes.map((change) => [change.item._id, { ...withOutcome(change.item, change), unsettled: true }]));
     pending.current += 1;
     updatePage(target, (current) => placeItems(current, shown, [...optimistic.values()], changes.map(({ item }) => item)));
     for (const state of inboxStates) if (inboxPath(projectId, state) !== target) forgetResource(inboxPath(projectId, state), uid);
@@ -68,19 +68,31 @@ export function useInbox(projectId, uid, filter) {
     for (const group of outcomeGroups(changes.map(({ item, ...change }) => ({ ...change, id: item._id })))) {
       const { feedbackIds, ...body } = group;
       const members = changes.filter(({ item }) => feedbackIds.includes(item._id));
+      // What was on screen. The server refuses if the reporter or a teammate changed it since.
+      const seen = Object.fromEntries(members.filter(({ item }) => !item.unsettled).map(({ item }) => [item._id, item.outcome?.decidedAt ?? null]));
       try {
         const response = changes.length === 1
           // Sending waits on the mail server, so give it longer than a normal save.
-          ? await apiRequest(`/outcomes/${projectId}/${feedbackIds[0]}`, { uid, method: "PATCH", body: { ...body, notify }, ...(notify ? { signal: AbortSignal.timeout(45000) } : {}) })
-          : await apiRequest(`/outcomes/${projectId}`, { uid, method: "PATCH", body: group });
+          ? await apiRequest(`/outcomes/${projectId}/${feedbackIds[0]}`, { uid, method: "PATCH", body: { ...body, notify, ...(feedbackIds[0] in seen && { decidedAt: seen[feedbackIds[0]] }) }, ...(notify ? { signal: AbortSignal.timeout(45000) } : {}) })
+          : await apiRequest(`/outcomes/${projectId}`, { uid, method: "PATCH", body: { ...group, seen } });
+        const skipped = new Set(response.skipped || []);
+        const kept = members.filter(({ item }) => !skipped.has(item._id));
+        if (skipped.size) {
+          stale.current = true;
+          result.error = "They changed while you were looking at them.";
+          result.failed.push(...members.filter(({ item }) => skipped.has(item._id)).map(({ item }) => item));
+        }
         latest = response.counts;
         if (response.notification) result.notification = response.notification;
         if (response.item) updatePage(target, (current) => ({ ...current, items: current.items.map((item) => item._id === response.item._id ? response.item : item) }));
+        const settled = (item) => { const { unsettled: _, ...rest } = optimistic.get(item._id); return { ...rest, outcome: rest.outcome && { ...rest.outcome, decidedAt: response.decidedAt || rest.outcome.decidedAt } }; };
+        if (!response.item) updatePage(target, (current) => ({ ...current, items: current.items.map((item) => item.unsettled && kept.some((member) => member.item._id === item._id) ? settled(item) : item) }));
         forgetResource("/insights/overview", uid);
         forgetResourcePrefix(`/insights/${projectId}`, uid);
-        result.saved.push(...members.map(({ item }) => ({ item, current: response.item || optimistic.get(item._id) })));
+        result.saved.push(...kept.map(({ item }) => ({ item, current: response.item || settled(item) })));
       } catch (error) {
         result.error = error.message;
+        if (error.status === 409) stale.current = true;
         // Without a reply from the server, the email may already be out. Ask what was saved.
         if (notify && !error.status) result.unconfirmed = stale.current = true;
         result.failed.push(...members.map(({ item }) => item));

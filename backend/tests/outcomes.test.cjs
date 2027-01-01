@@ -311,3 +311,34 @@ test("declines, plans, silent fixes and reopens stay out of shipping and PR coun
   assert.equal(mail.length, 1);
   assert.equal((await counts()).sent, 1);
 });
+
+test("an answer saved from an old screen never overwrites what the reporter said since", async () => {
+  const row = await create({});
+  const { item } = await request("/" + row._id, { ...fixed, notify: false });
+  const at = new Date();
+  await Feedback.updateOne({ _id: row._id }, { $set: { verdict: { answer: "no", note: "Still broken", at }, outcomeNotify: false }, $unset: { outcome: 1 } });
+  const { decidedAt } = item.outcome;
+  await request("/" + row._id, { ...fixed, notify: true, decidedAt }, 409);
+  const other = await create({});
+  const bulk = await request("", { state: "fixed", feedbackIds: [row.id, other.id], seen: { [row.id]: decidedAt, [other.id]: null } });
+  assert.deepEqual([bulk.updated, bulk.skipped], [1, [row.id]]);
+  const saved = await Feedback.findById(row._id).lean();
+  assert.equal(saved.outcome, undefined);
+  assert.equal(saved.verdict.answer, "no");
+  assert.equal(+(await Feedback.findById(other._id)).outcome.decidedAt, +new Date(bulk.decidedAt));
+  assert.equal((await request("/" + row._id, { ...fixed, notify: false, decidedAt: null })).item.outcome.state, "fixed");
+  for (const body of [{ state: "fixed", decidedAt: "soon" }, { state: "fixed", decidedAt: 1 }]) await request("/" + row._id, body, 400);
+  for (const seen of [[], { bad: null }, { [row.id]: "soon" }]) await request("", { state: "fixed", feedbackIds: [row.id], seen }, 400);
+  assert.equal(mail.length, 0);
+});
+test("a response linked to several shipped issues gets one email and is marked as told", async () => {
+  const row = await create({ subscriptionEmail: recipient });
+  project.workbenchIssues = ["Search", "Filters"].map(title => ({ title, status: "done", responseIds: [row._id] }));
+  await project.save();
+  await processShippedUpdates(project);
+  await processShippedUpdates(project);
+  assert.equal(mail.length, 1);
+  assert.ok((await Feedback.findById(row._id)).outcome.notifiedAt);
+  assert.equal((await request("/" + row._id, fixed)).notification, "skipped");
+  assert.equal(mail.length, 1);
+});

@@ -10,6 +10,9 @@ const router = express.Router();
 const states = ["open", "planned", "fixed", "declined"];
 const validId = value => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 const pageSize = 30;
+const validTime = value => typeof value === "string" && value.length <= 30 && Number.isFinite(Date.parse(value));
+// The answer the editor was looking at. A reporter saying "still broken" in between must not be overwritten.
+const lastSeen = at => at === undefined ? {} : { "outcome.decidedAt": at && new Date(at) };
 
 function validDueDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?$/.test(value)) return false;
@@ -22,15 +25,18 @@ function validDueDate(value) {
 
 function validPatch(body, bulk, project) {
   if (!body || !states.includes(body.state)) return false;
-  const keys = ["state", "note", "owner", "dueAt", "ownerId", bulk ? "feedbackIds" : "notify"];
+  const keys = ["state", "note", "owner", "dueAt", "ownerId", ...(bulk ? ["feedbackIds", "seen"] : ["notify", "decidedAt"])];
   if (Object.keys(body).some(key => !keys.includes(key))) return false;
   for (const [key, limit] of [["note", 1000], ["owner", 80]]) {
     if (body[key] !== undefined && (typeof body[key] !== "string" || body[key].length > limit)) return false;
   }
   if (body.dueAt != null && (body.state !== "planned" || !validDueDate(body.dueAt))) return false;
   if (body.ownerId != null && (!validId(body.ownerId) || !roleOf(project, body.ownerId.toLowerCase()))) return false;
+  if (!bulk && body.decidedAt != null && !validTime(body.decidedAt)) return false;
   if (!bulk) return body.notify === undefined || typeof body.notify === "boolean";
   const ids = body.feedbackIds;
+  if (body.seen !== undefined && (!body.seen || typeof body.seen !== "object" || Array.isArray(body.seen)
+    || Object.entries(body.seen).some(([id, at]) => !validId(id) || (at !== null && !validTime(at))))) return false;
   return Array.isArray(ids) && ids.length > 0 && ids.length <= 100 && ids.every(validId)
     && new Set(ids.map(id => id.toLowerCase())).size === ids.length;
 }
@@ -71,8 +77,7 @@ async function counts(projectId) {
 
 const kept = key => ({ $ifNull: ["$outcome." + key, "$$REMOVE"] });
 
-function change({ state, note = "", owner = "", notify = false, dueAt, ownerId }) {
-  const at = new Date();
+function change({ state, note = "", owner = "", notify = false, dueAt, ownerId }, at = new Date()) {
   const fixed = state === "fixed";
   const entry = { event: state === "open" ? "reopened" : state, note: note.trim(), at };
   const set = {
@@ -122,15 +127,19 @@ router.get("/:projectId", async (req, res) => {
 router.patch("/:projectId", async (req, res) => {
   if (!validPatch(req.body, true, req.project)) return res.status(400).json({ message: "Invalid bulk outcome." });
   const projectId = req.project._id;
-  const { modifiedCount } = await Feedback.updateMany({ projectId, _id: { $in: req.body.feedbackIds } }, change(req.body), { runValidators: true });
-  res.json({ updated: modifiedCount, counts: await counts(projectId) });
+  const { feedbackIds, seen = {} } = req.body;
+  const at = new Date();
+  const { modifiedCount } = await Feedback.updateMany({ projectId, $or: feedbackIds.map(id => ({ _id: id, ...lastSeen(seen[id]) })) }, change(req.body, at), { runValidators: true });
+  const saved = new Set((await Feedback.find({ projectId, _id: { $in: feedbackIds }, "history.at": at }).select("_id").lean()).map(row => String(row._id)));
+  res.json({ updated: modifiedCount, decidedAt: at, skipped: feedbackIds.filter(id => !saved.has(id.toLowerCase())), counts: await counts(projectId) });
 });
 
 router.patch("/:projectId/:feedbackId", async (req, res) => {
   if (!validId(req.params.feedbackId) || !validPatch(req.body, false, req.project)) return res.status(400).json({ message: "Invalid outcome." });
   const projectId = req.project._id;
-  const row = await Feedback.findOneAndUpdate({ projectId, _id: req.params.feedbackId }, change(req.body),
+  const row = await Feedback.findOneAndUpdate({ projectId, _id: req.params.feedbackId, ...lastSeen(req.body.decidedAt) }, change(req.body),
     { new: true, runValidators: true }).select("+subscriptionEmail").lean();
+  if (!row && await Feedback.exists({ projectId, _id: req.params.feedbackId })) return res.status(409).json({ message: "It changed while you were looking at it. Check the latest version, then try again." });
   if (!row) return res.status(404).json({ message: "Response not found." });
   const item = itemFor(req.project, row);
   let notification = "skipped";
