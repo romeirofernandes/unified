@@ -8,7 +8,7 @@ import IconButton from "@/components/shared/IconButton";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 
 const columns = [
-  { id: "todo", label: "To do", color: "bg-primary" },
+  { id: "todo", label: "To do", color: "bg-muted-foreground" },
   { id: "in_progress", label: "In progress", color: "bg-amber-500" },
   { id: "done", label: "Done", color: "bg-emerald-500" },
 ];

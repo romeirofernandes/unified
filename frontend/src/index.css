@@ -7,9 +7,9 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --fluid-accent: #2563eb;
+  --fluid-accent: #d2440c;
   --focus-ring: var(--fluid-accent);
-  --chart-1: #2563eb;
+  --chart-1: #d2440c;
   --chart-2: #72866b;
   --chart-3: #aa7849;
   --chart-4: #9c6867;
@@ -276,41 +276,41 @@ button {
 }
 
 :root {
-  /* White, neutral grays and one blue. Dark mode mirrors the same roles. */
-  --button-primary-gradient: linear-gradient(#2f6ff0, #2563eb);
+  /* White, neutral grays and one orange. Dark mode mirrors the same roles. */
+  --button-primary-gradient: linear-gradient(#d74a12, #cb400a);
   --button-primary-border: transparent;
   --button-secondary-gradient: linear-gradient(#ffffff, #ffffff);
   --button-secondary-border: rgb(0 0 0 / 10%);
-  --button-destructive-gradient: linear-gradient(#d13438, #be2a2e);
+  --button-destructive-gradient: linear-gradient(#cf2350, #b81a44);
   --button-destructive-border: transparent;
-  --destructive-border: rgb(209 52 56 / 28%);
+  --destructive-border: rgb(192 31 69 / 28%);
   --background: #ffffff;
   --foreground: #262626;
   --card: #ffffff;
   --card-foreground: #262626;
   --popover: #ffffff;
   --popover-foreground: #262626;
-  --primary: #2563eb;
+  --primary: #d2440c;
   --primary-foreground: #ffffff;
   --secondary: #f5f5f5;
   --secondary-foreground: #404040;
   --muted: #f5f5f5;
   --muted-foreground: #6f6f6f;
-  --accent: #f0f5ff;
-  --accent-foreground: #1d4fc4;
-  --destructive: #c62a2f;
+  --accent: #fff3ed;
+  --accent-foreground: #a83608;
+  --destructive: #c01f45;
   --border: #e8e8e8;
   --input: #dedede;
-  --ring: #2563eb;
+  --ring: #d2440c;
   --radius: 0.625rem;
   --sidebar: #fafafa;
   --sidebar-foreground: #262626;
-  --sidebar-primary: #2563eb;
+  --sidebar-primary: #d2440c;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: rgb(0 0 0 / 5%);
   --sidebar-accent-foreground: #262626;
   --sidebar-border: #ebebeb;
-  --sidebar-ring: #2563eb;
+  --sidebar-ring: #d2440c;
   --surface-1: #fafafa;
   --surface-2: #ffffff;
   --surface-3: #ffffff;
@@ -331,9 +331,9 @@ button {
   --hover: rgb(0 0 0 / 0.04);
   --active: rgb(0 0 0 / 0.07);
   --selected: #ececec;
-  --destructive-light: #fff1f1;
+  --destructive-light: #fff0f3;
   --overlay: 0 0 0;
-  --fluid-accent: #2563eb;
+  --fluid-accent: #d2440c;
   --focus-ring: var(--fluid-accent);
   --tint: rgb(0 0 0 / 0.08);
   --tint-hover: rgb(0 0 0 / 0.065);
@@ -361,7 +361,7 @@ button {
   --lh-micro: 14px;
   --fs-micro-compact: 10px;
   --lh-micro-compact: 12px;
-  --info: #1d4fc4;
+  --info: #525252;
   --success: #187a3d;
   --warning: #9a5b00;
   --checker-a: #bbbbbb;
@@ -371,48 +371,48 @@ button {
   --panel: #fafafa;
   --raised: #ffffff;
   --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 14px -6px rgb(0 0 0 / 0.12);
-  --shadow-primary: inset 0 0 0 1px #1f5be0, inset 0 0 0 2px rgb(255 255 255 / 0.2), inset 0 0 10px rgb(255 255 255 / 0.18);
-  --shadow-primary-hover: inset 0 0 0 1px #1f5be0, inset 0 0 0 2px rgb(255 255 255 / 0.28), inset 0 0 18px rgb(255 255 255 / 0.32);
-  --shadow-danger: inset 0 0 0 1px #b8282c, inset 0 0 0 2px rgb(255 255 255 / 0.18);
+  --shadow-primary: inset 0 0 0 1px #b93a08, inset 0 0 0 2px rgb(255 255 255 / 0.2), inset 0 0 10px rgb(255 255 255 / 0.18);
+  --shadow-primary-hover: inset 0 0 0 1px #b93a08, inset 0 0 0 2px rgb(255 255 255 / 0.28), inset 0 0 18px rgb(255 255 255 / 0.32);
+  --shadow-danger: inset 0 0 0 1px #a81a40, inset 0 0 0 2px rgb(255 255 255 / 0.18);
   --shadow-control: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.08);
   --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 28px -14px rgb(0 0 0 / 0.18);
 }
 
 .dark {
-  --fluid-accent: #5b93ff;
-  --button-primary-gradient: linear-gradient(#2f6ff0, #2563eb);
+  --fluid-accent: #ff7a45;
+  --button-primary-gradient: linear-gradient(#d74a12, #cb400a);
   --button-primary-border: transparent;
   --button-secondary-gradient: linear-gradient(#1c1c1c, #1c1c1c);
   --button-secondary-border: rgb(255 255 255 / 12%);
-  --button-destructive-gradient: linear-gradient(#d13438, #be2a2e);
+  --button-destructive-gradient: linear-gradient(#cf2350, #b81a44);
   --button-destructive-border: transparent;
-  --destructive-border: rgb(255 145 145 / 28%);
+  --destructive-border: rgb(255 143 163 / 28%);
   --background: #0d0d0d;
   --foreground: #ededed;
   --card: #141414;
   --card-foreground: #ededed;
   --popover: #1a1a1a;
   --popover-foreground: #ededed;
-  --primary: #2563eb;
+  --primary: #d2440c;
   --primary-foreground: #ffffff;
   --secondary: #1f1f1f;
   --secondary-foreground: #ededed;
   --muted: #1f1f1f;
   --muted-foreground: #a0a0a0;
-  --accent: #152038;
-  --accent-foreground: #a9c5ff;
-  --destructive: #ff8f8f;
+  --accent: #33190f;
+  --accent-foreground: #ffb899;
+  --destructive: #ff8fa3;
   --border: rgb(255 255 255 / 10%);
   --input: rgb(255 255 255 / 15%);
-  --ring: #5b93ff;
+  --ring: #ff7a45;
   --sidebar: #111111;
   --sidebar-foreground: #ededed;
-  --sidebar-primary: #2563eb;
+  --sidebar-primary: #d2440c;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: rgb(255 255 255 / 7%);
   --sidebar-accent-foreground: #ededed;
   --sidebar-border: rgb(255 255 255 / 10%);
-  --sidebar-ring: #5b93ff;
+  --sidebar-ring: #ff7a45;
   --surface-1: #111111;
   --surface-2: #141414;
   --surface-3: #1a1a1a;
@@ -440,11 +440,11 @@ button {
   --hover: rgb(255 255 255 / 0.06);
   --active: rgb(255 255 255 / 0.1);
   --selected: #2e2e2e;
-  --destructive-light: #2c1516;
+  --destructive-light: #2d141a;
   --overlay: 255 255 255;
   --tint: rgb(255 255 255 / 0.25);
   --tint-hover: rgb(255 255 255 / 0.2);
-  --info: #a9c5ff;
+  --info: #b5b5b5;
   --success: #7fd39b;
   --warning: #f0b860;
   --checker-a: #1f1f1f;

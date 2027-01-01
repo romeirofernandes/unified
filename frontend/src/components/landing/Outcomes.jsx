@@ -58,7 +58,7 @@ export default function Outcomes() {
                 <p className="mt-1 text-xs text-muted-foreground">{report.name}, {report.when}</p>
               </Motion.div>
               <Motion.div initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.16, ease }} className="ml-auto mt-3 w-fit max-w-[88%]">
-                <p className="rounded-2xl rounded-br-md bg-[#2563eb] px-4 py-3 text-sm leading-[1.55] text-white"><span className="font-semibold">{report.outcome}.</span> {report.reply}</p>
+                <p className="rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-[1.55] text-white"><span className="font-semibold">{report.outcome}.</span> {report.reply}</p>
                 <p className="mt-2 flex items-center justify-end gap-1.5 text-xs text-muted-foreground"><HugeiconsIcon icon={emailed ? Mail01Icon : NoteIcon} size={14} strokeWidth={1.8} aria-hidden="true" />{emailed ? `Emailed to ${report.name}, who asked to know` : "Kept with the report, for the whole team"}</p>
               </Motion.div>
             </Motion.div>

@@ -6,7 +6,7 @@ import { outcomeLabels, outcomeStates } from "@/lib/inbox";
 
 const icons = { planned: Calendar03Icon, fixed: CheckmarkCircle02Icon, declined: CancelCircleIcon };
 const colors = {
-  planned: "text-info",
+  planned: "text-ring",
   fixed: "text-success",
   declined: "text-muted-foreground",
 };

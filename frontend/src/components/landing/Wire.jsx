@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 const port = "absolute top-1/2 size-[9px] -translate-y-1/2 rounded-full border bg-background transition-colors duration-200";
 
-// A dotted line between two things, with the blue line drawn over it as `children`. `quiet` greys the ends.
+// A dotted line between two things, with the solid line drawn over it as `children`. `quiet` greys the ends.
 export default function Wire({ joined, quiet, className, children }) {
   const start = quiet ? "border-(--rail)" : "border-ring";
   const tone = joined && !quiet ? "border-ring" : "border-(--rail)";

@@ -17,7 +17,7 @@ const line = "absolute origin-left transition-[scale,background-color] duration-
 
 function Row({ report, place, phase }) {
   const joined = phase === "land";
-  // Only the newest line is blue. Answered ones step back.
+  // Only the newest line is in color. Answered ones step back.
   const quiet = place ? "bg-(--rail)" : "bg-ring";
   const drawn = phase !== "arrive";
   return (

@@ -184,7 +184,7 @@ export default function DashboardLayout({ children }) {
         <Background
           className="relative isolate flex min-h-0 w-full flex-1 flex-col [&>canvas]:-z-10 [&>canvas]:opacity-45 dark:[&>canvas]:opacity-40"
           style={{ overflow: "visible" }}
-          {...(background === "glyph" ? { viewport: true, fontSize: 12, glowColor: "#5b93ff", shapeColor: "#5b93ff" } : {})}
+          {...(background === "glyph" ? { viewport: true, fontSize: 12, glowColor: "#ff7a45", shapeColor: "#ff7a45" } : {})}
         >
           {background === "cursor" && reducedMotion === false && (
             <PixelTrail

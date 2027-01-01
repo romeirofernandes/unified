@@ -184,7 +184,7 @@ export interface ColorPickerProps
 /** Give it an aria-label, or a legend through children. */
 export function ColorPicker({
   value,
-  defaultValue = "#3478f6",
+  defaultValue = "#d2440c",
   onValueChange,
   onValueCommit,
   alpha = true,

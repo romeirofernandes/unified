@@ -33,7 +33,7 @@ const buttonVariants = cva(
         secondary: tactileSecondaryButton,
         tertiary: "text-foreground",
         ghost: "text-muted-foreground hover:text-foreground",
-        destructive: "bg-linear-to-b from-[#d13438] to-[#be2a2e] text-white shadow-(--shadow-danger) hover:to-[#ab2327]",
+        destructive: "bg-(image:--button-destructive-gradient) text-white shadow-(--shadow-danger) hover:brightness-93",
         "destructive-ghost": "text-muted-foreground hover:text-destructive",
       },
       // The two-step size ladder shared by every control — see /docs/sizes.
