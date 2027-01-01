@@ -8,7 +8,7 @@ const command = "npm install unified-sdk";
 export default function Install() {
   return (
     <section className="grid lg:grid-cols-2" aria-labelledby="install-title">
-      <div className="hatch flex items-center justify-center border-border px-6 py-10 max-lg:order-2 max-lg:border-t lg:border-r">
+      <div className="hatch hatch-framed flex items-center justify-center border-border px-6 py-10 sm:p-14 max-lg:order-2 max-lg:border-t lg:border-r">
         <Drawing figure="switchboard" hub="unified" apps={["React", "Next.js", "Your server", "Slack", "GitHub", "Email"]} className="w-full max-w-[460px]" />
       </div>
       <Reveal className="self-center px-5 py-14 sm:px-8 lg:py-20">

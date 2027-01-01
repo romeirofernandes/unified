@@ -7,7 +7,7 @@ export function frames({ dark }) {
     ],
     reverse: !dark,
     // Uses the curve the hero draws its selection box with.
-    duration: 560,
+    duration: 1000,
     easing: 'cubic-bezier(0.65, 0, 0.35, 1)'
   }
 }
