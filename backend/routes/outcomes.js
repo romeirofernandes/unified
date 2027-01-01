@@ -15,17 +15,14 @@ function validDueDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?$/.test(value)) return false;
   const date = new Date(value);
   if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value.slice(0, 10)) return false;
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const last = new Date(today);
-  last.setUTCFullYear(today.getUTCFullYear() + 2);
-  last.setUTCHours(23, 59, 59, 999);
-  return date >= today && date <= last;
+  // Overdue dates stay valid, so a late promise can still be edited or restored by undo.
+  const [first, last] = [-2, 2].map(years => new Date(new Date().setUTCFullYear(new Date().getUTCFullYear() + years)));
+  return date >= first && date <= last;
 }
 
 function validPatch(body, bulk, project) {
   if (!body || !states.includes(body.state)) return false;
-  const keys = ["state", "note", "owner", ...(bulk ? ["feedbackIds"] : ["notify", "dueAt", "ownerId"])];
+  const keys = ["state", "note", "owner", "dueAt", "ownerId", bulk ? "feedbackIds" : "notify"];
   if (Object.keys(body).some(key => !keys.includes(key))) return false;
   for (const [key, limit] of [["note", 1000], ["owner", 80]]) {
     if (body[key] !== undefined && (typeof body[key] !== "string" || body[key].length > limit)) return false;
@@ -72,6 +69,8 @@ async function counts(projectId) {
   return result;
 }
 
+const kept = key => ({ $ifNull: ["$outcome." + key, "$$REMOVE"] });
+
 function change({ state, note = "", owner = "", notify = false, dueAt, ownerId }) {
   const at = new Date();
   const fixed = state === "fixed";
@@ -82,8 +81,9 @@ function change({ state, note = "", owner = "", notify = false, dueAt, ownerId }
     outcome: state === "open" ? "$$REMOVE" : {
       state, note: { $literal: entry.note }, owner: { $literal: owner.trim() }, decidedAt: at,
       notifiedAt: fixed ? { $ifNull: ["$outcome.notifiedAt", null] } : null,
-      ...(dueAt && { dueAt: new Date(dueAt) }),
-      ...(ownerId && { ownerId: new Types.ObjectId(ownerId) }),
+      // Leaving a field out keeps what is saved. Null clears it.
+      dueAt: state !== "planned" || dueAt === null ? "$$REMOVE" : dueAt ? new Date(dueAt) : kept("dueAt"),
+      ownerId: ownerId === undefined ? kept("ownerId") : ownerId ? new Types.ObjectId(ownerId) : "$$REMOVE",
     },
   };
   if (fixed) {

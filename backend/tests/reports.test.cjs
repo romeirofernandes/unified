@@ -118,6 +118,25 @@ test("planned dates and assignees are scoped, and bulk changes cap history", asy
   assert.equal(result.data.verdict.answer, "yes");
 });
 
+test("bulk edits keep dates and owners unless they are replaced", async () => {
+  const url = "/outcomes/" + project._id;
+  const late = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10);
+  const one = body => request(url + "/" + row._id, body, "PATCH");
+  const bulk = body => request(url, { ...body, feedbackIds: [row._id] }, "PATCH");
+  const saved = async () => (await Feedback.findById(row._id).lean()).outcome;
+  await one({ state: "planned", dueAt: late, ownerId: member });
+  await one({ state: "planned", note: "edited" });
+  assert.equal((await saved()).dueAt.toISOString().slice(0, 10), late);
+  await bulk({ state: "fixed" });
+  assert.equal((await saved()).dueAt, undefined);
+  assert.equal(String((await saved()).ownerId), String(member));
+  assert.equal((await bulk({ state: "planned", dueAt: late, ownerId: member })).status, 200);
+  assert.equal((await saved()).dueAt.toISOString().slice(0, 10), late);
+  await one({ state: "planned", dueAt: null, ownerId: null });
+  assert.equal((await saved()).dueAt, undefined);
+  assert.equal((await saved()).ownerId, undefined);
+});
+
 test("automatic shipping and a second fix each send just one verifiable link", async t => {
   const { processShippedUpdates } = require("../services/feedback-subscriptions");
   Object.assign(process.env, { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "fake", FROM_EMAIL: "sender@example.invalid" });
