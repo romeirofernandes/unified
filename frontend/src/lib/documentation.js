@@ -66,6 +66,7 @@ export const steps = [
       'theme accepts auto (the default), project, light, or dark. Auto follows the host app and system preference; project uses the saved project mode.',
       'triggerStyle accepts pill, rounded, icon, text, or tab. position accepts bottom-left or bottom-right. These props override project settings.',
       "For Next.js, mount the widget in a client component and import the SDK stylesheet once. The setup CLI creates that component for you.",
+      "Let people point at the page to have them pick the exact button or section they mean and write a comment on it. You get its component name and where it is, ready to copy into your editor. Text inside form fields and private areas is never read.",
       "Turn on page details or screenshots in the project editor. Both are off by default, and people can check or leave out either one before sending. Pass appVersion to include your release.",
       "Screenshots taken of the tab cover form fields and frames. Pictures people upload are not covered automatically. Add data-unified-private to anything else that should be hidden, or pass a CSS selector as privateSelector.",
       "Dragging the launcher onto its delete target hides it across refreshes for that API origin and project. Clear site storage to restore it.",
@@ -109,19 +110,32 @@ export const steps = [
     title: "Turn feedback into work",
     description: "Generate a feedback summary, then open Workbench to review the issues it produces.",
     items: [
+      "Bigger issues are split into steps. Each one is checked on its own and becomes its own commit in the same draft.",
       "Review related responses and move cards from To do through to Done as work progresses.",
       "Use the draft pull request flow for a focused issue when a repository is connected. Review the proposed code before merging.",
       "Choose the check that runs your tests, and the fix starts with a test that fails before the change and passes after it.",
     ],
   },
   {
+    id: "public-page",
+    title: "Show what changed",
+    description: "Each project can have a public page with your updates and the work you have planned. It is off until you put it online.",
+    items: [
+      "Finished issues are suggested as updates, along with the feedback behind them. Quotes never carry names, and you can edit or remove each one before publishing.",
+      "People can vote on planned work without an account. A linked item follows its issue in the workbench by itself.",
+      "Drafts, hidden items and suggestions are only visible to your team.",
+    ],
+  },
+  {
     id: "notifications",
-    title: "Get feedback digests",
-    description: "Open Integrations in your workspace and choose a project. Use Install in workspace to choose your Slack workspace and channel, enable email to your account address, or use both.",
+    title: "Send feedback where your team is",
+    description: "Open Integrations and choose a project. Get feedback digests in Slack, Discord or your own email, in any combination.",
     items: [
       "Choose hourly or daily delivery for each channel. The first digest covers feedback received after you enable it. Empty periods and unchanged summaries are skipped.",
       "A fresh summary is generated from new feedback before delivery, even when nobody opens the responses page. Each digest includes the new response count, an AI overview, actionable requests and a link to the project. Email answers are excluded from the summary.",
-      "Send a test after saving to check delivery. Tests use sample content and do not consume pending feedback. Pause a channel anytime to stop scheduled delivery.",
+      "Send a test to check delivery. Tests use sample content and do not consume pending feedback. Pause a channel anytime to stop scheduled delivery.",
+      "The weekly recap says what came in, what you answered and who is still waiting. Choose its day and where it goes.",
+      "Use a webhook to connect anything else. Requests are signed, so check the signature with the secret shown when you connect.",
     ],
   },
   {
@@ -139,5 +153,5 @@ export const steps = [
 
 const managers = ["npm", "pnpm", "yarn", "bun"];
 const automaticMarkdown = managers.map((manager) => `### ${manager}\n\n\`\`\`sh\n${setupCommand({ manager })}\n\`\`\``).join("\n\n");
-export const documentationMarkdown = "# Unified documentation\n\n" + steps.map((step) => `## ${step.title}\n\n${step.description}\n\n${step.id === "install" ? automaticMarkdown + "\n\n" : ""}${(step.items || []).map((item) => `- ${item}`).join("\n")}${step.code ? `\n\n\`\`\`${step.label === "Terminal" ? "sh" : "jsx"}\n${step.code}\n\`\`\`` : ""}`).join("\n\n") + "\n\n## SDK installation\n\n```sh\n# npm\nnpm install unified-sdk\n# pnpm\npnpm add unified-sdk\n# Yarn\nyarn add unified-sdk\n# Bun\nbun add unified-sdk\n```\n\nYarn automatic setup requires Yarn 2 or newer. This backend requires SDK 2.2.0 or newer. Page details, screenshots and report links need 2.4.0. Replace project placeholders with values from Setup. Keep project submission keys server-side.\n";
+export const documentationMarkdown = "# Unified documentation\n\n" + steps.map((step) => `## ${step.title}\n\n${step.description}\n\n${step.id === "install" ? automaticMarkdown + "\n\n" : ""}${(step.items || []).map((item) => `- ${item}`).join("\n")}${step.code ? `\n\n\`\`\`${step.label === "Terminal" ? "sh" : "jsx"}\n${step.code}\n\`\`\`` : ""}`).join("\n\n") + "\n\n## SDK installation\n\n```sh\n# npm\nnpm install unified-sdk\n# pnpm\npnpm add unified-sdk\n# Yarn\nyarn add unified-sdk\n# Bun\nbun add unified-sdk\n```\n\nYarn automatic setup requires Yarn 2 or newer. This backend requires SDK 2.2.0 or newer. Page details, screenshots and report links need 2.4.0. Pointing at the page needs 2.5.0. Replace project placeholders with values from Setup. Keep project submission keys server-side.\n";
 

@@ -16,7 +16,7 @@ export function IntegrationCard({ icon, logo, title, description, connected = fa
       {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </div>
     {error && <div className="px-5 pb-5"><ErrorMessage>{error}</ErrorMessage></div>}
-    {children && <div className="space-y-5 border-t border-border p-5">{children}</div>}
+    {children && <div className="space-y-5 border-t border-border p-5 empty:hidden">{children}</div>}
   </section>;
 }
 

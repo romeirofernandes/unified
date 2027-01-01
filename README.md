@@ -4,7 +4,7 @@
 
 a feedback widget for your React app, and somewhere to actually do something with the responses.
 
-collecting feedback is the easy bit. then it sits in a database, nobody reads half of it, and the person who wrote it never hears back. so the idea here is that every piece of feedback gets an answer - fixed, planned or declined. the form, responses, issues and draft PRs live in one place, with Slack and email digests so you don't have to keep checking the dashboard.
+collecting feedback is the easy bit. then it sits in a database, nobody reads half of it, and the person who wrote it never hears back. so the idea here is that every piece of feedback gets an answer - fixed, planned or declined. the form, responses, issues and draft PRs live in one place, with digests in Slack, Discord or email and a weekly recap, so you don't have to keep checking the dashboard.
 
 [try it](https://unified-chi.vercel.app) · [docs](https://unified-chi.vercel.app/docs) · [npm](https://www.npmjs.com/package/unified-sdk) · [llms.txt](https://unified-chi.vercel.app/llms.txt)
 
@@ -12,11 +12,15 @@ collecting feedback is the easy bit. then it sits in a database, nobody reads ha
 
 start with a project. add your questions by hand, or describe the form with text or voice. pick the colors, theme and launcher, then drop the widget into your app.
 
-responses land in the dashboard. AI summaries pull out recurring requests, and the workbench keeps issues linked to the feedback behind them. you can move those through to done, or connect a GitHub repo and attempt a small fix as a draft PR.
+responses land in the dashboard. AI summaries pull out recurring requests, and the workbench keeps issues linked to the feedback behind them. you can move those through to done, or connect a GitHub repo and attempt a fix as a draft PR. bigger issues get split into steps, with a commit for each.
 
 if the checks fail on that PR, it reads the failure and tries again, twice at most, then leaves it for you. you still review the code and merge it yourself. after releasing, mark it shipped and unified can email the reporters who asked to hear back. merging a PR alone doesn't send those emails.
 
 the email asks one thing - did this fix it? a "no" puts the report back in your inbox with whatever they wrote, so a fix isn't done until the person who hit the problem says so. everyone gets a private link to their report as well, even if they never left an email.
+
+people can also point at the page. they pick the exact button or section they mean, write a comment on it, and you get the component name and selector to paste straight into your editor.
+
+once something ships, put it on the project's public page next to the feedback that caused it. the same page lists what's planned and lets people vote on it. nothing is public until you publish it.
 
 a few more things the inbox does:
 
@@ -59,7 +63,7 @@ these are screenshots of the app with sample data. the inbox is where answers ha
 create a project in the [workspace](https://unified-chi.vercel.app/dashboard), then grab its project ID from Setup. run this from your Vite or Next.js app:
 
 ```sh
-npx unified-sdk@2.4.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
+npx unified-sdk@2.5.0 init --project YOUR_PROJECT_ID --api-url https://YOUR_BACKEND_HOST
 ```
 
 that's the automatic setup. it checks your app entry, installs the SDK, adds the stylesheet and mounts the widget. add `--dry-run` if you want to see what it'll change first.

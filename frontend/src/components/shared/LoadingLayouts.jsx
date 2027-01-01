@@ -52,7 +52,7 @@ export function LoadingState({ variant = "projects" }) {
     {fullPage && page === "responses" && <PageHeader title={title} description="Loading responses" />}
     <ContentLayout variant={page} />
   </div></Skeleton></LoadingHold>;
-  if (!fullPage || page === "responses") return skeleton;
+  if (!fullPage || page === "responses" || page === "settings") return skeleton;
   return <div className="space-y-6">
     <PageHeader title={title} description={description} action={page === "projects" ? <Button disabled>Create project</Button> : pickerPages.includes(page) ? <PickerSpace /> : undefined} />
     {skeleton}

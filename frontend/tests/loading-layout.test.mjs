@@ -25,10 +25,10 @@ new Function("require", "module", "exports", result.outputFiles[0].text)(
 for (const [path, heading, content] of [
   ["/dashboard", "Projects", "Customer feedback"],
   ["/project/project-1/feedbacks", "Responses", "person@example.com"],
-  ["/dashboard/integrations", "Integrations", "Digest frequency"],
+  ["/dashboard/integrations", "Integrations", "Where feedback goes"],
   ["/dashboard/workbench", "Workbench", "In progress"],
   ["/dashboard/pull-requests", "Pull requests", "Expected result"],
-  ["/dashboard/settings", "Settings", "Member since"],
+  ["/dashboard/settings", "Settings", "Sign-in"],
   ["/dashboard/docs", "Documentation", "On this page"],
 ]) {
   for (const variant of ["auth", "route"]) {
