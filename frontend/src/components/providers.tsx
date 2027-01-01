@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ThemeProvider, useTheme } from "next-themes";
+import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FluidRoot } from "@/components/fluid-root";
 import { AuthProvider } from "@/context/AuthContext";
@@ -50,6 +51,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <FluidRoot>
         <TooltipProvider delayDuration={400}>
           <AppearanceShortcut />
+          <Toaster />
           <AuthProvider>{children}</AuthProvider>
         </TooltipProvider>
       </FluidRoot>

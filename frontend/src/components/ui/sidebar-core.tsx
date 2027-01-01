@@ -118,7 +118,7 @@ export function useSidebar(): SidebarContextValue {
 
 // Starts undefined so the server and first client render agree (both treat it
 // as desktop); the media query corrects it in an effect before interaction.
-function useIsMobile(breakpoint: number): boolean {
+export function useIsMobile(breakpoint: number): boolean {
   const [isMobile, setIsMobile] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     const mql = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
