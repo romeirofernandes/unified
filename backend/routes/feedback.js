@@ -1,3 +1,4 @@
+const { accessFilter } = require("../services/project-access");
 const express = require("express");
 const { randomUUID } = require("node:crypto");
 const router = express.Router();
@@ -13,7 +14,8 @@ router.post("/", async (req, res) => {
   try {
     const { projectId, formAnswers } = req.body;
 
-    const feedback = await submitFeedback({ _id: projectId, userId: req.user.id }, formAnswers, req.body.subscriptionEmail);
+    if (typeof projectId !== "string" || !mongoose.isValidObjectId(projectId)) return res.status(400).json({ message: "Invalid project." });
+    const feedback = await submitFeedback(accessFilter(req.user.id, projectId, "edit"), formAnswers, req.body.subscriptionEmail);
     res.status(201).json(feedback);
   } catch (error) {
     res
@@ -25,10 +27,7 @@ router.post("/", async (req, res) => {
 // Get all feedback for a project
 router.get("/project/:projectId", async (req, res) => {
   try {
-    const project = await Project.findOne({
-      _id: req.params.projectId,
-      userId: req.user.id,
-    });
+    const project = await Project.findOne(accessFilter(req.user.id, req.params.projectId));
     if (!project) return res.status(404).json({ message: "Project not found" });
 
     const feedback = await Feedback.find({
@@ -39,19 +38,19 @@ router.get("/project/:projectId", async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error fetching feedback", error: error.message });
+      .json({ message: "Error fetching feedback" });
   }
 });
 
 // A database lease prevents duplicate generation across concurrent requests and servers.
 router.post("/project/:projectId/reset", async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.projectId) || req.body?.confirm !== true) return res.status(400).json({ message: "Confirm the response reset for a valid project." });
-  try { res.json(await resetFeedback({ _id: req.params.projectId, userId: req.user.id })); }
+  try { res.json(await resetFeedback(accessFilter(req.user.id, req.params.projectId, "own"))); }
   catch (error) { res.status(error.status || 500).json({ message: error.status ? error.message : "Could not reset responses. Please try again." }); }
 });
 
 router.post("/project/:projectId/summary", async (req, res) => {
-  const owner = { _id: req.params.projectId, userId: req.user.id };
+  const owner = accessFilter(req.user.id, req.params.projectId, "edit");
   const token = randomUUID();
   let locked = false;
   try {
@@ -63,7 +62,7 @@ router.post("/project/:projectId/summary", async (req, res) => {
     const saved = project.feedbackSummary;
     if (saved?.schemaVersion === 2 && Array.isArray(saved?.evidence) && saved?.responseIds && responseIds.every((id) => saved.responseIds.includes(id))) return res.json(saved);
     const lease = await Project.findOneAndUpdate({
-      ...owner,
+      $and: [owner],
       feedbackGeneration: project.feedbackGeneration ?? null,
       $or: [{ summaryLockUntil: { $exists: false } }, { summaryLockUntil: null }, { summaryLockUntil: { $lt: new Date() } }],
     }, { $set: { summaryLock: token, summaryLockUntil: new Date(Date.now() + 10 * 60 * 1000) } }, { new: true }).lean();

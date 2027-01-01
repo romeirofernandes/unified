@@ -1,3 +1,4 @@
+const { accessFilter, roleOf } = require("../services/project-access");
 const express = require("express");
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
@@ -16,7 +17,8 @@ function createRouter(overrides = {}) {
   router.param("projectId", async (req, res, next, id) => {
     if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: "Invalid project." });
     try {
-      req.project = await d.Project.findOne({ _id: id, userId: req.user.id }).select("+workbenchIssues").lean();
+      const need = ["GET", "HEAD"].includes(req.method) ? "view" : req.route.path.includes("/runs") ? "edit" : "own";
+      req.project = await d.Project.findOne(accessFilter(req.user.id, id, need)).select("+workbenchIssues").lean();
       if (!req.project) return res.status(404).json({ message: "Project not found." });
       next();
     } catch { res.status(503).json({ message: "Could not load the project." }); }
@@ -24,28 +26,29 @@ function createRouter(overrides = {}) {
   router.param("runId", async (req, res, next, id) => {
     if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: "Invalid run." });
     try {
-      req.run = await d.Run.findOne({ _id: id, projectId: req.project._id, userId: req.user.id }).lean();
+      req.run = await d.Run.findOne({ _id: id, projectId: req.project._id, userId: req.project.userId }).lean();
       if (!req.run) return res.status(404).json({ message: "Run not found." });
       next();
     } catch { res.status(503).json({ message: "Could not load the run." }); }
   });
   const handler = action => async (req, res) => { try { await action(req, res); } catch (error) { res.status(error.code === 11000 ? 409 : error.status || 502).json({ message: error.code === 11000 ? "This project already has an active run. Wait for it to finish." : error.status ? error.message : "Could not complete this operation. Please try again." }); } };
-  const owner = req => ({ projectId: req.project._id, userId: req.user.id });
+  const owner = req => ({ projectId: req.project._id, userId: req.project.userId });
   async function idle(req) { if (await d.Run.exists({ ...owner(req), active: true })) throw fail("Wait for the active run before changing this connection.", 409); }
   async function repositories(req) {
     const [access, saved] = await Promise.all([d.Access.findOne({ userId: req.user.id, expiresAt: { $gt: new Date() } }).lean(), d.Connection.find({ userId: req.user.id, connectedAt: { $exists: true } }).lean()]);
     return [...new Map([...saved, ...(access?.repositories || [])].map(item => [item.repositoryId, { repository: item.repository, repositoryId: item.repositoryId, installationId: item.installationId, defaultBranch: item.defaultBranch }])).values()];
   }
   router.get("/:projectId", handler(async (req, res) => {
-    const [connection, runs, available] = await Promise.all([d.Connection.findOne(owner(req)).select("+pendingRepository").lean(), d.Run.find(owner(req)).sort({ createdAt: -1 }).limit(30).select("-patch -events -files").lean(), repositories(req)]);
-    res.json({ configured: d.github.configured(), installUrl: d.github.configured() ? `https://github.com/apps/${encodeURIComponent(process.env.GITHUB_APP_SLUG)}/installations/new` : null,
-      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
+    const isOwner = roleOf(req.project, req.user.id) === "owner";
+    const [connection, runs, available] = await Promise.all([d.Connection.findOne(owner(req)).select("+pendingRepository").lean(), d.Run.find(owner(req)).sort({ createdAt: -1 }).limit(30).select("-patch -events -files").lean(), isOwner ? repositories(req) : []]);
+    res.json({ configured: d.github.configured(), installUrl: isOwner && d.github.configured() ? `https://github.com/apps/${encodeURIComponent(process.env.GITHUB_APP_SLUG)}/installations/new` : null,
+      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: isOwner && connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
   }));
   router.post("/:projectId/connect", handler(async (req, res) => {
     await idle(req);
     const repository = req.body?.repository ? repositoryName(req.body.repository) : "";
     const { state, url } = d.github.authorization();
-    await d.Connection.updateOne({ projectId: req.project._id }, { $set: { userId: req.user.id, stateHash: d.github.stateHash(state), stateUntil: new Date(Date.now() + 10 * 60000), pendingRepository: repository, pendingCheck: "" }, $unset: { returnStateHash: 1, returnStateUntil: 1, returnStateResult: 1 } }, { upsert: true });
+    await d.Connection.updateOne(owner(req), { $set: { userId: req.user.id, stateHash: d.github.stateHash(state), stateUntil: new Date(Date.now() + 10 * 60000), pendingRepository: repository, pendingCheck: "" }, $unset: { returnStateHash: 1, returnStateUntil: 1, returnStateResult: 1 } }, { upsert: true });
     res.json({ url });
   }));
   router.put("/:projectId/connection/repository", handler(async (req, res) => {
@@ -56,7 +59,7 @@ function createRouter(overrides = {}) {
     const { repo } = await d.github.repositoryClient(chosen);
     const value = { ...chosen, defaultBranch: repo?.default_branch || chosen.defaultBranch, requiredCheck: "", connectedAt: new Date() };
     const connection = await mongoose.connection.transaction(async session => {
-      const project = await d.Project.findOneAndUpdate({ _id: req.project._id, userId: req.user.id }, { $inc: { writeVersion: 1 } }, { session });
+      const project = await d.Project.findOneAndUpdate(accessFilter(req.user.id, req.project._id, "own"), { $inc: { writeVersion: 1 } }, { session });
       if (!project) throw fail("Project not found.", 404);
       return d.Connection.findOneAndUpdate(owner(req), { $set: value }, { new: true, upsert: true, session });
     });
@@ -83,7 +86,7 @@ function createRouter(overrides = {}) {
     await d.Run.init();
     // Share the project's write lock with account/project deletion so a deleted project cannot leave a new job behind.
     const run = await mongoose.connection.transaction(async session => {
-      const current = await d.Project.findOneAndUpdate({ _id: req.project._id, userId: req.user.id, workbenchIssues: { $elemMatch: { _id: issue._id, title: issue.title, description: issue.description, deleted: false, status: { $ne: "done" } } } }, { $inc: { writeVersion: 1 } }, { session });
+      const current = await d.Project.findOneAndUpdate({ ...accessFilter(req.user.id, req.project._id, "edit"), workbenchIssues: { $elemMatch: { _id: issue._id, title: issue.title, description: issue.description, deleted: false, status: { $ne: "done" } } } }, { $inc: { writeVersion: 1 } }, { session });
       if (!current) throw fail("The issue changed or the project was removed. Reload and try again.", 409);
       const [created] = await d.Run.create([{ ...owner(req), issueId: issue._id, issue: { title: issue.title, description: issue.description || "", fingerprint: fingerprint(issue) }, acceptance: acceptance.trim(), repository: connection.repository, repositoryId: connection.repositoryId, installationId: connection.installationId, baseBranch: connection.defaultBranch, requiredCheck: "", model: process.env.GROQ_MODEL || "qwen/qwen3.8-27b", status: "queued", active: true, events: [{ at: new Date(), status: "queued", stage: "scope", message: "Assessment queued." }] }], { session });
       return created;
@@ -99,7 +102,7 @@ function createRouter(overrides = {}) {
     await mongoose.connection.transaction(async session => {
       const result = await d.Run.updateOne({ _id: req.run._id, ...owner(req), status: "eligible", active: false }, { $set: { status: "queued_fix", active: true, message: "Fix queued.", workbenchManaged: issue.status === "todo", workbenchPreviousStatus: issue.status }, $push: { events: { at: new Date(), status: "queued_fix", stage: "patch", message: "Fix requested. Workbench issue moved to In progress." } } }, { session });
       if (!result.matchedCount) throw fail("Only an eligible assessment can be attempted once.", 409);
-      const project = await d.Project.updateOne({ _id: req.project._id, userId: req.user.id, workbenchIssues: { $elemMatch: { _id: issue._id, deleted: false, title: issue.title, status: issue.status } } }, { $set: { "workbenchIssues.$.status": "in_progress" } }, { session });
+      const project = await d.Project.updateOne({ ...accessFilter(req.user.id, req.project._id, "edit"), workbenchIssues: { $elemMatch: { _id: issue._id, deleted: false, title: issue.title, status: issue.status } } }, { $set: { "workbenchIssues.$[issue].status": "in_progress" } }, { session, arrayFilters: [{ "issue._id": issue._id }] });
       if (!project.matchedCount) throw fail("The issue changed. Reload the workbench before attempting it.", 409);
     });
     res.status(202).json({ queued: true });
@@ -122,7 +125,7 @@ function createRouter(overrides = {}) {
   }));
   router.post("/:projectId/runs/:runId/cancel", handler(async (req, res) => {
     // Publishing cannot be interrupted between its external branch and PR writes.
-    const result = await d.Run.updateOne({ _id: req.run._id, ...owner(req), status: { $in: ["queued", "assessing", "eligible", "queued_fix", "generating"] } }, { $set: { status: "cancelled", active: false, failedStage: ["queued_fix", "generating"].includes(req.run.status) ? "patch" : "scope", message: "Cancelled by the project owner." }, $unset: { leaseToken: 1, leaseUntil: 1 }, $push: { events: { at: new Date(), status: "cancelled", stage: ["queued_fix", "generating"].includes(req.run.status) ? "patch" : "scope", message: "Cancelled by the project owner." } } });
+    const result = await d.Run.updateOne({ _id: req.run._id, ...owner(req), status: { $in: ["queued", "assessing", "eligible", "queued_fix", "generating"] } }, { $set: { status: "cancelled", active: false, failedStage: ["queued_fix", "generating"].includes(req.run.status) ? "patch" : "scope", message: "Run cancelled." }, $unset: { leaseToken: 1, leaseUntil: 1 }, $push: { events: { at: new Date(), status: "cancelled", stage: ["queued_fix", "generating"].includes(req.run.status) ? "patch" : "scope", message: "Run cancelled." } } });
     if (!result.matchedCount) throw fail("This run cannot be cancelled now. Published PRs must be closed on GitHub.", 409);
     await workflow.restoreWorkbench(req.run);
     res.json({ cancelled: true });
