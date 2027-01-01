@@ -20,7 +20,7 @@ the email asks one thing - did this fix it? a "no" puts the report back in your 
 
 a few more things the inbox does:
 
-- shows the page, browser, recent errors and an optional screenshot with private fields covered. both are off until you turn them on, and people see exactly what's being sent
+- shows the page, browser, recent errors and an optional screenshot. both are off until you turn them on, and people can check or leave out either one. form fields get covered in tab captures, uploaded pictures need covering by hand
 - finds what you told the last person who asked for the same thing, and can draft a reply from it. nothing goes out until you send it
 - keeps a date on anything you've planned and reminds you before it slips
 - lets you invite editors and viewers to a project

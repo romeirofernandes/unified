@@ -285,8 +285,8 @@ export default function ProjectModal({
                 <fieldset className="space-y-4 border-t border-border pt-5">
                   <legend className="sr-only">Extras</legend>
                   <Extra label="Offer email updates when requests ship" checked={shippingUpdatesEnabled} onChange={setShippingUpdatesEnabled} disabled={!isOwner}>People can opt in when they respond, and get an email when a linked issue is done. Turning this off pauses those emails.</Extra>
-                  <Extra label="Include page and browser details" checked={capture.details} onChange={(details) => setCapture((value) => ({ ...value, details }))}>Adds the page, browser, screen size and recent errors, so you don’t have to ask. People see what is sent.</Extra>
-                  <Extra label="Let people attach a screenshot" checked={capture.screenshot} onChange={(screenshot) => setCapture((value) => ({ ...value, screenshot }))}>Typed text is hidden before the picture leaves their browser. Pictures are deleted after 90 days.</Extra>
+                  <Extra label="Include page and browser details" checked={capture.details} onChange={(details) => setCapture((value) => ({ ...value, details }))}>Adds the page, browser, screen size and recent errors, so you don’t have to ask. People can check it or leave it out.</Extra>
+                  <Extra label="Let people attach a screenshot" checked={capture.screenshot} onChange={(screenshot) => setCapture((value) => ({ ...value, screenshot }))}>Form fields are covered when they capture the tab. Uploaded pictures are theirs to cover. Pictures are deleted after 90 days.</Extra>
                 </fieldset>
               </TabsContent>
               <TabsContent value="3" className="mt-0">
