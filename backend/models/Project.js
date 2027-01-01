@@ -126,7 +126,14 @@ const projectSchema = new mongoose.Schema({
   slackChannelId: String,
   slackBotTokenEncrypted: { type: String, select: false },
   slackWebhookEncrypted: { type: String, select: false },
-  notifications: { slack: { type: digestChannelSchema, default: () => ({}) }, email: { type: digestChannelSchema, default: () => ({}) } },
+  webhookUrlEncrypted: { type: String, select: false },
+  webhookSecretEncrypted: { type: String, select: false },
+  notifications: {
+    webhook: {
+      enabled: Boolean, host: String, events: [String], connection: String,
+      lastDeliveredAt: Date, lastStatus: Number, error: String, testAfter: Date,
+    },
+    slack: { type: digestChannelSchema, default: () => ({}) }, email: { type: digestChannelSchema, default: () => ({}) } },
   submissionKeyEncrypted: { type: String, select: false },
   submissionKeyHash: { type: String, select: false },
   fields: { type: [fieldSchema], validate: { validator: (fields) => fields.length > 0, message: "Add at least one question before saving." } },

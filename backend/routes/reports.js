@@ -1,18 +1,11 @@
 const express = require("express");
 const Feedback = require("../models/Feedback");
 const Project = require("../models/Project");
-const { redact } = require("../services/feedback-item");
+const { redact, mainMessage } = require("../services/feedback-item");
 const { consumeLimit } = require("../services/rate-limit");
 const { reportId } = require("../services/reporter-link");
+const { withWebhook } = require("../services/webhook-worker");
 const router = express.Router();
-
-function mainMessage(fields, answers) {
-  const answered = fields.filter(field => field.type !== "email" &&
-    ["number", "string"].includes(typeof answers[field._id]) && String(answers[field._id]).trim());
-  const primary = answered.find(field => field.type === "textarea") ||
-    answered.find(field => field.type === "text") || answered[0];
-  return primary ? redact(String(answers[primary._id])) : "";
-}
 
 function report({ name, appearance, theme, fields }, row) {
   const { outcome, verdict } = row;
@@ -42,7 +35,7 @@ router.param("token", async (req, res, next, token) => {
   if (!id) return missing(res);
   req.row = await Feedback.findById(id).select("projectId timestamp formAnswers outcome history verdict fixRound").lean();
   if (!req.row) return missing(res);
-  req.project = await Project.findById(req.row.projectId).select("name appearance theme fields").lean();
+  req.project = await Project.findById(req.row.projectId).select("name appearance theme fields notifications.webhook.enabled").lean();
   if (!req.project) return missing(res);
   next();
 });
@@ -59,14 +52,14 @@ router.post("/:token/verdict", async (req, res) => {
   if (outcome?.state !== "fixed" || verdict) return conflict(res);
   const at = new Date();
   const entry = { event: fixed ? "confirmed" : "denied", note: note.trim(), at };
-  const row = await Feedback.findOneAndUpdate({
+  const row = await withWebhook(req.project, fixed ? "feedback.confirmed" : "feedback.reopened", session => Feedback.findOneAndUpdate({
     _id, projectId, "outcome.state": "fixed", "outcome.decidedAt": outcome.decidedAt,
     fixRound: fixRound ?? null, verdict: null,
   }, {
     $set: { verdict: { answer: fixed ? "yes" : "no", note: entry.note, at }, outcomeNotify: false },
     ...(!fixed && { $unset: { outcome: 1 } }),
     $push: { history: { $each: [entry], $slice: -50 } },
-  }, { new: true, runValidators: true }).lean();
+  }, { new: true, runValidators: true, session }).lean());
   if (!row) return await Feedback.exists({ _id, projectId }) ? conflict(res) : missing(res);
   res.json(report(req.project, row));
 });

@@ -74,8 +74,11 @@ async function ship(project, response, issues, send, manual) {
   } else if (!manual) {
     eligible["outcome.decidedAt"] = response.outcome.decidedAt;
   }
-  const reserved = await Feedback.updateOne({ ...filter, ...eligible }, reservation);
-  if (!reserved.modifiedCount) return "skipped";
+  if (reservation.$set && project.notifications?.webhook?.enabled) {
+    const reserved = await require("./webhook-worker").withWebhook(project, "feedback.answered", session =>
+      Feedback.findOneAndUpdate({ ...filter, ...eligible }, reservation, { session, new: true }).lean());
+    if (!reserved) return "skipped";
+  } else if (!(await Feedback.updateOne({ ...filter, ...eligible }, reservation)).modifiedCount) return "skipped";
   const suffix = round > 1 ? `:${round}` : "";
   const batchId = wholeResponse ? `fixed:${project._id}:${response._id}${suffix}` : workerBatch(ids[0]);
   let attempted = false;
@@ -129,7 +132,7 @@ function startShippingWorker() {
     if (running) return;
     running = true;
     try {
-      const projects = Project.find({ shippingUpdatesEnabled: true, workbenchIssues: { $elemMatch: { status: "done", deleted: false, "responseIds.0": { $exists: true } } } }).select("name shippingUpdatesEnabled +workbenchIssues").cursor();
+      const projects = Project.find({ shippingUpdatesEnabled: true, workbenchIssues: { $elemMatch: { status: "done", deleted: false, "responseIds.0": { $exists: true } } } }).select("name shippingUpdatesEnabled notifications.webhook.enabled +workbenchIssues").cursor();
       for await (const project of projects) await processShippedUpdates(project);
     } catch { console.error("Shipping update scan failed."); }
     finally { running = false; }

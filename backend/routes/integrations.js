@@ -15,7 +15,12 @@ function publicSettings(project, email) {
     const state = project.notifications?.[channel] || {};
     channels[channel] = Object.fromEntries(["enabled", "cadence", "nextRunAt", "lastSentAt", "lastCheckedAt", "lastCount", "error"].map((key) => [key, state[key]]));
   }
-  return { ...channels, slackConnected: !!(project.slackWebhookEncrypted || project.slackBotTokenEncrypted), slackCanChooseChannel: !!project.slackBotTokenEncrypted, slackChannelId: project.slackChannelId, slackInstallReady: slackOAuth.configured(), slackWorkspace: project.slackWorkspace, slackChannel: project.slackChannel, emailReady: emailReady(), emailAddress: email };
+  const hook = project.notifications?.webhook || {};
+  const webhook = {
+    enabled: !!hook.enabled, host: hook.host || "", events: hook.events || [],
+    lastDeliveredAt: hook.lastDeliveredAt || null, lastStatus: hook.lastStatus ?? null, error: hook.error || "",
+  };
+  return { ...channels, webhook, webhookConnected: !!hook.connection, slackConnected: !!(project.slackWebhookEncrypted || project.slackBotTokenEncrypted), slackCanChooseChannel: !!project.slackBotTokenEncrypted, slackChannelId: project.slackChannelId, slackInstallReady: slackOAuth.configured(), slackWorkspace: project.slackWorkspace, slackChannel: project.slackChannel, emailReady: emailReady(), emailAddress: email };
 }
 router.get("/:id", async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -53,6 +58,7 @@ router.post("/:id/slack/install", async (req, res) => {
     res.json({ url });
   } catch { res.status(500).json({ message: "Could not start Slack installation." }); }
 });
+require("../routes/outbound")(router, publicSettings);
 router.put("/:id/:channel", async (req, res) => {
   const { channel } = req.params;
   if (!["slack", "email"].includes(channel)) return res.status(400).json({ message: "Choose Slack or email." });

@@ -7,6 +7,8 @@ const { accessFilter, roleOf } = require("../services/project-access");
 const { itemFor } = require("../services/feedback-item");
 
 const router = express.Router();
+const { withWebhook } = require("../services/webhook-worker");
+const eventFor = state => state === "open" ? "feedback.reopened" : "feedback.answered";
 const states = ["open", "planned", "fixed", "declined"];
 const validId = value => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 const pageSize = 30;
@@ -107,7 +109,7 @@ function change({ state, note = "", owner = "", notify = false, dueAt, ownerId }
 router.use("/:projectId", async (req, res, next) => {
   if (!validId(req.params.projectId)) return res.status(400).json({ message: "Invalid project." });
   req.project = await Project.findOne(accessFilter(req.user.id, req.params.projectId, req.method === "GET" ? "view" : "edit"))
-    .select("name fields userId members shippingUpdatesEnabled +workbenchIssues").lean();
+    .select("name fields userId members shippingUpdatesEnabled notifications.webhook.enabled +workbenchIssues").lean();
   if (!req.project) return res.status(404).json({ message: "Project not found." });
   next();
 });
@@ -129,16 +131,21 @@ router.patch("/:projectId", async (req, res) => {
   const projectId = req.project._id;
   const { feedbackIds, seen = {} } = req.body;
   const at = new Date();
-  const { modifiedCount } = await Feedback.updateMany({ projectId, $or: feedbackIds.map(id => ({ _id: id, ...lastSeen(seen[id]) })) }, change(req.body, at), { runValidators: true });
-  const saved = new Set((await Feedback.find({ projectId, _id: { $in: feedbackIds }, "history.at": at }).select("_id").lean()).map(row => String(row._id)));
+  const { modifiedCount, rows } = await withWebhook(req.project, eventFor(req.body.state), async session => {
+    const { modifiedCount } = await Feedback.updateMany({ projectId, $or: feedbackIds.map(id => ({ _id: id, ...lastSeen(seen[id]) })) }, change(req.body, at), { runValidators: true, session });
+    const rows = await Feedback.find({ projectId, _id: { $in: feedbackIds }, "history.at": at })
+      .session(session).select(session ? "formAnswers outcome" : "_id").lean();
+    return { modifiedCount, rows };
+  });
+  const saved = new Set(rows.map(row => String(row._id)));
   res.json({ updated: modifiedCount, decidedAt: at, skipped: feedbackIds.filter(id => !saved.has(id.toLowerCase())), counts: await counts(projectId) });
 });
 
 router.patch("/:projectId/:feedbackId", async (req, res) => {
   if (!validId(req.params.feedbackId) || !validPatch(req.body, false, req.project)) return res.status(400).json({ message: "Invalid outcome." });
   const projectId = req.project._id;
-  const row = await Feedback.findOneAndUpdate({ projectId, _id: req.params.feedbackId, ...lastSeen(req.body.decidedAt) }, change(req.body),
-    { new: true, runValidators: true }).select("+subscriptionEmail").lean();
+  const row = await withWebhook(req.project, eventFor(req.body.state), session => Feedback.findOneAndUpdate({ projectId, _id: req.params.feedbackId, ...lastSeen(req.body.decidedAt) }, change(req.body),
+    { new: true, runValidators: true, session }).select("+subscriptionEmail").lean());
   if (!row && await Feedback.exists({ projectId, _id: req.params.feedbackId })) return res.status(409).json({ message: "It changed while you were looking at it. Check the latest version, then try again." });
   if (!row) return res.status(404).json({ message: "Response not found." });
   const item = itemFor(req.project, row);
