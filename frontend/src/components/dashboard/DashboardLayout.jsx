@@ -199,7 +199,7 @@ function ProjectCrumb({ projectId }) {
 export default function DashboardLayout({ children }) {
   const { pathname } = useLocation();
   const projectId = pathname.match(/^\/project\/([^/]+)/)?.[1];
-  const bounded = ["inbox", "docs", "workbench", "pull-requests", "integrations"].some((page) => pathname.startsWith(`/dashboard/${page}`));
+  const bounded = ["inbox", "answers", "docs", "workbench", "pull-requests", "integrations"].some((page) => pathname.startsWith(`/dashboard/${page}`));
   const parent = projectId ? { to: "/dashboard", label: "Projects" } : null;
   const title =
     navigation.find(
