@@ -65,3 +65,7 @@ export const sections = [
     link: { label: "Ask on GitHub", href: "https://github.com/romeirofernandes/unified/issues" },
   },
 ];
+
+/** The address comes from VITE_CONTACT_EMAIL, so nobody's email is kept in the code. Without one, GitHub is the way in. */
+export const sectionsWith = (email) => email ? sections.map((section) => section.id === "contact"
+  ? { ...section, text: "Email us about anything on this page, or to have something deleted.", link: { label: email, href: `mailto:${email}` } } : section) : sections;
