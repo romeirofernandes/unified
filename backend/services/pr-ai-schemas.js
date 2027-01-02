@@ -4,11 +4,12 @@ const selection = {
   properties: { paths: { type: "array", items: { type: "string" } } },
 };
 const assessment = {
-  type: "object", additionalProperties: false, required: ["suitable", "category", "reason", "plan", "missing", "search"],
+  type: "object", additionalProperties: false, required: ["suitable", "category", "reason", "plan", "missing", "search", "question"],
   properties: {
     suitable: { type: "boolean" },
     category: { type: "string", enum: ["ui_copy", "ui_style", "ui_behavior", "documentation", "unsupported"] },
     missing: selection.properties.paths, search: selection.properties.paths,
+    question: { type: "string" },
     reason: { type: "string" }, plan: { type: "array", items: {
       type: "object", additionalProperties: false, required: ["title", "reads", "changes"],
       properties: { title: { type: "string" }, reads: selection.properties.paths, changes: selection.properties.paths },
@@ -16,8 +17,8 @@ const assessment = {
   },
 };
 const patch = {
-  type: "object", additionalProperties: false, required: ["edits"],
-  properties: { edits: { type: "array", items: {
+  type: "object", additionalProperties: false, required: ["edits", "missing", "search"],
+  properties: { missing: selection.properties.paths, search: selection.properties.paths, edits: { type: "array", items: {
     type: "object", additionalProperties: false, required: ["path", "before", "after"],
     properties: { path: { type: "string" }, before: { type: "string" }, after: { type: "string" } },
   } } },

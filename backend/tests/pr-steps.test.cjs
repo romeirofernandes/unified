@@ -46,6 +46,7 @@ async function fixture(prove = false, setup = {}) {
   const testLocation = { path: "src/regression.test.jsx", example: { path: "src/PlanCard.test.jsx" } };
   const state = { base: "base", commits: [], trees: [], calls: [], pushes: 0, requests: [], ...setup };
   const api = async (path, { body } = {}) => {
+    if (path.startsWith("/git/trees/") && state.tree) return { tree: state.tree };
     if (path === "/commits/main") return { sha: state.base };
     if (path.startsWith("/git/ref/heads/")) return state.ref ? { object: { sha: state.ref } } : null;
     if (path === "/git/trees") return { sha: "tree" + state.trees.push(body) };
@@ -75,9 +76,11 @@ async function fixture(prove = false, setup = {}) {
     if (state.timeout) throw Error("timeout");
   };
   const d = {
+    // These files are single words, not code. The checks have their own tests.
+    verify: state.verify || (async () => []),
     github: { repositoryClient: async () => ({ api, updateBranch }) },
-    sourceFile: async (run, api, wanted) => state.candidates?.includes(wanted) ? { ...wanted, content: "export const extra = 1;" } : file,
-    selectContext: async () => ({ baseSha: "base", baseTree: "tree", files: [file], tree: [file, ...(state.candidates || [])], candidates: [file, ...(state.candidates || [])], testLocation: prove ? testLocation : null, index: state.index }),
+    sourceFile: async (run, api, wanted) => state.candidates?.some(item => item.path === wanted.path) ? { ...wanted, content: "export const extra = 1;" } : file,
+    selectContext: async () => ({ baseSha: "base", baseTree: state.baseTree || "tree", files: [file], tree: [file, ...(state.candidates || [])], candidates: [file, ...(state.candidates || [])], testLocation: prove ? testLocation : null, index: state.index }),
     ask: async ({ schema, messages }) => {
       const input = JSON.parse(messages[1].content);
       state.requests.push({ input, system: messages[0].content });
@@ -239,7 +242,7 @@ test("a near miss is corrected with the reason it was turned down", async () => 
   assert.equal(saved.status, "awaiting_checks", saved.message);
   const problems = state.requests.filter(row => row.input.problem);
   assert.deepEqual(problems.map(row => row.input.step.title), ["First", "Second"]);
-  assert.match(problems[0].input.problem, /PlanCard\.jsx was not found/);
+  assert.match(problems[0].input.problem, /PlanCard\.jsx is not in the file/);
   assert.equal(problems[0].input.rejectedEdits[0].before, "not there");
   assert.match(problems[1].input.problem, /docs need a heading/);
   assert.equal(state.commits.length, 3);
@@ -287,6 +290,38 @@ test("the final review gets one extra step to put things right, then a new plan"
     }
     await Run.deleteMany({});
   }
+});
+test("a step reads a file it was not given before it edits, and broken code is sent back", async () => {
+  let checks = 0;
+  const { start, read, state } = await fixture(false, { baseTree: "d".repeat(40), candidates: [styles], index: styleIndex, verify: async () => checks++ ? [] : ["src/PlanCard.jsx uses useState but never defines or imports it."] });
+  const asked = [];
+  state.tree = [{ ...styles, type: "blob", mode: "100644" }];
+  state.onAsk = (schema, input) => {
+    if (schema !== schemas.patch || input.step.title !== "First") return;
+    asked.push(input);
+    if (asked.length === 1) return { edits: [], missing: ["index.css"], search: [] };
+  };
+  await start();
+  assert.equal((await read()).status, "awaiting_checks", (await read()).message);
+  assert.deepEqual(asked.map(input => input.files.map(file => file.path)), [["src/PlanCard.jsx"], ["src/PlanCard.jsx", styles.path], ["src/PlanCard.jsx", styles.path]]);
+  assert.match(asked[1].task, /for reading only: src\/index\.css/);
+  assert.match(asked[2].problem, /would break the code\. src\/PlanCard\.jsx uses useState/);
+});
+test("a question to the team is saved, and its answer reaches the next assessment", async () => {
+  const { id, d, read, state, url } = await fixture();
+  await Run.updateOne({ _id: id }, { $set: { status: "queued", active: true } });
+  state.onAsk = schema => schema === schemas.assessment ? only([], { suitable: false, plan: [], reason: "Two angles are possible.", question: "Which angle should win?" }) : undefined;
+  await workflow.processRun(id, d);
+  assert.equal((await read()).assessment.question, "Which angle should win?");
+  const retry = answer => fetch(url + "/retry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer }) });
+  for (const answer of ["", " ", 4, "x".repeat(1001), "ghp_" + "a".repeat(30)]) assert.equal((await retry(answer)).status, 400);
+  assert.equal((await retry("The one on the landing page.")).status, 202);
+  state.requests = []; state.onAsk = null;
+  await workflow.processRun(id, d);
+  assert.match(state.requests[0].input.acceptance, /Which angle should win\? The one on the landing page\.$/);
+  const saved = await read();
+  assert.equal(saved.status, "queued_fix");
+  assert.equal(saved.assessment.question, undefined);
 });
 const only = (changes, extra) => ({ suitable: true, category: "ui_style", reason: "Clear", missing: [], search: [], plan: [{ title: "Only", reads: [], changes }], ...extra });
 const styles = { path: "src/index.css", sha: "c".repeat(40), size: 20 };

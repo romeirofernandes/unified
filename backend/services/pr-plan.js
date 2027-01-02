@@ -39,6 +39,7 @@ function planFor(value, context) {
   if (changed.size > large.changedFiles) throw invalid("Change at most 12 files in total.");
   const assessment = validateAssessment({ ...value, plan: legacy ? value.plan : steps.map(step => step.title) }, files);
   assessment.reason = modelText(assessment.reason, 2000);
+  if (!assessment.suitable && typeof value.question === "string" && value.question.trim()) assessment.question = modelText(value.question.trim(), 300);
   return { assessment, steps, progress, files, size: steps.length > 1 ? "large" : "small" };
 }
 function replay(files, patch, budget = large) {

@@ -34,6 +34,10 @@ workbench issue + acceptance criteria
 - the assessment can look further up to three times, by file name or by searching the source for a name such as a css class. a refusal that names a file or class it could not see counts as a request for it. it can also correct one plan that breaks a limit
 - a search reads at most 1,500 supported files and 6 MiB, skips files over 200 KiB and files that look like they hold credentials. the text stays in memory for that assessment and is not saved. only the chosen files and short matching lines reach the model
 - an edit that does not match, or that the review turns down, is corrected up to twice with the reason. tries are saved, so a restart cannot reset them
+- edits that differ from the source only in spacing or quote style are matched when there is exactly one place they can mean
+- changed files are parsed before review. a change is sent back when it breaks the syntax, uses a name nothing defines, leaves an unused import, imports a file, export or package that does not exist, or removes an export another file uses. nothing is executed
+- a step can ask for up to two more lookups before it edits. files added that way are read only
+- when one decision is missing, the run asks a question. the answer is added to the expected result and the run is assessed again
 - if the final review of a bigger fix finds a problem, one extra step addresses it before anything is published
 - a changed base branch or issue requires a fresh assessment
 - a failed GitHub check can trigger one repair per head commit, twice at most per run. no checks means manual review, never a claim that tests passed
