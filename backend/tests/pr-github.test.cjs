@@ -86,3 +86,23 @@ test("repair publication compares the exact old oid and rejects GraphQL conflict
   conflict = false;
   await updateBranch("unified/fix-test", beforeOid, afterOid);
 });
+test("only an installation on the person's own account is marked as theirs", async () => {
+  global.fetch = async url => {
+    if (url === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "user-test-token" });
+    if (url === "https://api.github.com/user") return Response.json({ id: 5 });
+    if (url.includes("/user/installations?")) return Response.json({ installations: [{ id: 10, app_id: 123, account: { id: 5, type: "User" } }, { id: 11, app_id: 123, account: { id: 6, type: "User" } }, { id: 12, app_id: 123, account: { id: 5, type: "Organization" } }] });
+    const id = Number(url.match(/installations\/(\d+)\/repositories/)?.[1]);
+    if (id) return Response.json({ repositories: [{ id, full_name: `owner/repo-${id}`, default_branch: "main", permissions: { push: true } }] });
+    throw new Error("Unexpected request");
+  };
+  const { repositories } = await github.exchange("code");
+  assert.deepEqual(repositories.map(item => [item.installationId, item.personal]), [[10, true], [11, false], [12, false]]);
+});
+test("listing an installation uses a read-only token and leaves archived repositories out", async () => {
+  global.fetch = async (url, options) => {
+    if (url.endsWith("/app/installations/10/access_tokens")) { assert.deepEqual(JSON.parse(options.body), { permissions: { metadata: "read" } }); return Response.json({ token: "list-token" }); }
+    assert.match(url, /\/installation\/repositories\?per_page=100&page=1$/); assert.equal(options.headers.Authorization, "Bearer list-token");
+    return Response.json({ repositories: [{ id: 1, full_name: "owner/first", default_branch: "main" }, { id: 2, full_name: "owner/old", archived: true }] });
+  };
+  assert.deepEqual(await github.installationRepositories(10), [{ repository: "owner/first", repositoryId: 1, installationId: 10, defaultBranch: "main", personal: true }]);
+});

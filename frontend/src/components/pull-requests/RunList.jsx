@@ -1,7 +1,8 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
+import { Settings01Icon } from "@hugeicons/core-free-icons";
 import GithubMark from "@/components/shared/GithubMark";
 import { Button } from "@/components/ui/button";
+import NewFixButton from "./NewFixButton";
 import { Spinner } from "@/components/ui/spinner";
 import { groupRuns, isReplaced, replacedLabel, runLabels } from "@/lib/pull-request-status";
 
@@ -12,13 +13,13 @@ function Dot({ group, status }) {
   return <span aria-hidden="true" className={`mx-[3px] size-1.5 shrink-0 rounded-full ${group === "finished" ? status === "shipped" ? "bg-success" : "bg-muted-foreground/50" : ["failed", "needs_attention"].includes(status) ? "bg-destructive" : "bg-fluid-accent"}`} />;
 }
 
-export default function RunList({ runs, selectedId, explicit, composing, canCreate, connection, onRepository, onCreate, onSelect }) {
+export default function RunList({ runs, selectedId, explicit, canCreate, connection, onRepository, onCreate, onSelect }) {
   const repository = <><GithubMark /><span className="truncate">{connection.repository}</span></>;
   return <>
     <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border ps-2 pe-2">
       {onRepository ? <Button variant="ghost" className="min-w-0 shrink px-2.5" aria-label={`Repository settings, ${connection.repository}`} onClick={onRepository}><span className="flex min-w-0 items-center gap-2 font-normal">{repository}<HugeiconsIcon icon={Settings01Icon} size={14} strokeWidth={1.6} className="shrink-0 text-muted-foreground" aria-hidden="true" /></span></Button>
         : <p className="flex min-w-0 items-center gap-2 px-2.5 text-[13px]">{repository}</p>}
-      {canCreate && <Button variant="secondary" size="compact" aria-pressed={composing} onClick={onCreate}><span className="inline-flex items-center gap-1.5"><HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.8} aria-hidden="true" />New fix</span></Button>}
+      {canCreate && <NewFixButton className="lg:hidden" onClick={onCreate} />}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {!runs.length && <p className="px-5 py-4 text-[13px] leading-5 text-muted-foreground">Your fixes will be listed here.</p>}

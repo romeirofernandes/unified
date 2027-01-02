@@ -1,4 +1,5 @@
 const { accessFilter, roleOf } = require("../services/project-access");
+const { createHash } = require("node:crypto");
 const express = require("express");
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
@@ -6,6 +7,7 @@ const Connection = require("../models/PullRequestConnection");
 const Run = require("../models/PullRequestRun");
 const Blob = require("../models/RepositoryBlob");
 const Access = require("../models/GitHubAccess");
+const RateBucket = require("../models/RateBucket");
 const github = require("../services/pr-github");
 const workflow = require("../services/pr-workflow");
 const { notificationState } = require("../services/pr-notifications");
@@ -36,13 +38,16 @@ function createRouter(overrides = {}) {
   async function idle(req) { if (await d.Run.exists({ ...owner(req), active: true })) throw fail("Wait for the active run before changing this connection.", 409); }
   async function repositories(req) {
     const [access, saved] = await Promise.all([d.Access.findOne({ userId: req.user.id, expiresAt: { $gt: new Date() } }).lean(), d.Connection.find({ userId: req.user.id, connectedAt: { $exists: true } }).lean()]);
-    return [...new Map([...saved, ...(access?.repositories || [])].map(item => [item.repositoryId, { repository: item.repository, repositoryId: item.repositoryId, installationId: item.installationId, defaultBranch: item.defaultBranch }])).values()];
+    return [...new Map([...saved, ...(access?.repositories || [])].map(item => [item.repositoryId, { repository: item.repository, repositoryId: item.repositoryId, installationId: item.installationId, defaultBranch: item.defaultBranch, personal: !!item.personal }])).values()];
   }
+  const shown = items => items.map(({ repository, repositoryId }) => ({ repository, repositoryId }));
+  // Deleting a run must not hand back the assessment it already used.
+  const deletedRuns = req => createHash("sha256").update(`pr-deleted:${req.project._id}`).digest("hex");
   router.get("/:projectId", handler(async (req, res) => {
     const isOwner = roleOf(req.project, req.user.id) === "owner";
     const [connection, runs, available] = await Promise.all([d.Connection.findOne(owner(req)).select("+pendingRepository").lean(), d.Run.find(owner(req)).sort({ createdAt: -1 }).limit(30).select("-patch -events -files").lean(), isOwner ? repositories(req) : []]);
     res.json({ configured: d.github.configured(), installUrl: isOwner && d.github.configured() ? `https://github.com/apps/${encodeURIComponent(process.env.GITHUB_APP_SLUG)}/installations/new` : null,
-      repositories: available.map(({ repository, repositoryId }) => ({ repository, repositoryId })), setupRepository: isOwner && connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, requiredCheck: connection.requiredCheck || "", connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
+      repositories: shown(available), setupRepository: isOwner && connection?.pendingRepository || "", connection: connection?.connectedAt ? { repository: connection.repository, defaultBranch: connection.defaultBranch, requiredCheck: connection.requiredCheck || "", connectedAt: connection.connectedAt } : null, runs: runs.map(run => ({ repairs: [], ...run })) });
   }));
   router.post("/:projectId/connect", handler(async (req, res) => {
     await idle(req);
@@ -51,10 +56,29 @@ function createRouter(overrides = {}) {
     await d.Connection.updateOne(owner(req), { $set: { userId: req.user.id, stateHash: d.github.stateHash(state), stateUntil: new Date(Date.now() + 10 * 60000), pendingRepository: repository, pendingCheck: "" }, $unset: { returnStateHash: 1, returnStateUntil: 1, returnStateResult: 1 } }, { upsert: true });
     res.json({ url });
   }));
+  // Reads the list again for the person's own GitHub account. Anywhere else, only signing in to GitHub shows what they can reach.
+  router.post("/:projectId/repositories", handler(async (req, res) => {
+    if (!d.github.configured()) throw fail("GitHub App connection is not configured on this server.", 503);
+    const own = [...new Set((await repositories(req)).filter(item => item.personal).map(item => item.installationId))].slice(0, 5);
+    if (own.length) {
+      await consumeLimit(`pr-repositories:${req.user.id}`, 12);
+      const before = await d.Access.findOne({ userId: req.user.id }).lean();
+      const lists = await Promise.allSettled(own.map(id => d.github.installationRepositories(id)));
+      const read = own.filter((id, index) => lists[index].status === "fulfilled");
+      if (read.length) {
+        const current = before?.expiresAt > new Date();
+        const kept = current ? before.repositories.filter(item => !read.includes(item.installationId)) : [];
+        const value = { repositories: [...kept, ...lists.flatMap(list => list.value || [])], updatedAt: new Date(), expiresAt: current ? before.expiresAt : new Date(Date.now() + 86400000) };
+        // A sign-in that finished meanwhile knows more than this does.
+        await d.Access.updateOne({ userId: req.user.id, ...(before && { updatedAt: before.updatedAt }) }, { $set: value }, { upsert: !before }).catch(error => { if (error.code !== 11000) throw error; });
+      }
+    }
+    res.json({ repositories: shown(await repositories(req)) });
+  }));
   router.put("/:projectId/connection/repository", handler(async (req, res) => {
     await idle(req);
     const chosen = (await repositories(req)).find(item => item.repositoryId === req.body?.repositoryId);
-    if (!chosen) throw fail("Refresh repositories from GitHub, then select one you have authorized.", 403);
+    if (!chosen) throw fail("Allow this repository on GitHub first, then choose it here.", 403);
     await consumeLimit(`pr-repository:${req.user.id}`, 10);
     const { repo } = await d.github.repositoryClient(chosen);
     const value = { ...chosen, defaultBranch: repo?.default_branch || chosen.defaultBranch, requiredCheck: "", connectedAt: new Date() };
@@ -101,7 +125,8 @@ function createRouter(overrides = {}) {
     if (!connection) throw fail("Connect a GitHub repository first.", 409);
     if (await d.Run.exists({ ...owner(req), issueId: issue._id, branch: { $exists: true }, status: { $nin: ["closed", "shipped", "cancelled"] } })) throw fail("This issue already has a branch or PR. Refresh its status and resolve it before starting another run.", 409);
     // Bound inference spending per project as well as excluding concurrent jobs.
-    if (await d.Run.countDocuments({ ...owner(req), createdAt: { $gt: new Date(Date.now() - 3600000) } }) >= 10) throw fail("This project reached its 10-assessments-per-hour limit. Try again later.", 429);
+    const [recent, deleted] = await Promise.all([d.Run.countDocuments({ ...owner(req), createdAt: { $gt: new Date(Date.now() - 3600000) } }), RateBucket.findOne({ _id: deletedRuns(req), expiresAt: { $gt: new Date() } }).lean()]);
+    if (recent + (deleted?.count || 0) >= 10) throw fail("This project reached its 10-assessments-per-hour limit. Try again later.", 429);
     await d.Run.init();
     // Share the project's write lock with account/project deletion so a deleted project cannot leave a new job behind.
     const run = await mongoose.connection.transaction(async session => {
@@ -165,6 +190,13 @@ function createRouter(overrides = {}) {
     if (!result.matchedCount) throw fail("This run cannot be cancelled now. Published PRs must be closed on GitHub.", 409);
     await workflow.restoreWorkbench(req.run);
     res.json({ cancelled: true });
+  }));
+  // Removes our record only. Branches and pull requests on GitHub and the workbench issue stay as they are.
+  router.delete("/:projectId/runs/:runId", handler(async (req, res) => {
+    const run = await d.Run.findOneAndDelete({ _id: req.run._id, ...owner(req), active: false }).lean();
+    if (!run) throw fail("This run is still working. Cancel it or wait for it to finish, then delete it.", 409);
+    if (+run.createdAt > Date.now() - 3600000) await RateBucket.updateOne({ _id: deletedRuns(req) }, { $inc: { count: 1 }, $set: { expiresAt: new Date(Date.now() + 3600000) } }, { upsert: true });
+    res.json({ deleted: true });
   }));
   router.post("/:projectId/runs/:runId/refresh", handler(async (req, res) => {
     if (req.run.active || !req.run.branch) throw fail("This run has no published branch to refresh yet.", 409);

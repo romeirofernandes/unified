@@ -35,6 +35,8 @@ export async function apiRequest(route,options){
  window.prFixture.calls.push({route,...options});
  if(route.endsWith('/runs')){data.runs=[{...run}];window.dispatchEvent(new Event('fixture'));return {_id:run._id};}
  if(route.endsWith('/connection/repository')){const repo=data.repositories.find(item=>item.repositoryId===options.body.repositoryId);data.connection={repository:repo.repository,defaultBranch:'main',connectedAt:new Date().toISOString()};window.dispatchEvent(new Event('fixture'));}
+ if(route.endsWith('/repositories'))return {repositories:data.repositories};
+ if(options.method==='DELETE'&&route.includes('/runs/')){data.runs=[];window.dispatchEvent(new Event('fixture'));return {deleted:true};}
  if(options.method==='DELETE'){data.connection=null;window.dispatchEvent(new Event('fixture'));}
  if(route.endsWith('/attempt')) window.prFixture.update('awaiting_checks');
  if(route.endsWith('/shipped')) window.prFixture.update('shipped');
@@ -117,6 +119,12 @@ try {
   assert.equal(await page.evaluate(() => window.prFixture.calls.filter(call => call.route.endsWith("/shipped")).length), 1);
   await expect(page.getByText("2 shipping emails are queued for delivery.")).toBeVisible();
 
+  await page.getByRole("button", { name: "Delete this run", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Delete this run?" })).toContainText("The issue stays on your workbench.");
+  await page.getByRole("dialog").getByRole("button", { name: "Delete run", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What should we fix?" })).toBeVisible();
+  assert.equal(await page.evaluate(() => window.prFixture.calls.filter(call => call.method === "DELETE" && call.route.endsWith("/runs/run-1")).length), 1);
+
   const repository = page.getByRole("combobox", { name: "Repository for this project" });
   await page.getByRole("button", { name: /^Repository settings/ }).click();
   await expect(page.getByRole("dialog", { name: "Repository" })).toBeVisible();
@@ -134,8 +142,8 @@ try {
   await page.getByRole("button", { name: "Use repository", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Repository settings, owner\/second/ })).toBeVisible();
   await page.goto(pathToFileURL(html).toString() + "?github=expired");
-  await expect(page.getByRole("alert")).toContainText("Refresh repositories");
-  await expect(page.getByRole("button", { name: "Refresh repositories", exact: true })).toBeEnabled();
+  await expect(page.getByRole("alert")).toContainText("Reconnect");
+  await expect(page.getByRole("button", { name: "Reconnect GitHub", exact: true })).toBeEnabled();
   assert.deepEqual(errors, []);
   console.log(`PR workspace: repository settings, progress, activity, changes, failures, PR links, release confirmation and responsive checks passed. Screenshots: ${output}`);
 } finally { await browser.close(); }

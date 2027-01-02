@@ -25,7 +25,7 @@ export default function NewFix({ projectId, uid, board, configured, busy, issueI
     finally { guard.current = false; setPending(false); }
   }
   return <>
-    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-2 lg:hidden"><Button variant="ghost" size="icon" aria-label="Back to fixes" onClick={onBack}><HugeiconsIcon icon={ArrowLeft02Icon} size={18} strokeWidth={1.6} aria-hidden="true" /></Button><p className="text-[13px]">New fix</p></header>
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-2 lg:ps-8"><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Back to fixes" onClick={onBack}><HugeiconsIcon icon={ArrowLeft02Icon} size={18} strokeWidth={1.6} aria-hidden="true" /></Button><p className="text-[13px]">New fix</p></header>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto max-w-lg px-5 py-8 lg:py-14">
         <h2 className="font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance">What should we fix?</h2>

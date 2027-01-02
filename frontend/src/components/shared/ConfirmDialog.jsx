@@ -23,8 +23,8 @@ export default function ConfirmDialog({
   confirmVariant = "destructive",
 }) {
   // Callers clear their selection to close. Keep the words until the dialog has gone.
-  const copy = useRef({ title, description });
-  if (open) copy.current = { title, description };
+  const copy = useRef({ title, description, confirmLabel, confirmVariant });
+  if (open) copy.current = { title, description, confirmLabel, confirmVariant };
   return (
     <Dialog
       open={open}
@@ -49,9 +49,9 @@ export default function ConfirmDialog({
           <Button
             onClick={onConfirm}
             loading={pending}
-            variant={confirmVariant}
+            variant={copy.current.confirmVariant}
           >
-            {confirmLabel}
+            {copy.current.confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

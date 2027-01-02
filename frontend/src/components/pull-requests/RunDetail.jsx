@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft02Icon, ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft02Icon, ArrowUpRight01Icon, Delete01Icon } from "@hugeicons/core-free-icons";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import IconButton from "@/components/shared/IconButton";
 import { ErrorMessage, LoadError, LoadingState } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -13,11 +14,17 @@ import { currentStage, pipelineStates, stageEvents } from "@/lib/fix-pipeline";
 import { activeStatuses, cancellableStatuses, replacedLabel, runLabels, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
 import { forgetResourcePrefix } from "@/lib/resource-cache";
 import { traceTools } from "@/lib/trace-tools";
+import NewFixButton from "./NewFixButton";
 import RunActivity from "./RunActivity";
 import RunChanges from "./RunChanges";
 import RunOverview from "./RunOverview";
 import StageTrack from "./StageTrack";
 
+const confirmations = {
+  shipped: { title: "Has this fix reached users?", label: "Mark shipped", description: "This moves the issue to Done and emails the people who reported it and asked to hear back, if that’s turned on." },
+  cancel: { title: "Cancel this run?", label: "Cancel run", description: "This stops the attempt and moves the issue back to To do. Pull requests already on GitHub stay there." },
+  delete: { title: "Delete this run?", label: "Delete run", description: "Its plan, changes and activity go for good. The issue stays on your workbench." },
+};
 const fallback = {
   eligible: "It looks like a good fit. Nothing changes on GitHub until you start.",
   merged: "Once it’s live for your users, mark it shipped and we’ll tell the people who asked.",
@@ -30,7 +37,7 @@ function pollEvery(run, live) {
   return ["pending", "failed"].includes(run.notification?.status) ? 15000 : run.evidence?.verdicts?.waiting ? 30000 : 0;
 }
 
-export default function RunDetail({ runId, projectId, uid, canEdit, replaced = false, refreshList, onBack }) {
+export default function RunDetail({ runId, projectId, uid, canEdit, replaced = false, refreshList, onBack, onCreate, onDeleted }) {
   const path = `/pull-requests/${projectId}/runs/${runId}`;
   const { data: run, loading, error: loadError, reload, setData } = useApiResource(path, uid);
   const [tab, setTab] = useState("overview");
@@ -49,13 +56,18 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
     if (guard.current) return;
     guard.current = true; setPending(true); setError("");
     try {
+      if (action === "delete") {
+        await apiRequest(path, { uid, method: "DELETE" });
+        onDeleted(runId); return;
+      }
       await apiRequest(`${path}/${action}`, { uid, method: "POST", body: {} });
       setConfirm(null); reload(); forgetResourcePrefix(`/workbench/${projectId}`, uid); refreshList();
     } catch (error) { setError(error.message); }
     finally { guard.current = false; setPending(false); }
   }
   const back = <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Back to fixes" onClick={onBack}><HugeiconsIcon icon={ArrowLeft02Icon} size={18} strokeWidth={1.6} aria-hidden="true" /></Button>;
-  if (loading || loadError) return <><header className="flex min-h-12 shrink-0 items-center border-b border-border px-2 lg:hidden">{back}</header><div className="p-5 lg:p-8">{loading ? <LoadingState variant="run" /> : <LoadError onRetry={reload}>{loadError}</LoadError>}</div></>;
+  const create = canEdit && <NewFixButton className="ms-auto hidden lg:inline-flex" onClick={onCreate} />;
+  if (loading || loadError) return <><header className="flex min-h-12 shrink-0 items-center border-b border-border px-2">{back}{create}</header><div className="p-5 lg:p-8">{loading ? <LoadingState variant="run" /> : <LoadError onRetry={reload}>{loadError}</LoadError>}</div></>;
 
   const stages = pipelineStates(run);
   const current = currentStage(stages);
@@ -64,6 +76,10 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
   const explanation = doing ? doing.messages.at(-1) : status === "eligible" ? run.assessment?.reason || fallback.eligible : status === "merged" ? fallback.merged : status === "shipped" && run.notification?.message || run.message || current.detail;
   const files = new Set((run.patch || []).map((edit) => edit.path)).size;
   const label = replaced ? replacedLabel : runLabels[status] || status;
+  const open = run.prUrl && !["closed", "shipped", "merged"].includes(status);
+  const copy = { ...confirmations[confirm || "delete"] };
+  if (confirm === "delete" && open) copy.description += ` Pull request #${run.prNumber} stays open on GitHub, but we’ll stop following it here.`;
+  if (confirm === "delete" && status === "merged") copy.description += " You won’t be able to mark it shipped from here.";
   const yourReview = ["checks_passed", "ready_for_review", "needs_attention"].includes(status);
 
   return <>
@@ -72,9 +88,11 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
       <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{run.repository}{run.prNumber ? `, pull request #${run.prNumber}` : ""}</p>
       {canEdit && cancellableStatuses.includes(status) && <Button variant="ghost" size="compact" disabled={pending} onClick={() => setConfirm("cancel")}>Cancel run</Button>}
       {run.prUrl && !yourReview && <Button asChild variant="ghost" size="compact"><a href={run.prUrl} target="_blank" rel="noreferrer">Open PR #{run.prNumber}</a></Button>}
+      {canEdit && !run.active && <IconButton variant="destructive-ghost" icon={Delete01Icon} label="Delete this run" tooltip="Delete run" disabled={pending} onClick={() => setConfirm("delete")} />}
+      {create}
     </header>
     <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto max-w-4xl px-5 py-6 lg:px-8 lg:py-8">
+      <div className="px-5 py-6 lg:px-8 lg:py-8">
         <p className="break-words text-[13px] leading-5 text-muted-foreground">{run.issue.title}</p>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
           <div role="status" className="min-w-0 max-w-xl flex-1 basis-72">
@@ -106,6 +124,6 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
         </div>
       </div>
     </div>
-    <ConfirmDialog open={!!confirm} onClose={() => { setConfirm(null); setError(""); }} onConfirm={() => act(confirm)} pending={pending} error={error} title={confirm === "shipped" ? "Has this fix reached users?" : "Cancel this run?"} description={confirm === "shipped" ? "This moves the issue to Done and emails the people who reported it and asked to hear back, if that’s turned on." : "This stops the attempt and moves the issue back to To do. Pull requests already on GitHub stay there."} confirmLabel={confirm === "shipped" ? "Mark shipped" : "Cancel run"} confirmVariant={confirm === "shipped" ? "primary" : "destructive"} />
+    <ConfirmDialog open={!!confirm} onClose={() => { setConfirm(null); setError(""); }} onConfirm={() => act(confirm)} pending={pending} error={error} title={copy.title} description={copy.description} confirmLabel={copy.label} confirmVariant={confirm === "shipped" ? "primary" : "destructive"} />
   </>;
 }

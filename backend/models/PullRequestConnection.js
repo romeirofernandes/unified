@@ -5,6 +5,8 @@ const schema = new mongoose.Schema({
   repository: String,
   repositoryId: Number,
   installationId: Number,
+  // The app is installed on this person's own GitHub account, so its list can be read again without them.
+  personal: Boolean,
   defaultBranch: String,
   requiredCheck: String,
   connectedAt: Date,
