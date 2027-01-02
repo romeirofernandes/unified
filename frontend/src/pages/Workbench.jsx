@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import WorkbenchBoard, { StatusSelect } from "@/components/workbench-board";
@@ -15,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useAuth } from "@/hooks/use-auth";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { apiRequest } from "@/lib/api";
+import { cacheResource, forgetResource } from "@/lib/resource-cache";
 
 function ResponseCard({ response, number }) {
   // Lead with the fullest answer; keep the complete response available below it.
@@ -90,6 +92,13 @@ function IssueEditor({ issue, projectId, uid, pending, readOnly, error, onClose,
   </Dialog>;
 }
 
+/** An empty column is the moment to offer back feedback issues that left the board unfinished. */
+function DeletedIssues({ path, uid, pending, onRestore }) {
+  const { data } = useApiResource(`${path}/deleted`, uid);
+  if (!data?.count) return null;
+  return <p className="mt-2">{data.count === 1 ? "One issue from feedback was deleted before it was done." : `${data.count} issues from feedback were deleted before they were done.`} <button type="button" disabled={pending} onClick={onRestore} className="rounded-sm text-foreground underline decoration-border underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">{data.count === 1 ? "Bring it back" : "Bring them back"}</button></p>;
+}
+
 function ProjectBoard({ project, uid, renderHeader }) {
   const path = `/workbench/${project._id}`;
   const { data, loading, error: loadError, reload, setData } = useApiResource(path, uid);
@@ -117,10 +126,20 @@ function ProjectBoard({ project, uid, renderHeader }) {
     if (optimistic) setData(optimistic);
     try {
       const updated = await apiRequest(`${path}${issue?._id ? `/${issue._id}` : ""}`, { uid, method, body });
+      forgetResource(`${path}/deleted`, uid);
+      if (method === "DELETE") offerUndo(previous.filter(item => !updated.some(({ _id }) => _id === item._id)).map(item => item._id));
       setData(updated); setEditing(null); setDeleting(null); setDeletingColumn(null);
-      setAnnouncement(method === "DELETE" ? "Issue deleted." : method === "POST" ? "Issue created." : "Issue updated.");
+      setAnnouncement(method === "DELETE" ? "Issue deleted." : method === "POST" ? issue?._id ? "Issues restored." : "Issue created." : "Issue updated.");
     } catch (error) { if (optimistic) setData(previous); setError(error.message); }
     finally { running.current = false; setPending(false); }
+  }
+  // The toast can outlive this board, so undo writes to the saved copy every screen reads.
+  function offerUndo(ids) {
+    if (!ids.length) return;
+    toast.success(ids.length === 1 ? "Issue deleted" : `${ids.length} issues deleted`, { duration: 8000, action: { label: "Undo", onClick: async () => {
+      try { cacheResource(path, uid, await apiRequest(`${path}/restore`, { uid, method: "POST", body: { ids } })); forgetResource(`${path}/deleted`, uid); }
+      catch (error) { toast.error(error.message); }
+    } } });
   }
   function move(issue, status, position) {
     const body = { title: issue.title, description: issue.description, status, ...(position !== undefined ? { position } : {}) };
@@ -130,14 +149,14 @@ function ProjectBoard({ project, uid, renderHeader }) {
   if (loading) return <>{renderHeader()}<LoadingState variant="workbench" /></>;
   if (loadError) return <>{renderHeader()}<LoadError onRetry={reload}>{loadError}</LoadError></>;
   return <>
-    {renderHeader(!readOnly && <><Button variant="secondary" disabled={pending} onClick={() => mutate("POST", { _id: "load-unresolved" })}>Load unresolved</Button><Button disabled={pending} onClick={() => create()}><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />New issue</span></Button></>)}
+    {renderHeader(!readOnly && <Button disabled={pending} onClick={() => create()}><span className="inline-flex items-center gap-2"><HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />New issue</span></Button>)}
     <div className="flex min-h-0 flex-1 flex-col gap-5">
     <p role="status" className="sr-only">{announcement}</p>
     {!editing && !deleting && <ErrorMessage>{error}</ErrorMessage>}
-    <WorkbenchBoard issues={issues} pending={pending} readOnly={readOnly} onCreate={create} onEdit={(issue) => { setError(""); setEditing(issue); }} onDelete={(issue) => { setError(""); setDeleting(issue); }} onDeleteColumn={(column) => { setError(""); setDeletingColumn(column); }} onMove={move} />
-    <ConfirmDialog open={!!deletingColumn} onClose={() => setDeletingColumn(null)} title={`Delete all tickets in ${deletingColumn?.label || "this column"}?`} description="All tickets currently in this column will be removed. Feedback issues are only resolved when their last status is Done." confirmLabel="Delete tickets" pending={pending} error={error} onConfirm={() => mutate("DELETE", { _id: `columns/${deletingColumn.id}` }, { confirm: true })} />
+    <WorkbenchBoard issues={issues} pending={pending} readOnly={readOnly} onCreate={create} onEdit={(issue) => { setError(""); setEditing(issue); }} onDelete={(issue) => { setError(""); setDeleting(issue); }} onDeleteColumn={(column) => { setError(""); setDeletingColumn(column); }} onMove={move} emptyTodo={!readOnly && <DeletedIssues path={path} uid={uid} pending={pending} onRestore={() => mutate("POST", { _id: "load-unresolved" })} />} />
+    <ConfirmDialog open={!!deletingColumn} onClose={() => setDeletingColumn(null)} title={`Delete all tickets in ${deletingColumn?.label || "this column"}?`} description="Every ticket in this column leaves your board. You can undo it right after." confirmLabel="Delete tickets" pending={pending} error={error} onConfirm={() => mutate("DELETE", { _id: `columns/${deletingColumn.id}` }, { confirm: true })} />
     {editing && <IssueEditor issue={editing} projectId={project._id} uid={uid} pending={pending} readOnly={readOnly} error={error} onClose={() => setEditing(null)} onSave={(body) => mutate(editing._id ? "PUT" : "POST", editing, body)} />}
-    <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete issue?" description="This issue will be removed from your board. Use Load unresolved to restore it if its last status was not Done." pending={pending} error={error} onConfirm={() => mutate("DELETE", deleting)} />
+    <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete issue?" description="It leaves your board. You can undo it right after." pending={pending} error={error} onConfirm={() => mutate("DELETE", deleting)} />
     </div>
   </>;
 }

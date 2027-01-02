@@ -75,7 +75,7 @@ function Stage({ column, children, count, pending, readOnly, onCreate, onDelete 
     </div>
   </section>;
 }
-export default function WorkbenchBoard({ issues, pending, readOnly = false, onCreate, onEdit, onDelete, onDeleteColumn, onMove }) {
+export default function WorkbenchBoard({ issues, pending, readOnly = false, onCreate, onEdit, onDelete, onDeleteColumn, onMove, emptyTodo }) {
   const [activeId, setActiveId] = useState(null);
   const [placement, setPlacement] = useState(null);
   const target = useRef(null);
@@ -116,7 +116,7 @@ export default function WorkbenchBoard({ issues, pending, readOnly = false, onCr
         if (slotIndex < 0) slotIndex = cards.length;
         const nodes = cards.map(issue => <DraggableCard key={issue._id} issue={issue} pending={pending} readOnly={readOnly} onEdit={onEdit} onDelete={onDelete} onMove={onMove} canOpen={() => Date.now() - endedAt.current > 250} reduced={reduced} />);
         if (slot) nodes.splice(slotIndex, 0, <Motion.div key="insertion-slot" layout="position" aria-hidden="true" transition={{ layout: reduced ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0 } }} className="rounded-lg border border-dashed border-foreground/20"><div className="invisible"><CardView issue={active} overlay /></div></Motion.div>);
-        return <Stage key={column.id} column={column} count={all.length} pending={pending} readOnly={readOnly} onCreate={() => onCreate(column.id)} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <p className="px-2 pb-3 pt-1 text-[13px] text-muted-foreground">{column.empty}</p>}</Stage>;
+        return <Stage key={column.id} column={column} count={all.length} pending={pending} readOnly={readOnly} onCreate={() => onCreate(column.id)} onDelete={() => onDeleteColumn(column)}>{nodes}{!nodes.length && <div className="px-2 pb-3 pt-1 text-[13px] text-muted-foreground"><p>{column.empty}</p>{column.id === "todo" && emptyTodo}</div>}</Stage>;
       })}
     </div>
     {typeof document !== "undefined" && createPortal(<DragOverlay dropAnimation={null} zIndex={80} className="pointer-events-none">{active && <Motion.div initial={{ rotate: 0, boxShadow: "0 2px 4px rgb(0 0 0 / 0.04)" }} animate={{ rotate: reduced ? 0 : -4, boxShadow: "0 0 0 1px rgb(210 68 12 / 0.4), 0 0 0 4px rgb(210 68 12 / 0.16), 0 6px 16px rgb(0 0 0 / 0.12)" }} transition={{ duration: reduced ? 0 : 0.2, ease: [0.215, 0.61, 0.355, 1] }} className="rounded-lg"><CardView issue={active} overlay /></Motion.div>}</DragOverlay>, document.body)}
