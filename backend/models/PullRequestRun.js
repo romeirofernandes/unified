@@ -34,6 +34,7 @@ const schema = new mongoose.Schema({
   steps: { type: [{ _id: false, title: String, files: [String], status: String, reason: String, commitSha: String }], default: undefined },
   progress: { type: [{ _id: false, changes: [String], end: Number, tree: String, parent: String, tries: Number, problem: String, note: String }], select: false, default: undefined },
   resumeAt: { type: Date, select: false },
+  restarts: Number,
   review: { approved: Boolean, reason: String },
   files: [{ _id: false, path: String, sha: String, size: Number, newFile: Boolean }],
   patch: [{ _id: false, path: String, before: String, after: String }],

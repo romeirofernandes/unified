@@ -18,6 +18,9 @@ const { fitRequest } = require("./pr-prompt");
 const { geometry } = require("./pr-geometry");
 const proof = require("./pr-proof");
 const schemas = require("./pr-ai-schemas");
+const { repositoryTree } = require("./pr-ranking");
+// What a run forgets before it is assessed again from the latest source.
+const reassess = { leaseToken: 1, leaseUntil: 1, steps: 1, size: 1, progress: 1, resumeAt: 1, assessment: 1, review: 1, patch: 1, baseSha: 1, baseTree: 1, files: 1 };
 const finalStep = "Address the final review";
 const working = ["assessing", "generating", "publishing"];
 const watched = ["awaiting_checks", "checks_passed", "ready_for_review", "needs_attention"];
@@ -311,7 +314,7 @@ async function proposePatch(run, d, originals, trace, diagnostics, step, earlier
   }
 }
 
-async function generateSteps(run, d, api, filter, files, trace) {
+async function generateSteps(run, d, api, filter, files, trace, follow) {
   if (!run.steps?.length) return proposePatch(run, d, files, trace);
   const patch = [...(run.patch || [])];
   const earlier = [];
@@ -322,7 +325,7 @@ async function generateSteps(run, d, api, filter, files, trace) {
     const detail = { tool: "edit", operation: `step:${index}`, label };
     if (step.status !== "complete") {
       if (run.size === "large") {
-        await checkBase(run, d, api);
+        await follow(patch);
         if (await api(`/git/ref/heads/unified/fix-${run._id}`, { allow404: true }))
           throw Object.assign(fail("The branch changed outside this run. Review it on GitHub."), { takeover: true });
       }
@@ -361,7 +364,7 @@ async function generateSteps(run, d, api, filter, files, trace) {
         run.progress.push({ changes: touched, note: modelText(error.message, 600) });
         const saved = await event(d, filter, "generating", `${error.message} Correcting it in one more step.`, { patch, steps: run.steps, progress: run.progress }, "patch");
         if (!saved.matchedCount) throw fail("Worker lease lost.");
-        return generateSteps(run, d, api, filter, files, trace);
+        return generateSteps(run, d, api, filter, files, trace, follow);
       }
       const saved = await d.Run.updateOne(filter, { $set: { review } });
       if (!saved.matchedCount) throw fail("Worker lease lost.");
@@ -374,6 +377,26 @@ async function checkBase(run, d, api) {
   await liveProject(run, d);
   if ((await api(`/commits/${encodeURIComponent(run.baseBranch)}`)).sha !== run.baseSha)
     throw Object.assign(fail("The base branch changed. Start a fresh assessment."), { baseMoved: true });
+}
+// Work on the base branch that leaves this fix's files alone is no reason to stop.
+// Until something is on GitHub, the run moves to the newest commit, or is assessed again when its files changed.
+async function followBase(run, d, client, filter, files, patch = []) {
+  await liveProject(run, d);
+  const head = await client.api(`/commits/${encodeURIComponent(run.baseBranch)}`);
+  if (head.sha === run.baseSha) return;
+  const restart = () => Object.assign(fail("The base branch changed the files this fix uses."), { baseMoved: true, restart: true });
+  const baseTree = head.commit?.tree?.sha;
+  if (!baseTree) throw restart();
+  const now = new Map((await repositoryTree(client.api, baseTree)).map(file => [file.path, file]));
+  const used = new Set(run.steps?.length ? run.steps.flatMap(step => step.files) : run.files.map(file => file.path));
+  const same = file => file.newFile ? !now.has(file.path) : now.get(file.path)?.sha === file.sha && now.get(file.path).mode === "100644";
+  if (run.files.some(file => used.has(file.path) && !same(file)) || (run.testLocation && now.has(run.testLocation.path))) throw restart();
+  Object.assign(run, { baseSha: head.sha, baseTree });
+  run.source = Object.assign(repositoryFor(run, d, client), { api: client.api });
+  // Code elsewhere may have moved, so what the patch imports is checked against the new source.
+  if (patch.length && (await d.verify(run, files, applyPatch(files, patch, run.size === "large" ? large : limits))).length) throw restart();
+  const saved = await event(d, filter, "generating", `New commits on ${publicText(run.baseBranch, 100)} leave the files in this fix alone. Continuing from ${head.sha.slice(0, 7)}.`, { baseSha: head.sha, baseTree }, "patch");
+  if (!saved.matchedCount) throw fail("Worker lease lost.");
 }
 async function createCommit(api, baseTree, updated, parent, message) {
   const tree = await api("/git/trees", { method: "POST", body: { base_tree: baseTree, tree: updated.map(file => ({ path: file.path, mode: "100644", type: "blob", content: file.content })) } });
@@ -406,18 +429,20 @@ async function commitSteps(run, d, api, owned, files, tree, parent) {
 }
 async function fixRun(run, d, filter) {
   const { api, texts } = await d.github.repositoryClient(run);
-  await checkBase(run, d, api);
+  let files;
+  const follow = patch => followBase(run, d, { api, texts }, filter, files, patch);
+  await follow();
   run.pins = await pinsFor(run, await liveProject(run, d));
   const trace = (message, detail) => event(d, filter, "generating", message, {}, "patch", detail);
-  const files = await loadFiles(run, d, api, trace);
+  files = await loadFiles(run, d, api, trace);
   run.source = Object.assign(repositoryFor(run, d, { api, texts }), { api });
   run.libraries = libraries(await run.source.packages(files.map(file => file.path)));
-  const { patch, review } = await generateSteps(run, d, api, filter, files, trace);
+  const { patch, review } = await generateSteps(run, d, api, filter, files, trace, follow);
   if (run.requiredCheck && run.testLocation && !run.steps?.[0]?.commitSha) await event(d, filter, "generating", "Writing one regression test.", { "evidence.test": { status: "writing" } });
   const { content, lines, ...test } = run.steps?.[0]?.commitSha && run.evidence?.test?.status === "unproven"
     ? run.evidence.test : await proof.prepareTest(run, d, api, files, patch, system);
   const project = await liveProject(run, d);
-  await checkBase(run, d, api);
+  await follow(patch);
   run.evidence = { test, reports: await reportsFor(run, project) };
   run.patch = patch;
   run.branch = `unified/fix-${run._id}`;
@@ -427,9 +452,18 @@ async function fixRun(run, d, filter) {
   const existing = await api(`/git/ref/heads/${run.branch}`, { allow404: true });
   if (existing) throw Object.assign(fail("The branch changed outside this run. Check GitHub before starting again."), { takeover: true });
   await event(d, filter, "publishing", "Preparing the Git tree and commit from the validated patch.", {}, "pr", { operation: "publish:commit", tool: "git", label: "Create commit", target: run.branch, state: "running" });
-  const commit = content
-    ? await createCommit(api, run.baseTree, [{ path: test.path, content }], run.baseSha, "test: reproduce reported behavior")
-    : await commitSteps(run, d, api, () => ({ ...filter }), files, run.baseTree, run.baseSha);
+  let commit;
+  for (let tries = 0; !commit; tries++) try {
+    const made = content
+      ? await createCommit(api, run.baseTree, [{ path: test.path, content }], run.baseSha, "test: reproduce reported behavior")
+      : await commitSteps(run, d, api, () => ({ ...filter }), files, run.baseTree, run.baseSha);
+    await checkBase(run, d, api);
+    commit = made;
+  } catch (error) {
+    // Nothing points at these commits yet, so they can be made again on the new base.
+    if (!error.baseMoved || tries > 2) throw error;
+    await follow(patch);
+  }
   await event(d, filter, "publishing", `Created commit ${commit.sha.slice(0, 12)} for the ${content ? "regression test" : "proposed fix"}.`, {}, "pr", { operation: "publish:commit", tool: "git", label: "Create commit", target: run.branch, state: "complete" });
   // Recheck project ownership immediately before the first visible side effect.
   await checkBase(run, d, api);
@@ -535,6 +569,13 @@ async function processRun(id, overrides = {}) {
       await event(d, filter, run.status, "Waiting for the request limit to reset. Work will resume automatically.", {
         leaseUntil: null, resumeAt: new Date(Date.now() + (error.retryAfterMs || 60000)),
       });
+      return;
+    }
+    if (error.restart && !saved.publishedAt && (saved.restarts || 0) < 3) {
+      const message = "The base branch changed files this fix uses. Assessing again from the latest source.";
+      await restoreWorkbench(saved, overrides);
+      await d.Run.updateOne(filter, { $set: { status: "queued", message, workbenchManaged: false }, $unset: reassess, $inc: { restarts: 1 },
+        $push: { events: { at: new Date(), status: "queued", stage: "scope", message } } });
       return;
     }
     const closed = error.takeover || (error.baseMoved && (run.size === "large" || saved.branch));
@@ -977,4 +1018,4 @@ function startPullRequestWorker() {
   const timer = setInterval(scan, 15000); timer.unref(); scan();
   return () => clearInterval(timer);
 }
-module.exports = { finalStep, processRun, processRepair, syncRun, recoverRun, markShipped, checkState, prBody, tick, startPullRequestWorker, liveProject, restoreWorkbench };
+module.exports = { reassess, finalStep, processRun, processRepair, syncRun, recoverRun, markShipped, checkState, prBody, tick, startPullRequestWorker, liveProject, restoreWorkbench };

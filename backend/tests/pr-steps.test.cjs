@@ -47,10 +47,10 @@ async function fixture(prove = false, setup = {}) {
   const state = { base: "base", commits: [], trees: [], calls: [], pushes: 0, requests: [], ...setup };
   const api = async (path, { body } = {}) => {
     if (path.startsWith("/git/trees/") && state.tree) return { tree: state.tree };
-    if (path === "/commits/main") return { sha: state.base };
+    if (path === "/commits/main") return { sha: state.base, ...(state.newTree && { commit: { tree: { sha: state.newTree } } }) };
     if (path.startsWith("/git/ref/heads/")) return state.ref ? { object: { sha: state.ref } } : null;
     if (path === "/git/trees") return { sha: "tree" + state.trees.push(body) };
-    if (path === "/git/commits") return { sha: "head" + state.commits.push(body) };
+    if (path === "/git/commits") { const count = state.commits.push(body); state.onCommit?.(count); return { sha: "head" + count }; }
     if (path === "/git/refs") { assert.ok(!state.ref); state.ref = body.sha; return {}; }
     if (path.startsWith("/pulls?")) return state.pull ? [state.pull] : [];
     if (path === "/pulls") {
@@ -148,9 +148,9 @@ test("lost leases and rate limits resume at the unfinished step", async () => {
   assert.equal((await read()).status, "awaiting_checks");
   assert.deepEqual(state.calls, ["First", "Second", "Second", "Third", "Third"]);
 });
-for (const change of ["base", "ref"]) test(`outside ${change} movement stops the run and frees the issue`, async () => {
+test("a fix branch changed by someone else stops the run and frees the issue", async () => {
   const { start, read, state, project } = await fixture();
-  state.onPatch = title => { if (title === "Second") state[change] = "outside"; };
+  state.onPatch = title => { if (title === "Second") state.ref = "outside"; };
   await start();
   const saved = await read();
   assert.equal(saved.status, "closed", saved.message);
@@ -429,4 +429,50 @@ test("the source is read before a question reaches a person", async () => {
   await workflow.processRun(id, d);
   assert.deepEqual(state.requests[1].input.files.map(file => file.path), ["src/PlanCard.jsx", styles.path]);
   assert.equal((await read()).status, "queued_fix");
+});
+const moved = (state, sha, tree) => { state.base = sha; state.newTree = "e".repeat(40); state.tree = tree; };
+const same = { path: "src/PlanCard.jsx", sha: "b".repeat(40), type: "blob", mode: "100644", size: 8 };
+test("new commits that leave the files alone do not stop a run", async () => {
+  // Before the fix starts, between two steps, and while the commits are being made.
+  for (const when of ["start", "Second", "commit"]) {
+    const { start, read, state } = await fixture();
+    const move = () => moved(state, "newer-base", [same, { ...same, path: "src/Other.jsx", sha: "f".repeat(40) }]);
+    if (when === "start") move();
+    state.onPatch = title => { if (title === when) move(); };
+    state.onCommit = count => { if (when === "commit" && count === 2) move(); };
+    await start();
+    const saved = await read();
+    assert.equal(saved.status, "awaiting_checks", `${when}: ${saved.message}`);
+    assert.equal(saved.baseSha, "newer-base");
+    assert.deepEqual(state.calls, ["First", "Second", "Third"]);
+    assert.deepEqual(state.commits.at(-3).parents, ["newer-base"]);
+    assert.equal(state.trees.at(-3).base_tree, "e".repeat(40));
+    assert.ok(saved.events.some(event => /leave the files in this fix alone/.test(event.message)));
+    await Run.deleteMany({});
+  }
+});
+test("new commits that touch the files start a fresh assessment on their own, a few times at most", async () => {
+  const { id, start, read, state, project } = await fixture();
+  const touched = () => moved(state, "newer-base", [{ ...same, sha: "f".repeat(40) }]);
+  touched();
+  await start();
+  const saved = await read();
+  assert.deepEqual([saved.status, saved.active, saved.restarts, saved.steps, saved.baseSha], ["queued", true, 1, undefined, undefined]);
+  assert.equal((await Project.findById(project._id).select("+workbenchIssues").lean()).workbenchIssues[0].status, "todo");
+  assert.equal(state.commits.length, 0);
+  await start();
+  assert.equal((await read()).status, "queued_fix");
+  await Run.updateOne({ _id: id }, { $set: { restarts: 3 } });
+  await start();
+  assert.equal((await read()).active, false);
+  assert.equal(state.ref, undefined);
+});
+test("a patch the new base would break is assessed again", async () => {
+  let broken = false;
+  const { start, read, state } = await fixture(false, { verify: async () => broken ? ["./Notes no longer exports label."] : [] });
+  state.onPatch = title => { if (title === "Third") moved(state, "newer-base", [same]); };
+  state.onAsk = (schema, input) => { if (schema === schemas.review && !input.step) broken = true; };
+  await start();
+  assert.equal((await read()).status, "queued", (await read()).message);
+  assert.equal(state.commits.length, 0);
 });
