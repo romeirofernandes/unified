@@ -153,14 +153,14 @@ function createRouter(overrides = {}) {
   }));
   router.post("/:projectId/runs/:runId/retry", handler(async (req, res) => {
     const run = req.run;
-    if (run.status !== "failed" || run.branch) throw fail("Only an unpublished failed run can be retried.", 409);
+    if (!["failed", "not_suitable"].includes(run.status) || run.branch) throw fail("Only an unpublished run that stopped can be retried.", 409);
     const issue = req.project.workbenchIssues.find(item => String(item._id) === String(run.issueId) && !item.deleted && item.status !== "done");
     if (!issue || fingerprint(issue) !== run.issue.fingerprint) throw fail("The issue changed. Start a fresh assessment.", 409);
     if (await d.Run.exists({ ...owner(req), issueId: issue._id, _id: { $ne: run._id }, branch: { $exists: true }, status: { $nin: ["closed", "shipped", "cancelled"] } })) throw fail("Another run already has a branch for this issue.", 409);
     await consumeLimit(`pr-retry:${req.user.id}`, 6);
     // A plan whose correction was also turned down needs a new plan, not the same review again.
     const spent = run.steps?.at(-1)?.title === workflow.finalStep && run.steps.every(step => step.status === "complete");
-    if (run.size === "large" && run.steps?.length && !spent) {
+    if (run.status === "failed" && run.size === "large" && run.steps?.length && !spent) {
       await mongoose.connection.transaction(async session => {
         const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: "failed", active: false, branch: { $exists: false }, updatedAt: run.updatedAt }, {
           $set: { status: "queued_fix", active: true, failedStage: "", message: "Resuming the saved plan.", workbenchManaged: issue.status === "todo", workbenchPreviousStatus: issue.status },
@@ -176,7 +176,7 @@ function createRouter(overrides = {}) {
       return res.status(202).json({ queued: true });
     }
     // Reassess against the current base so a stale snapshot cannot trap retries.
-    const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: "failed", active: false, branch: { $exists: false } }, {
+    const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: run.status, active: false, branch: { $exists: false } }, {
       $set: { status: "queued", active: true, message: "Retry queued. Checking the latest source.", failedStage: "", workbenchManaged: false },
       $unset: { leaseToken: 1, leaseUntil: 1, steps: 1, size: 1, progress: 1, resumeAt: 1, assessment: 1, review: 1, patch: 1, baseSha: 1, baseTree: 1, files: 1 },
       $push: { events: { at: new Date(), status: "queued", stage: "scope", message: "Retry requested. Checking the latest source before preparing a fix." } },

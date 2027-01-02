@@ -107,7 +107,7 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
             {run.prUrl && yourReview && <Button asChild><a href={run.prUrl} target="_blank" rel="noreferrer"><span className="inline-flex items-center gap-1.5">Open PR #{run.prNumber}<HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={1.8} aria-hidden="true" /></span></a></Button>}
             {canEdit && status === "eligible" && <Button loading={pending} onClick={() => act("attempt")}>Start fix</Button>}
             {canEdit && status === "merged" && <Button disabled={pending} onClick={() => setConfirm("shipped")}>Mark shipped</Button>}
-            {canEdit && status === "failed" && !replaced && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
+            {canEdit && ["failed", "not_suitable"].includes(status) && !replaced && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
           </div>
         </div>
         {error && !confirm && <div className="mt-4"><ErrorMessage>{error}</ErrorMessage></div>}

@@ -69,7 +69,7 @@ function neighbors(candidates, sources) {
   for (const file of candidates) {
     const bare = file.path.replace(/\.[^.]+$/, "");
     if ([file.path, bare, bare.replace(/\/index$/, "")].some(path => imports.has(path))) file.score += 35;
-    if (folders.has(posix.dirname(file.path))) file.score += 4;
+    if (folders.has(posix.dirname(file.path))) file.score += 12;
   }
   return candidates.sort(byScore);
 }

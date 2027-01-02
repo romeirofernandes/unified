@@ -67,6 +67,23 @@ test("GitHub authorization lists every writable repository granted to this app",
   assert.ok(result.repositories.every(item => item.installationId === 10));
 });
 
+test("source is read in bulk by saved id from the connected repository only", async () => {
+  let databaseId = 44;
+  const shas = ["a".repeat(40), "b".repeat(40), "c".repeat(40)];
+  global.fetch = async (url, options) => {
+    if (url.endsWith("/access_tokens")) return Response.json({ token: "fixture-token" });
+    if (url.endsWith("/repos/owner/repo")) return Response.json({ id: 44 });
+    const { query, variables } = JSON.parse(options.body);
+    assert.deepEqual(variables, { owner: "owner", name: "repo" });
+    assert.ok(shas.every(sha => query.includes(sha)));
+    return Response.json({ data: { repository: { databaseId, f0: { text: "one", isTruncated: false }, f1: { text: "cut", isTruncated: true }, f2: null } } });
+  };
+  const { texts } = await github.repositoryClient({ repository: "owner/repo", repositoryId: 44, installationId: 9 });
+  assert.deepEqual([...await texts(shas)], [[shas[0], "one"]]);
+  await assert.rejects(() => texts(['x") { evil }']), /Invalid source/);
+  databaseId = 45;
+  await assert.rejects(() => texts(shas), /could not return/);
+});
 test("repair publication compares the exact old oid and rejects GraphQL conflicts", async () => {
   const beforeOid = "a".repeat(40), afterOid = "b".repeat(40);
   let conflict = true;
