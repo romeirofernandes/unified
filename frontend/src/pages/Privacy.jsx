@@ -1,6 +1,8 @@
 import Navbar from "@/components/landing/Navbar";
 import { FooterBar } from "@/components/landing/Footer";
-import { intro, sections, updated } from "@/lib/privacy";
+import { intro, sectionsWith, updated } from "@/lib/privacy";
+
+const sections = sectionsWith(import.meta.env.VITE_CONTACT_EMAIL);
 
 export default function Privacy() {
   return <div className="min-h-svh bg-background text-foreground">
@@ -19,7 +21,7 @@ export default function Privacy() {
               {text && <p className="text-pretty">{text}</p>}
               {items && <ul className="list-disc space-y-2.5 ps-5 marker:text-ring">{items.map((item) => <li key={item} className="text-pretty ps-1">{item}</li>)}</ul>}
               {after && <p className="text-pretty">{after}</p>}
-              {link && <a href={link.href} target="_blank" rel="noreferrer" className="inline-block rounded-sm font-medium underline decoration-ring/50 underline-offset-4 transition-colors hover:decoration-ring">{link.label}</a>}
+              {link && <a href={link.href} {...(link.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noreferrer" })} className="inline-block max-w-full break-words rounded-sm font-medium underline decoration-ring/50 underline-offset-4 transition-colors hover:decoration-ring">{link.label}</a>}
             </section>)}
           </div>
         </main>
