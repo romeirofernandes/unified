@@ -7,13 +7,15 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import IconButton from "@/components/shared/IconButton";
 import { ErrorMessage, LoadError, LoadingState } from "@/components/shared/PageState";
 import { Button } from "@/components/ui/button";
+import { Elapsed, PixelLoader } from "@/components/ui/pixel-loader";
+import { ShimmeringText } from "@/components/shimmering-text";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useRunLive } from "@/hooks/use-run-live";
 import { apiRequest } from "@/lib/api";
-import { currentStage, pipelineStates, stageEvents } from "@/lib/fix-pipeline";
+import { currentStage, pipelineStates } from "@/lib/fix-pipeline";
 import { activeStatuses, cancellableStatuses, hasQuestion, labelFor, replacedLabel, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
 import { forgetResourcePrefix } from "@/lib/resource-cache";
-import { traceTools } from "@/lib/trace-tools";
+import { latestTry, liveLine } from "@/lib/run-story";
 import NewFixButton from "./NewFixButton";
 import AnswerRun from "./AnswerRun";
 import RunActivity from "./RunActivity";
@@ -42,7 +44,9 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
   const path = `/pull-requests/${projectId}/runs/${runId}`;
   const { data: run, loading, error: loadError, reload, setData } = useApiResource(path, uid);
   const [tab, setTab] = useState("overview");
-  const [openStage, setOpenStage] = useState(undefined);
+  // Stages open as the run reaches them and stay open, so nothing folds away while someone reads.
+  const [reached, setReached] = useState([]);
+  const [toggled, setToggled] = useState({});
   const [confirm, setConfirm] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -53,6 +57,14 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
   const polling = pollEvery(run, live);
   useEffect(() => { if (!polling) return; const timer = setInterval(reload, polling); return () => clearInterval(timer); }, [polling, reload]);
   useEffect(() => { if (status) refreshList(); }, [status, refreshList]);
+  const stages = pipelineStates(run);
+  const current = currentStage(stages);
+  if (run && reached.at(-1) !== current.id) setReached([...reached, current.id]);
+  const isOpen = (id) => toggled[id] ?? reached.includes(id);
+  function showStage(id) {
+    setToggled((value) => ({ ...value, [id]: true })); setTab("activity");
+    requestAnimationFrame(() => document.getElementById(`activity-${id}`)?.scrollIntoView({ block: "nearest" }));
+  }
   async function act(action, body = {}) {
     if (guard.current) return;
     guard.current = true; setPending(true); setError("");
@@ -70,11 +82,9 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
   const create = canEdit && <NewFixButton className="ms-auto hidden lg:inline-flex" onClick={onCreate} />;
   if (loading || loadError) return <><header className="flex min-h-12 shrink-0 items-center border-b border-border px-2">{back}{create}</header><div className="p-5 lg:p-8">{loading ? <LoadingState variant="run" /> : <LoadError onRetry={reload}>{loadError}</LoadError>}</div></>;
 
-  const stages = pipelineStates(run);
-  const current = currentStage(stages);
   const working = workingStatuses.includes(status);
-  const doing = activeStatuses.includes(status) && traceTools(stageEvents(run, current.id), current.state).findLast((row) => row.state === "running");
-  const explanation = doing ? doing.messages.at(-1) : status === "eligible" ? run.assessment?.reason || fallback.eligible : status === "merged" ? fallback.merged : status === "shipped" && run.notification?.message || run.message || current.detail;
+  const doing = activeStatuses.includes(status) ? liveLine(latestTry(run).run, current) : null;
+  const explanation = status === "eligible" ? run.assessment?.reason || fallback.eligible : status === "merged" ? fallback.merged : status === "shipped" && run.notification?.message || run.message || current.detail;
   const files = new Set((run.patch || []).map((edit) => edit.path)).size;
   const label = replaced ? replacedLabel : labelFor(run);
   const open = run.prUrl && !["closed", "shipped", "merged"].includes(status);
@@ -92,9 +102,9 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
       {canEdit && !run.active && <IconButton variant="destructive-ghost" icon={Delete01Icon} label="Delete this run" tooltip="Delete run" disabled={pending} onClick={() => setConfirm("delete")} />}
       {create}
     </header>
-    <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
       <div className="px-5 py-6 lg:px-8 lg:py-8">
-        <p className="break-words text-[13px] leading-5 text-muted-foreground">{run.issue.title}</p>
+        <p className="line-clamp-2 break-words text-[13px] leading-5 text-muted-foreground">{run.issue.title}</p>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
           <div role="status" className="min-w-0 max-w-xl flex-1 basis-72">
             <AnimatePresence mode="wait" initial={false}>
@@ -102,9 +112,13 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
                 <h2 className={`font-heading text-2xl leading-8 font-semibold tracking-[-0.022em] text-balance ${!replaced && ["failed", "needs_attention"].includes(status) ? "text-destructive" : ""}`}>{label}</h2>
               </Motion.div>
             </AnimatePresence>
-            <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-pretty text-muted-foreground">{explanation}</p>
+            {/* Two lines are always kept, so the steps below stay put as this changes. */}
+            <div className="mt-1.5 min-h-12 text-sm leading-6 text-muted-foreground">
+              {doing ? <p className="flex min-w-0 items-center gap-2.5"><PixelLoader /><ShimmeringText key={doing.text} text={doing.text} className="min-w-0 truncate leading-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300" />{doing.since && <Elapsed since={doing.since} />}</p>
+                : <p className="whitespace-pre-wrap break-words text-pretty">{explanation}</p>}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          <div className="flex flex-wrap items-center gap-2 empty:hidden sm:min-h-10">
             {run.prUrl && yourReview && <Button asChild><a href={run.prUrl} target="_blank" rel="noreferrer"><span className="inline-flex items-center gap-1.5">Open PR #{run.prNumber}<HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={1.8} aria-hidden="true" /></span></a></Button>}
             {canEdit && status === "eligible" && <Button loading={pending} onClick={() => act("attempt")}>Start fix</Button>}
             {canEdit && status === "merged" && <Button disabled={pending} onClick={() => setConfirm("shipped")}>Mark shipped</Button>}
@@ -113,16 +127,16 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
         </div>
         {canEdit && status === "not_suitable" && <AnswerRun question={hasQuestion(run) ? run.assessment.question : ""} pending={pending} onRetry={(answer) => act("retry", answer ? { answer } : {})} />}
         {error && !confirm && <div className="mt-4"><ErrorMessage>{error}</ErrorMessage></div>}
-        <div className="my-8"><StageTrack stages={stages} working={working} onSelect={(id) => { setOpenStage(id); setTab("activity"); }} /></div>
+        <div className="my-8"><StageTrack stages={stages} working={working} onSelect={showStage} /></div>
         <Tabs value={tab} onValueChange={setTab} variant="underline">
           <TabsList aria-label="Fix details" className="flex w-full">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="changes">Changes{files > 0 && <span className="ms-2 text-xs font-normal tabular-nums text-muted-foreground">{files}</span>}</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="changes">Changes{files > 0 && <span className="ms-2 text-xs font-normal tabular-nums text-muted-foreground">{files}</span>}</TabsTrigger>
           </TabsList>
         </Tabs>
         <div key={tab} className="pt-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
-          {tab === "overview" ? <RunOverview run={run} /> : tab === "changes" ? <RunChanges run={run} /> : <RunActivity stages={stages} run={run} openStage={openStage === undefined ? current.id : openStage} onOpen={setOpenStage} />}
+          {tab === "overview" ? <RunOverview run={run} /> : tab === "changes" ? <RunChanges run={run} /> : <RunActivity stages={stages} run={run} working={working} isOpen={isOpen} onToggle={(id) => setToggled((value) => ({ ...value, [id]: !isOpen(id) }))} />}
         </div>
       </div>
     </div>

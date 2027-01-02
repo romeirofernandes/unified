@@ -1,6 +1,6 @@
 export const runLabels = {
   queued: "Waiting to start", assessing: "Reading your code", eligible: "Ready to try", not_suitable: "Needs a human",
-  queued_fix: "About to start", generating: "Writing the fix", publishing: "Opening the draft", awaiting_checks: "Waiting for CI",
+  queued_fix: "Writing the fix", generating: "Writing the fix", publishing: "Opening the draft", awaiting_checks: "Waiting for CI",
   checks_passed: "Ready for your review", ready_for_review: "Ready for your review", needs_attention: "Needs attention", merged: "Merged, not shipped yet", closed: "Closed without merging", shipped: "Shipped", failed: "Stopped early", cancelled: "Cancelled",
 };
 export const activeStatuses = ["queued", "assessing", "queued_fix", "generating", "publishing"];

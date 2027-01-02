@@ -613,6 +613,14 @@ button {
     display: none;
 }
 
+@keyframes pixel-on {
+  0%, 100% { opacity: 0.2; }
+  35% { opacity: 1; }
+}
+.pixel { opacity: 0.35; }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel { animation: pixel-on 650ms ease-in-out infinite; }
+}
 @keyframes theme-fade {
   from { opacity: 0; }
 }
