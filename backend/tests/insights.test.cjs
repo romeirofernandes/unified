@@ -77,6 +77,8 @@ test("answers break ties across pages and bind cursors to the search", async () 
   const first = await request("/answers");
   const second = await request("/answers?cursor=" + first.nextCursor);
   assert.equal(second.nextCursor, null);
+  assert.equal(first.counts.fixed, 32);
+  assert.ok(!Object.hasOwn(second, "counts"));
   assert.deepEqual([...first.items, ...second.items].map(item => item._id), rows.map(r => String(r._id)).sort().reverse());
   for (const query of ["state=open", "filter=other", "q=a&q=b", "q=" + "a".repeat(121), "cursor=x", "state=fixed&cursor=" + first.nextCursor])
     await request("/answers?" + query, 400);
@@ -100,6 +102,9 @@ test("answer searches treat punctuation literally and combine with verdict and d
     assert.ok(!Object.hasOwn(items[0], "subscriptionEmail"));
   }
   assert.equal((await request("/answers?q=hidden")).items.length, 0);
+  assert.deepEqual((await request("/answers?state=declined")).counts, { all: 4, planned: 2, fixed: 2, declined: 0, overdue: 1, confirmed: 1, awaiting: 1 });
+  assert.deepEqual((await request("/answers?q=done")).counts, { all: 1, planned: 0, fixed: 1, declined: 0, overdue: 0, confirmed: 1, awaiting: 0 });
+  assert.equal((await request("/answers?q=hidden")).counts.all, 0);
 });
 
 const report = (text, extra) => row({ formAnswers: { text }, ...extra });

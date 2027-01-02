@@ -72,13 +72,30 @@ function answerQuery(project, { state = "all", filter = "", q = "", cursor, ...e
   return { where, cursorFor: row => [scope, +row.outcome.decidedAt, row._id].join(".") };
 }
 
+// One pass over the same answers the list searches, so every view can say how many it holds.
+async function answerCounts(project, q) {
+  const { overdue, confirmed, awaiting } = filters(new Date());
+  const tally = condition => ({ $sum: { $cond: [condition, 1, 0] } });
+  const is = state => tally({ $eq: ["$outcome.state", state] });
+  const [row] = await Feedback.aggregate([
+    { $match: answerQuery(project, { q }).where },
+    { $group: { _id: null, all: { $sum: 1 }, planned: is("planned"), fixed: is("fixed"), declined: is("declined"),
+      overdue: tally(overdue), confirmed: tally(confirmed), awaiting: tally(awaiting) } },
+    { $unset: "_id" },
+  ]).option({ maxTimeMS: 3000 });
+  return row || { all: 0, planned: 0, fixed: 0, declined: 0, overdue: 0, confirmed: 0, awaiting: 0 };
+}
+
 router.get("/:projectId/answers", async (req, res) => {
   const page = answerQuery(req.project, req.query);
   if (!page) return res.status(400).json({ message: "Invalid answer search or cursor." });
-  const rows = await Feedback.find(page.where).select("+subscriptionEmail")
-    .sort({ "outcome.decidedAt": -1, _id: -1 }).limit(pageSize + 1).maxTimeMS(3000).lean();
+  const [rows, counts] = await Promise.all([
+    Feedback.find(page.where).select("+subscriptionEmail")
+      .sort({ "outcome.decidedAt": -1, _id: -1 }).limit(pageSize + 1).maxTimeMS(3000).lean(),
+    req.query.cursor === undefined ? answerCounts(req.project, req.query.q) : undefined,
+  ]);
   const nextCursor = rows.length > pageSize ? page.cursorFor(rows[pageSize - 1]) : null;
-  res.json({ items: rows.slice(0, pageSize).map(row => itemFor(req.project, row)), nextCursor });
+  res.json({ items: rows.slice(0, pageSize).map(row => itemFor(req.project, row)), nextCursor, ...(counts && { counts }) });
 });
 
 async function openResponse(req, res, next) {

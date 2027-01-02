@@ -19,7 +19,7 @@ export function KeyHint({ children, keys }) {
 }
 
 export default function OutcomeActions({ current, sending = false, onChoose }) {
-  return <div role="group" aria-label="Outcome" className="flex flex-wrap gap-2">
+  return <div role="group" aria-label="Outcome" className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:px-2">
     {outcomeStates.map((state, index) => {
       const sends = sending && state === "fixed";
       const label = sends ? current === "fixed" ? "Send reply" : "Fix and send reply" : outcomeLabels[state];

@@ -29,7 +29,7 @@ for (const [path, heading, content] of [
   ["/dashboard/workbench", "Workbench", "In progress"],
   ["/dashboard/pull-requests", "Pull requests", "Proof it works"],
   ["/dashboard/settings", "Settings", "Sign-in"],
-  ["/dashboard/docs", "Documentation", "On this page"],
+  ["/dashboard/docs", "Documentation", "Get started"],
 ]) {
   for (const variant of ["auth", "route"]) {
     test(`${path} renders its ${variant} skeleton immediately`, () => {

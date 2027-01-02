@@ -5,7 +5,7 @@ import { Skeleton } from "skullet/react";
 import InboxDetail from "@/components/inbox/InboxDetail";
 import InboxEmpty from "@/components/inbox/InboxEmpty";
 import InboxList from "@/components/inbox/InboxList";
-import { InboxPanesLoading } from "@/components/inbox/InboxLoading";
+import { InboxRowsLoading } from "@/components/inbox/InboxLoading";
 import OutcomeActions from "@/components/inbox/OutcomeActions";
 import { useInbox } from "@/components/inbox/use-inbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -129,37 +129,37 @@ function ProjectInbox({ project, uid, params, setParams }) {
 
   const waiting = !page || (!items.length && !!page.nextCursor && !inbox.moreError);
   if (!counts && !inbox.error) return <LoadingState variant="inbox" />;
-  return <div className="flex min-h-0 flex-1 flex-col gap-5">
-    <Tabs value={filter} onValueChange={showFilter} variant="underline" className="shrink-0">
-      <TabsList aria-label="Filter responses" className="flex w-full">
-        {inboxStates.map((state) => <TabsTrigger key={state} value={state} onMouseEnter={() => inbox.prefetchFilter(state)} onFocus={() => inbox.prefetchFilter(state)}>
-          {outcomeLabels[state]}{counts && <span className="ms-2 text-xs font-normal tabular-nums text-muted-foreground">{counts[state]}</span>}
-        </TabsTrigger>)}
-      </TabsList>
-    </Tabs>
-    {inbox.error && !page ? <LoadError onRetry={inbox.refresh}>{inbox.error}</LoadError>
-      : waiting ? <div className="min-h-0 flex-1 animate-in fade-in delay-200 fill-mode-backwards"><Skeleton loading id="inbox-responses" label="Loading responses"><InboxPanesLoading /></Skeleton></div>
-        : !items.length && !page.nextCursor ? <InboxEmpty filter={filter} counts={counts} onFilter={showFilter} />
-          : <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex-row">
-            <section aria-label="Response list" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-[340px] lg:flex-none lg:border-e lg:border-border ${explicit && !checked.size ? "hidden" : "flex"}`}>
-              <InboxList items={items} fields={fields} selectedId={selected?._id} explicit={explicit} canEdit={canEdit} checked={checked}
-                onSelect={(id) => select(id, explicit)}
-                onCheck={(id, value) => setMarked((previous) => { const next = new Set(previous); if (value) next.add(id); else next.delete(id); return next; })}
-                onCheckAll={(value) => setMarked(new Set(value ? items.map((item) => item._id) : []))}
-                more={{ available: !!page.nextCursor, loading: inbox.loadingMore, error: inbox.moreError, load: inbox.loadMore }} />
-            </section>
-            {checked.size > 0 ? <section aria-label="Selected responses" className="flex shrink-0 flex-col items-center justify-center gap-4 border-t border-border p-5 text-center lg:min-w-0 lg:flex-1 lg:shrink lg:border-t-0">
-              <h2 className="hidden text-2xl lg:block">{checked.size} {checked.size === 1 ? "response" : "responses"} selected</h2>
-              <p className="hidden text-sm text-muted-foreground lg:block">Choose one outcome for all of them. No emails are sent.</p>
-              <OutcomeActions current={filter} onChoose={choose} />
-              <Button variant="ghost" onClick={() => setMarked(new Set())}>Clear selection</Button>
-            </section> : absent ? <section aria-label="Selected response" className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-3 p-5 text-center animate-in fade-in delay-300 fill-mode-backwards lg:flex">
-              {page.nextCursor && !inbox.moreError ? <p role="status" className="text-sm text-muted-foreground">Finding that response…</p> : <><p className="text-sm text-muted-foreground">That response isn’t in {outcomeLabels[filter]} anymore.</p><Button variant="secondary" onClick={() => select("")}>Show the first one</Button></>}
-            </section> : selected && <section ref={detail} aria-label="Selected response" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
-              <InboxDetail key={selected._id} uid={uid} canEdit={canEdit} onDismiss={() => dismissProposal(selected)} item={selected} fields={fields} projectId={project._id} form={form} onEdit={edit} onChoose={choose} onSave={() => choose(stateOf(selected))}
-                onBack={() => select("")} onMove={move} first={index === 0} last={index === items.length - 1} />
-            </section>}
-          </div>}
+  const empty = page && !items.length && !page.nextCursor;
+  const failed = inbox.error && !page;
+  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex-row">
+    <section aria-label="Response list" className={`min-h-0 min-w-0 flex-col lg:flex lg:w-[340px] lg:flex-none lg:border-e lg:border-border ${empty || failed ? "flex-none" : "flex-1"} ${explicit && !checked.size ? "hidden" : "flex"}`}>
+      <Tabs value={filter} onValueChange={showFilter} variant="underline" className="shrink-0">
+        <TabsList aria-label="Filter responses" className="flex h-12 w-full items-end px-2">
+          {inboxStates.map((state) => <TabsTrigger key={state} value={state} className="flex-1 justify-center px-2 text-[13px]" onMouseEnter={() => inbox.prefetchFilter(state)} onFocus={() => inbox.prefetchFilter(state)}>
+            {outcomeLabels[state]}{counts && <span className="ms-1.5 text-xs font-normal tabular-nums text-muted-foreground">{counts[state] > 999 ? "999+" : counts[state]}</span>}
+          </TabsTrigger>)}
+        </TabsList>
+      </Tabs>
+      {failed || empty ? null : waiting ? <div className="animate-in fade-in delay-200 fill-mode-backwards"><Skeleton loading id="inbox-responses" label="Loading responses"><InboxRowsLoading /></Skeleton></div>
+        : <InboxList items={items} fields={fields} filter={filter} selectedId={selected?._id} explicit={explicit} canEdit={canEdit} checked={checked}
+          onSelect={(id) => select(id, explicit)}
+          onCheck={(id, value) => setMarked((previous) => { const next = new Set(previous); if (value) next.add(id); else next.delete(id); return next; })}
+          more={{ available: !!page.nextCursor, loading: inbox.loadingMore, error: inbox.moreError, load: inbox.loadMore }} />}
+    </section>
+    {failed ? <div className="flex flex-1 items-center justify-center p-5"><LoadError onRetry={inbox.refresh}>{inbox.error}</LoadError></div>
+      : empty ? <InboxEmpty filter={filter} counts={counts} onFilter={showFilter} />
+        : waiting ? null
+          : checked.size > 0 ? <section aria-label="Selected responses" className="flex shrink-0 flex-col items-center justify-center gap-5 border-t border-border p-5 text-center lg:min-w-0 lg:flex-1 lg:shrink lg:border-t-0">
+            <div className="space-y-1.5"><h2 aria-live="polite" className="font-heading text-base font-semibold tracking-[-0.022em] tabular-nums lg:text-2xl">{checked.size} {checked.size === 1 ? "response" : "responses"} selected</h2>
+              <p className="hidden text-sm text-muted-foreground lg:block">One answer goes to all of them. No emails are sent.</p></div>
+            <OutcomeActions current={filter} onChoose={choose} />
+            <div className="flex gap-1">{checked.size < items.length && <Button variant="ghost" onClick={() => setMarked(new Set(items.map((item) => item._id)))}>Select all {items.length}</Button>}<Button variant="ghost" onClick={() => setMarked(new Set())}>Clear selection</Button></div>
+          </section> : absent ? <section aria-label="Selected response" className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-3 p-5 text-center animate-in fade-in delay-300 fill-mode-backwards lg:flex">
+            {page.nextCursor && !inbox.moreError ? <p role="status" className="text-sm text-muted-foreground">Finding that response…</p> : <><p className="text-sm text-muted-foreground">That response isn’t in {outcomeLabels[filter]} anymore.</p><Button variant="secondary" onClick={() => select("")}>Show the first one</Button></>}
+          </section> : selected && <section ref={detail} aria-label="Selected response" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
+            <InboxDetail key={selected._id} uid={uid} canEdit={canEdit} onDismiss={() => dismissProposal(selected)} item={selected} fields={fields} projectId={project._id} form={form} onEdit={edit} onChoose={choose} onSave={() => choose(stateOf(selected))}
+              onBack={() => select("")} onMove={move} position={{ index, total: counts?.[filter] ?? items.length }} last={index === items.length - 1} />
+          </section>}
   </div>;
 }
 

@@ -73,10 +73,10 @@ try {
   // Each step opens its own log, and only its own.
   await page.getByRole("button", { name: /^Assess scope: Done/ }).click();
   await expect(tab("Activity")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("list", { name: "Assess scope activity" })).toContainText("Read 1240 bytes and verified the source hash.");
-  await expect(page.getByRole("list", { name: "Assess scope activity" })).not.toContainText("Patch replacement validated.");
+  await expect(page.getByRole("list", { name: "Assess scope activity" })).toContainText("Editor.tsx");
+  await expect(page.getByRole("list", { name: "Assess scope activity" })).not.toContainText("Checked the change");
   await page.getByRole("button", { name: /^Prepare patch: Not started/ }).click();
-  await expect(page.getByRole("list", { name: "Prepare patch activity" })).toContainText("Patch replacement validated.");
+  await expect(page.getByRole("list", { name: "Prepare patch activity" })).toContainText("Checked the change");
   await tab(/^Changes/).click();
   await expect(page.getByRole("button", { name: "Diff", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Code", exact: true }).click();

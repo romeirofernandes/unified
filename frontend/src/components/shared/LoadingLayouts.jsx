@@ -26,7 +26,7 @@ const routePages = {
   run: ["Fix"],
   "pull-requests": ["Pull requests", "Turn an issue into a draft pull request you can review."],
   settings: ["Settings", ""],
-  docs: ["Documentation", "Set up the widget, connect your own form, and bring feedback into your workflow."],
+  docs: ["Documentation", "How to set it up, and what you can do once it’s running."],
 };
 const pickerPages = ["inbox", "answers", "workbench", "integrations", "pull-requests"];
 

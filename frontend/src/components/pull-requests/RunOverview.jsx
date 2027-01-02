@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CancelCircleIcon, CheckmarkCircle02Icon, CircleIcon } from "@hugeicons/core-free-icons";
+import { Spinner } from "@/components/ui/spinner";
 
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const link = "rounded-sm underline decoration-border underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring";
@@ -12,6 +13,17 @@ function Item({ state = "done", href, note, children }) {
 
 function Block({ title, children }) {
   return <section className="min-w-0 space-y-3"><h3 className="text-xs font-normal text-muted-foreground">{title}</h3>{children}</section>;
+}
+
+const marks = { complete: "done", failed: "failed" };
+/** The steps it means to take. Each is ticked off as its code is written. */
+function Plan({ run }) {
+  const plan = run.assessment?.plan || [];
+  const steps = run.steps?.length ? run.steps : plan.map((title) => ({ title, status: run.patch?.length ? "complete" : "waiting" }));
+  if (!steps.length) return <p className="text-sm leading-6 text-muted-foreground">It writes one once it has read your code.</p>;
+  return <ol className="space-y-2">{steps.map((step, index) => step.status === "working"
+    ? <li key={index} className="flex gap-2.5 text-sm leading-6"><Spinner className="mt-1 shrink-0 text-fluid-accent" /><span className="min-w-0 break-words"><span className="sr-only">Working: </span>{step.title}</span></li>
+    : <Item key={index} state={marks[step.status] || "waiting"}>{step.title}</Item>)}</ol>;
 }
 
 /** The problem on one side, and the reasons to believe the fix on the other. */
@@ -29,9 +41,10 @@ export default function RunOverview({ run }) {
           : <p className="break-words text-sm leading-6">{run.issue.description || run.issue.title}</p>}
       </Block>
       <Block title="What should happen"><p className="whitespace-pre-wrap break-words text-sm leading-6">{run.acceptance}</p></Block>
+      {run.status !== "not_suitable" && <Block title="The plan"><Plan run={run} /></Block>}
     </div>
     <div className="min-w-0 space-y-8">
-      {(proof || published || test.reason) && <Block title="Proof it works">
+      <Block title="Proof it works">
         {proof && <ul className="space-y-2">
           {tested && <>
             <Item>Wrote a test for the problem</Item>
@@ -41,11 +54,10 @@ export default function RunOverview({ run }) {
           {run.checks?.map((check, index) => <Item key={`check-${index}`} state={check.status !== "completed" ? "waiting" : passing.includes(check.conclusion) ? "done" : "failed"}><code className="font-mono text-[13px]">{check.name}</code> {check.status !== "completed" ? "is running" : passing.includes(check.conclusion) ? "passed" : "failed"}</Item>)}
           {run.repairs?.map((repair) => <Item key={`repair-${repair.attempt}`} state={repair.status === "stopped" ? "failed" : repair.status === "pushed" ? "done" : "waiting"} href={commit(repair.commitSha)} note={repair.reason}>{{ pushed: "Repaired", stopped: "Couldn’t repair", repairing: "Repairing", queued: "Will repair" }[repair.status]} {repair.failedChecks?.join(", ") || "a failing check"}</Item>)}
         </ul>}
-        {!tested && <p className="text-[13px] leading-5 text-muted-foreground">{test.status === "writing" ? "Writing a test for the problem." : test.reason || "No test was written for this one, so read the change carefully."}</p>}
-      </Block>}
+        {!tested && <p className="text-sm leading-6 text-muted-foreground">{test.status === "writing" ? "Writing a test for the problem." : test.reason || (published ? "No test was written for this one, so read the change carefully." : "Test results and checks show up here once there’s a draft pull request.")}</p>}
+      </Block>
       {asked > 0 && <Block title="After it shipped"><p className="text-sm leading-6">{verdicts.yes || 0} confirmed it, {verdicts.no || 0} said it’s still broken, {verdicts.waiting || 0} haven’t replied.</p></Block>}
       {run.status === "shipped" && run.notification?.total > (run.notification?.sent || 0) && <Block title="Emails"><p className="text-sm leading-6">{run.notification.sent || 0} of {run.notification.total} sent{run.notification.failed ? `, ${run.notification.failed} failed` : ""}.</p></Block>}
-      {!published && run.status !== "not_suitable" && run.assessment?.plan?.length > 0 && <Block title="The plan"><ol className="list-decimal space-y-2 ps-4 text-sm leading-6 marker:text-muted-foreground">{run.assessment.plan.map((step, index) => <li key={index} className="break-words ps-1">{step}</li>)}</ol></Block>}
     </div>
   </div>;
 }
