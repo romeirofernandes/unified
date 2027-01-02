@@ -187,7 +187,7 @@ function createRouter(overrides = {}) {
     // Reassess against the current base so a stale snapshot cannot trap retries.
     const result = await d.Run.updateOne({ _id: run._id, ...owner(req), status: run.status, active: false, branch: { $exists: false } }, {
       $set: { acceptance, status: "queued", active: true, message: "Retry queued. Checking the latest source.", failedStage: "", workbenchManaged: false },
-      $unset: { leaseToken: 1, leaseUntil: 1, steps: 1, size: 1, progress: 1, resumeAt: 1, assessment: 1, review: 1, patch: 1, baseSha: 1, baseTree: 1, files: 1 },
+      $unset: { ...workflow.reassess, restarts: 1 },
       $push: { events: { at: new Date(), status: "queued", stage: "scope", message: "Retry requested. Checking the latest source before preparing a fix." } },
     });
     if (!result.matchedCount) throw fail("This run changed. Reload and try again.", 409);

@@ -41,7 +41,8 @@ workbench issue + acceptance criteria
 - a question is only asked after the files closest to it have been read. measurements, angles and colors are worked out from the source
 - when one decision is missing, the run asks a question. the answer is added to the expected result and the run is assessed again
 - if the final review of a bigger fix finds a problem, one extra step addresses it before anything is published
-- a changed base branch or issue requires a fresh assessment
+- new commits on the base branch do not stop a run. if they leave its files alone, it continues from the newest commit and checks the patch against it. if they touch its files, it is assessed again on its own, up to three times. once a branch is on GitHub, a moved base needs a person
+- a changed issue requires a fresh assessment
 - a failed GitHub check can trigger one repair per head commit, twice at most per run. no checks means manual review, never a claim that tests passed
 
 ## saved context
