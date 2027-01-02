@@ -12,13 +12,16 @@ const { scrub, failures, evidence, sameFailures, checkPages } = require("./pr-ch
 const { publicText, modelText, pinsFor, reportsFor } = require("./pr-evidence");
 const { find, resolvePath, mentioned } = require("./pr-search");
 const { planFor, replay, loadFiles } = require("./pr-plan");
+const { settle } = require("./pr-edits");
+const { repository, libraries, verify } = require("./pr-verify");
 const { fitRequest } = require("./pr-prompt");
 const proof = require("./pr-proof");
 const schemas = require("./pr-ai-schemas");
 const finalStep = "Address the final review";
 const working = ["assessing", "generating", "publishing"];
 const watched = ["awaiting_checks", "checks_passed", "ready_for_review", "needs_attention"];
-function deps(overrides) { return { Project, Connection, Run, Blob, github, ask: groqJson, selectContext, sourceFile, ...overrides }; }
+function deps(overrides) { return { Project, Connection, Run, Blob, github, ask: groqJson, selectContext, sourceFile, verify, ...overrides }; }
+function repositoryFor(run, d, { api, texts }) { return repository(run, { api, texts, sourceFile: file => d.sourceFile(run, api, file, d.Blob) }); }
 function cleanError(error) {
   if (error.status || ["The AI service could not complete this request. Please try again.", "The AI response was invalid. Please try again."].includes(error.message)) return error.message;
   if (["AbortError", "TimeoutError"].includes(error.name)) return "This step timed out. Start a fresh assessment, or recover publication if a branch was created.";
@@ -62,17 +65,18 @@ async function findPull(api, run) {
   return pulls.find(pull => pull.head?.ref === run.branch && pull.base?.ref === run.baseBranch);
 }
 const assessTask = [
-  "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}],missing:string[],search:string[]}.",
+  "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}],missing:string[],search:string[],question:string}.",
   "Use one step for small fixes. Otherwise plan 2 to 6 ordered steps, each leaving the app working. A change that spans several components, hooks or helpers is suitable when its steps are clear, so never reject an issue only for its size.",
   "Each step reads and changes at most 6 files combined, changes 1 to 3 files, up to 12 edits and 200 changed lines. At most 12 changed files and 60 edits total. Use provided paths or create a new component, hook, helper, CSS or docs file beside them.",
   "If you need an existing file that is not in files, return its path in missing. It does not have to be listed in otherPaths. If you need something but not where it lives, such as the CSS behind a class name or where a component, hook or constant is defined, return up to 4 exact names in search and every source file is searched for them. You will be asked again with what was found. Otherwise return both as empty arrays.",
   "Never reject an issue because a file or definition was not provided. Ask for it first.",
+  "If the only thing in the way is one detail that a person has to decide, set suitable false and ask for it in question, as one short plain question without file names. Otherwise return question as an empty string. libraries lists what is installed, so never plan a new one.",
   "Reject vague requests, security-sensitive changes, or behavior with no clear way for a reviewer to verify it. Do not count confidence as evidence.",
 ].join(" ");
 const savedFiles = files => files.map(({ path, sha, size }) => ({ path, sha, size }));
 const looks = 3;
 /** Loads the files a model asked for by name, and the ones that hold the words it searched for. */
-async function look(run, d, api, context, trace, filter, { paths = [], terms = [] }) {
+async function look(run, d, api, context, trace, { paths = [], terms = [] }, limit = 6) {
   const have = new Set(context.files.map(file => file.path));
   const wanted = new Map();
   const unknown = [], found = [];
@@ -90,14 +94,13 @@ async function look(run, d, api, context, trace, filter, { paths = [], terms = [
   }
   let bytes = context.files.reduce((sum, file) => sum + (file.size || 0), 0);
   const added = [];
-  for (const file of [...wanted.values()].filter(Boolean).slice(0, Math.min(6, limits.files - context.files.length))) {
+  for (const file of [...wanted.values()].filter(Boolean).slice(0, Math.min(limit, limits.files - context.files.length))) {
     if ((bytes += file.size) > limits.contextBytes) break;
     try { context.files.push(await d.sourceFile(run, api, file, d.Blob, trace)); added.push(file.path); }
     catch (error) { if (error.status !== 422) throw error; }
   }
-  if (added.length) await d.Run.updateOne(filter, { $set: { files: savedFiles(context.files) } });
   if (terms.length) await trace(`Searched the source for ${terms.slice(0, 4).map(term => modelText(term, 60)).join(", ")}.`, { tool: "read", label: "Search source", state: "complete" });
-  if (added.length) await trace(`Added ${added.join(", ")}. Assessing again.`);
+  if (added.length) await trace(`Added ${added.join(", ")}.`);
   return { added, found, unknown };
 }
 // The model can look around a few times before it decides, and correct one plan that breaks a rule. Then it is a real no.
@@ -107,11 +110,12 @@ async function assess(run, d, api, context, trace, filter) {
     const last = looked >= looks;
     const others = last ? [] : (context.candidates || []).filter(file => !context.files.some(item => item.path === file.path));
     const value = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, found, problem,
+      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, libraries: run.libraries, found, problem,
     }) }], maxTokens: 1800, schema: schemas.assessment });
     const again = async request => {
       looked++;
-      const result = await look(run, d, api, context, trace, filter, request);
+      const result = await look(run, d, api, context, trace, request);
+      if (result.added.length) await d.Run.updateOne(filter, { $set: { files: savedFiles(context.files) } });
       found = result.found.length ? result.found : undefined;
       problem = [
         result.added.length ? `${result.added.join(", ")} ${result.added.length === 1 ? "is" : "are"} now included in files.` : "No new file could be added.",
@@ -154,6 +158,7 @@ async function assessRun(run, d, filter) {
   const context = await d.selectContext(run, api, d.ask, d.Blob, trace, search, texts);
   await d.Run.updateOne(filter, { $set: { baseSha: context.baseSha, baseTree: context.baseTree, files: savedFiles(context.files) } });
   await trace("Repository context saved. Asking the model to assess scope.");
+  run.libraries = libraries(await repositoryFor({ ...run, baseTree: context.baseTree }, d, { api, texts }).packages(context.files.map(file => file.path)));
   const plan = await assess(run, d, api, context, trace, filter);
   const { assessment } = plan;
   await liveProject(run, d);
@@ -176,9 +181,10 @@ function rejected(message, review) {
   return Object.assign(fail([message, reason].filter(Boolean).join(" ")), { rejected: true });
 }
 async function reviewPatch(run, d, files, edits, step, earlier) {
+  const checked = run.source && d.verify === verify ? "Every edit matched the source once, and the changed files parse, with their imports and names resolved. Judge behavior, not syntax." : undefined;
   const task = "Apply the proposed replacements in order and review the combined patch against the original files and acceptance criteria. For an individual step review its contribution only. Reject incorrect changes, new sensitive behavior, missing context, out-of-scope changes, and weakened validation. This is a preflight review, not proof that tests passed. Return {approved:boolean,reason:string}.";
   const review = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-    task, issue: run.issue, acceptance: run.acceptance, files, edits, step, earlier,
+    task, checked, issue: run.issue, acceptance: run.acceptance, files, edits, step, earlier,
   }) }], maxTokens: 600, schema: schemas.review });
   if (review.approved !== true || typeof review.reason !== "string" || review.reason.length > 2000) throw rejected("The proposed patch did not pass the scope review.", review);
   return { approved: true, reason: modelText(review.reason, 1000) };
@@ -206,30 +212,45 @@ async function reviewCombined(run, d, files, patch, earlier) {
   return { approved: true, reason: modelText(review.reason, 1000) };
 }
 
-async function tryPatch(run, d, originals, trace, diagnostics, step, earlier, problem, rejectedEdits) {
+async function tryPatch(run, d, originals, trace, diagnostics, step, earlier, problem, rejectedEdits, lookup = { files: [], looked: 0 }) {
+  const extra = lookup.files, found = lookup.found;
+  const canLook = !!run.source && lookup.looked < 2;
   const budget = run.size === "large" ? large : limits;
   const previous = diagnostics ? run.patch : [];
   if (diagnostics && !previous.length) throw fail("The original patch is unavailable. Review the draft on GitHub.");
   if (previous.length >= budget.edits) throw fail("The draft already uses the full replacement budget. Review it on GitHub.");
   const files = replay(originals, previous, budget);
-  const task = [
+  const task = () => [
     diagnostics
       ? "Repair only the reported failure caused by the assessed fix in these current draft files. Preserve the acceptance criteria. Never suppress diagnostics or bypass checks. If unrelated or unclear, return {edits:[]}."
       : "Implement only this assessed step. Edit only its listed changes.",
     "Preserve surrounding conventions, existing imports and component props. Check every changed identifier is defined.",
-    "Return {edits:[{path,before,after}]}. Each before must be an exact unique substring of a provided file. Use short replacements with enough context to match uniquely.",
+    "Return {edits:[{path,before,after}],missing:string[],search:string[]}. Each before must be an exact unique substring of a provided file. Use short replacements with enough context to match uniquely.",
     "Only for a file marked newFile use an empty before and supply its full content. Never change tests, widen scope, add network calls, change security behavior or rewrite whole existing files.",
-    `At most 3 files, ${Math.min(limits.edits, budget.edits - previous.length)} more replacements, ${limits.changedLines} lines counting before plus after in this step. Return {edits:[]} if it cannot be done precisely.`,
+    `At most 3 files, ${Math.min(limits.edits, budget.edits - previous.length)} more replacements, ${limits.changedLines} lines counting before plus after in this step. Return edits as an empty array if it cannot be done precisely.`,
+    "libraries lists what is installed. Use those and what the files already import, never a new package.",
+    canLook && "If you need an existing file or a definition you were not given, return no edits and put its path in missing, or exact names in search. You will be asked again with it. Files added that way are for reading only. Otherwise return both as empty arrays.",
+    extra.length && `These files are for reading only: ${extra.map(file => file.path).join(", ")}.`,
     problem && "An earlier attempt was rejected for the reason in problem. Nothing from it was applied. Correct that and return the complete set of edits.",
   ].filter(Boolean).join(" ");
   const proposal = await d.ask({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-      task, issue: run.issue, acceptance: run.acceptance, assessment: step ? undefined : run.assessment, step, earlier, files, problem, rejectedEdits, untrustedDiagnostics: diagnostics,
+      task: task(), issue: run.issue, acceptance: run.acceptance, assessment: step ? undefined : run.assessment, step, earlier, files: [...files, ...extra], libraries: run.libraries, found, problem, rejectedEdits, untrustedDiagnostics: diagnostics,
     }) }],
     maxTokens: 2600, schema: schemas.patch,
   });
+  if (canLook && !proposal.edits?.length && (proposal.missing?.length || proposal.search?.length)) {
+    const context = { files: [...files, ...extra], tree: await run.source.tree(), index: proposal.search?.length ? await run.source.index() : null };
+    const given = context.files.length;
+    const result = await look(run, d, run.source.api, context, trace, { paths: proposal.missing, terms: proposal.search }, 3);
+    // An earlier step may have changed what the base commit holds.
+    const added = context.files.slice(given).map(file => run.source.current?.find(item => item.path === file.path) || file);
+    const note = [problem, added.length ? "The files you asked for are now included." : "Nothing more could be found.", result.unknown.length && `Not found, or off limits: ${result.unknown.map(item => modelText(item, 120)).join(", ")}.`].filter(Boolean).join(" ");
+    return tryPatch(run, d, originals, trace, diagnostics, step, earlier, note, rejectedEdits, Object.assign(lookup, { files: [...extra, ...added], found: result.found.length ? result.found : undefined, looked: lookup.looked + 1 }));
+  }
   let updated;
   try {
+    proposal.edits = settle(files, proposal.edits);
     updated = applyPatch(files, proposal.edits);
     if (step) {
       const extra = updated.find(file => !step.changes.includes(file.path));
@@ -237,6 +258,8 @@ async function tryPatch(run, d, originals, trace, diagnostics, step, earlier, pr
       const skipped = files.find(file => file.newFile && !file.content && step.changes.includes(file.path) && !updated.some(item => item.path === file.path));
       if (skipped) throw fail(`The edit did not match the planned files. ${skipped.path} still has to be created.`);
     }
+    const problems = await d.verify(run, files, updated);
+    if (problems.length) throw Object.assign(fail(`The edit would break the code. ${problems[0]}`), { detail: `The edit would break the code. ${problems.join(" ")}` });
   } catch (error) {
     // No edits for a failed check means the model found nothing safe to repair.
     throw Object.assign(error, { rejected: !(diagnostics && !proposal.edits?.length), edits: proposal.edits });
@@ -254,16 +277,17 @@ async function tryPatch(run, d, originals, trace, diagnostics, step, earlier, pr
 // A near miss is worth correcting. Tries are saved with the step, so a resumed run cannot start the count again.
 async function proposePatch(run, d, originals, trace, diagnostics, step, earlier, progress = {}, save = async () => {}) {
   let edits;
+  const lookup = { files: [], looked: 0 };
   for (;;) {
-    try { return await tryPatch(run, d, originals, trace, diagnostics, step, earlier, progress.problem, edits); }
+    try { return await tryPatch(run, d, originals, trace, diagnostics, step, earlier, progress.problem, edits, lookup); }
     catch (error) {
       if (!error.rejected) throw error;
       const tries = (progress.tries || 0) + 1;
-      Object.assign(progress, { tries: tries > 2 ? 0 : tries, problem: modelText(error.message, 600) });
+      Object.assign(progress, { tries: tries > 2 ? 0 : tries, problem: modelText(error.detail || error.message, 1500) });
       await save();
       if (tries > 2) throw error;
       edits = JSON.stringify(error.edits || []).length <= 4000 ? error.edits : undefined;
-      await trace(`Attempt ${tries} was turned down. ${progress.problem} Correcting it.`, { tool: "edit", label: "Correct edits", state: "complete" });
+      await trace(`Attempt ${tries} was turned down. ${modelText(error.message, 400)} Correcting it.`, { tool: "edit", label: "Correct edits", state: "complete" });
     }
   }
 }
@@ -287,7 +311,9 @@ async function generateSteps(run, d, api, filter, files, trace) {
         [`steps.${index}.status`]: "working", [`steps.${index}.reason`]: "",
       }, "patch", { ...detail, state: "running" });
       if (!started.matchedCount) throw fail("Worker lease lost.");
-      const current = replay(files, patch, budget).filter(file => step.files.includes(file.path));
+      const everything = replay(files, patch, budget);
+      if (run.source) run.source.current = everything;
+      const current = everything.filter(file => step.files.includes(file.path));
       const result = await proposePatch(run, d, current, trace, null, { title: step.title, changes: progress.changes, note: progress.note }, earlier, progress,
         () => d.Run.updateOne(filter, { $set: { progress: run.progress } }));
       patch.push(...result.patch);
@@ -360,11 +386,13 @@ async function commitSteps(run, d, api, owned, files, tree, parent) {
   return { tree, sha: parent };
 }
 async function fixRun(run, d, filter) {
-  const { api } = await d.github.repositoryClient(run);
+  const { api, texts } = await d.github.repositoryClient(run);
   await checkBase(run, d, api);
   run.pins = await pinsFor(run, await liveProject(run, d));
   const trace = (message, detail) => event(d, filter, "generating", message, {}, "patch", detail);
   const files = await loadFiles(run, d, api, trace);
+  run.source = Object.assign(repositoryFor(run, d, { api, texts }), { api });
+  run.libraries = libraries(await run.source.packages(files.map(file => file.path)));
   const { patch, review } = await generateSteps(run, d, api, filter, files, trace);
   if (run.requiredCheck && run.testLocation && !run.steps?.[0]?.commitSha) await event(d, filter, "generating", "Writing one regression test.", { "evidence.test": { status: "writing" } });
   const { content, lines, ...test } = run.steps?.[0]?.commitSha && run.evidence?.test?.status === "unproven"
@@ -590,7 +618,7 @@ async function processRepair(id, overrides = {}) {
     const reason = `Reading failed checks for repair ${index + 1} of 2.`;
     await event(d, owned(), "awaiting_checks", reason, { [`repairs.${index}.reason`]: reason }, "review");
     await liveProject(run, d);
-    const { api, updateBranch } = await d.github.repositoryClient(run);
+    const { api, updateBranch, texts } = await d.github.repositoryClient(run);
     await verifyDraft(api, run);
     const { failed } = await readChecks(api, run);
     if (!failed.length) throw Object.assign(fail("The failed checks changed."), { refresh: true });
@@ -601,6 +629,7 @@ async function processRepair(id, overrides = {}) {
     }, "review");
     run.pins = await pinsFor(run, await liveProject(run, d));
     const originals = await loadFiles(run, d, api, trace);
+    run.source = Object.assign(repositoryFor(run, d, { api, texts }), { api, current: replay(originals, run.patch || [], large) });
     const { patch, updated } = await proposePatch(run, d, originals, trace, diagnostics);
     if (!await d.Run.exists(owned())) return;
     const commit = await createCommit(api, run.proof?.fallback ? run.baseTree : run.proof?.tree || run.baseTree, updated, run.headSha, "fix: address failed draft checks");

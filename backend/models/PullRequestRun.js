@@ -29,7 +29,7 @@ const schema = new mongoose.Schema({
   active: { type: Boolean, default: true },
   leaseUntil: Date,
   leaseToken: { type: String, select: false },
-  assessment: { suitable: Boolean, category: String, reason: String, plan: [String] },
+  assessment: { suitable: Boolean, category: String, reason: String, plan: [String], question: String },
   size: { type: String, enum: ["small", "large"] },
   steps: { type: [{ _id: false, title: String, files: [String], status: String, reason: String, commitSha: String }], default: undefined },
   progress: { type: [{ _id: false, changes: [String], end: Number, tree: String, parent: String, tries: Number, problem: String, note: String }], select: false, default: undefined },

@@ -11,10 +11,11 @@ import { useApiResource } from "@/hooks/use-api-resource";
 import { useRunLive } from "@/hooks/use-run-live";
 import { apiRequest } from "@/lib/api";
 import { currentStage, pipelineStates, stageEvents } from "@/lib/fix-pipeline";
-import { activeStatuses, cancellableStatuses, replacedLabel, runLabels, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
+import { activeStatuses, cancellableStatuses, hasQuestion, labelFor, replacedLabel, watchedStatuses, workingStatuses } from "@/lib/pull-request-status";
 import { forgetResourcePrefix } from "@/lib/resource-cache";
 import { traceTools } from "@/lib/trace-tools";
 import NewFixButton from "./NewFixButton";
+import AnswerRun from "./AnswerRun";
 import RunActivity from "./RunActivity";
 import RunChanges from "./RunChanges";
 import RunOverview from "./RunOverview";
@@ -52,7 +53,7 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
   const polling = pollEvery(run, live);
   useEffect(() => { if (!polling) return; const timer = setInterval(reload, polling); return () => clearInterval(timer); }, [polling, reload]);
   useEffect(() => { if (status) refreshList(); }, [status, refreshList]);
-  async function act(action) {
+  async function act(action, body = {}) {
     if (guard.current) return;
     guard.current = true; setPending(true); setError("");
     try {
@@ -60,7 +61,7 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
         await apiRequest(path, { uid, method: "DELETE" });
         onDeleted(runId); return;
       }
-      await apiRequest(`${path}/${action}`, { uid, method: "POST", body: {} });
+      await apiRequest(`${path}/${action}`, { uid, method: "POST", body });
       setConfirm(null); reload(); forgetResourcePrefix(`/workbench/${projectId}`, uid); refreshList();
     } catch (error) { setError(error.message); }
     finally { guard.current = false; setPending(false); }
@@ -75,7 +76,7 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
   const doing = activeStatuses.includes(status) && traceTools(stageEvents(run, current.id), current.state).findLast((row) => row.state === "running");
   const explanation = doing ? doing.messages.at(-1) : status === "eligible" ? run.assessment?.reason || fallback.eligible : status === "merged" ? fallback.merged : status === "shipped" && run.notification?.message || run.message || current.detail;
   const files = new Set((run.patch || []).map((edit) => edit.path)).size;
-  const label = replaced ? replacedLabel : runLabels[status] || status;
+  const label = replaced ? replacedLabel : labelFor(run);
   const open = run.prUrl && !["closed", "shipped", "merged"].includes(status);
   const copy = { ...confirmations[confirm || "delete"] };
   if (confirm === "delete" && open) copy.description += ` Pull request #${run.prNumber} stays open on GitHub, but we’ll stop following it here.`;
@@ -107,9 +108,10 @@ export default function RunDetail({ runId, projectId, uid, canEdit, replaced = f
             {run.prUrl && yourReview && <Button asChild><a href={run.prUrl} target="_blank" rel="noreferrer"><span className="inline-flex items-center gap-1.5">Open PR #{run.prNumber}<HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={1.8} aria-hidden="true" /></span></a></Button>}
             {canEdit && status === "eligible" && <Button loading={pending} onClick={() => act("attempt")}>Start fix</Button>}
             {canEdit && status === "merged" && <Button disabled={pending} onClick={() => setConfirm("shipped")}>Mark shipped</Button>}
-            {canEdit && ["failed", "not_suitable"].includes(status) && !replaced && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
+            {canEdit && status === "failed" && !replaced && <Button loading={pending} onClick={() => act(run.branch ? "recover" : "retry")}>{run.branch ? "Finish opening the PR" : "Try again"}</Button>}
           </div>
         </div>
+        {canEdit && status === "not_suitable" && <AnswerRun question={hasQuestion(run) ? run.assessment.question : ""} pending={pending} onRetry={(answer) => act("retry", answer ? { answer } : {})} />}
         {error && !confirm && <div className="mt-4"><ErrorMessage>{error}</ErrorMessage></div>}
         <div className="my-8"><StageTrack stages={stages} working={working} onSelect={(id) => { setOpenStage(id); setTab("activity"); }} /></div>
         <Tabs value={tab} onValueChange={setTab} variant="underline">
