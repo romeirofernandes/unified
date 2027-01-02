@@ -940,3 +940,49 @@ test("the model keeps component names and colors but not contact details", () =>
   assert.equal(modelText("Add Dark Mode to PricingCard.jsx using #0066ff"), "Add Dark Mode to PricingCard.jsx using #0066ff");
   assert.doesNotMatch(modelText("Ask jane@example.com or +44 7700 900 123, password is hunter2"), /jane|7700|hunter2/);
 });
+test("the repository list refreshes only for installations proven to be the person's own", async t => {
+  const asked = [];
+  fakeGithub.installationRepositories = async id => { asked.push(id); return [{ repository: "owner/brand-new", repositoryId: 90, installationId: id, defaultBranch: "main", personal: true }]; };
+  t.after(() => { delete fakeGithub.installationRepositories; });
+  const names = result => result.data.repositories.map(item => item.repository).sort();
+  const expiresAt = new Date(Date.now() + 60000);
+  await Access.create({ userId: owner, repositories: [{ repository: "team/shared", repositoryId: 50, installationId: 3, defaultBranch: "main" }], expiresAt });
+  assert.deepEqual(names(await api(`/pr/${project._id}/repositories`, {})), ["owner/repo", "team/shared"]);
+  assert.deepEqual(asked, []);
+  await Connection.updateOne({ _id: connection._id }, { $set: { personal: true } });
+  assert.deepEqual(names(await api(`/pr/${project._id}/repositories`, {})), ["owner/brand-new", "owner/repo", "team/shared"]);
+  assert.deepEqual(asked, [2]);
+  assert.equal(+(await Access.findOne({ userId: owner })).expiresAt, +expiresAt, "a refresh never extends access proven by signing in");
+  assert.equal((await api(`/pr/${project._id}/connection/repository`, { repositoryId: 90 }, null, "PUT")).status, 200);
+  assert.equal((await Connection.findOne({ projectId: project._id })).personal, true);
+  await Access.updateOne({ userId: owner }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+  assert.deepEqual(names(await api(`/pr/${project._id}/repositories`, {})), ["owner/brand-new"], "expired team access stays gone");
+  assert.equal((await api(`/pr/${project._id}/repositories`, {}, String(new mongoose.Types.ObjectId()))).status, 404);
+});
+test("signing in again teaches older connections that the installation is the person's own", async () => {
+  const state = "e".repeat(64), exchange = fakeGithub.exchange;
+  await Connection.updateOne({ _id: connection._id }, { $set: { stateHash: stateHash(state), stateUntil: new Date(Date.now() + 60000) } });
+  fakeGithub.exchange = async () => ({ repositories: [{ repository: "owner/repo", repositoryId: 1, installationId: 2, defaultBranch: "main", personal: true }] });
+  try { assert.match((await fetch(`${base}/github/callback?state=${state}&code=valid`, { redirect: "manual" })).headers.get("location"), /github=repositories/); }
+  finally { fakeGithub.exchange = exchange; }
+  assert.equal((await Connection.findById(connection._id)).personal, true);
+});
+test("a finished run can be deleted without touching GitHub, the issue or the hourly limit", async () => {
+  const run = await publish(), path = `/pr/${project._id}/runs/${run._id}`, remove = user => api(path, null, user, "DELETE");
+  const status = async () => (await Project.findById(project._id).select("+workbenchIssues")).workbenchIssues[0].status;
+  const before = [await status(), calls.length];
+  assert.equal((await remove(String(new mongoose.Types.ObjectId()))).status, 404);
+  await Run.updateOne({ _id: run._id }, { $set: { active: true } });
+  assert.equal((await remove()).status, 409); assert.ok(await Run.exists({ _id: run._id }));
+  await Run.updateOne({ _id: run._id }, { $set: { active: false } });
+  assert.equal((await remove()).status, 200); assert.equal(await Run.exists({ _id: run._id }), null);
+  assert.deepEqual([await status(), calls.length], before);
+  assert.equal((await remove()).status, 404);
+  const start = () => api(`/pr/${project._id}/runs`, { issueId: String(issue._id), acceptance: "The button should say Save changes." });
+  for (let index = 0; index < 9; index++) {
+    const { status: code, data } = await start(); assert.equal(code, 202);
+    await Run.updateOne({ _id: data._id }, { $set: { active: false, status: "cancelled" } });
+    assert.equal((await api(`/pr/${project._id}/runs/${data._id}`, null, null, "DELETE")).status, 200);
+  }
+  assert.equal((await start()).status, 429);
+});

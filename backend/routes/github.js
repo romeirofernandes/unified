@@ -48,6 +48,9 @@ function createRouter(overrides = {}) {
         await mongoose.connection.transaction(async session => {
           const project = await d.Project.findOneAndUpdate(accessFilter(connection.userId, connection.projectId, "own"), { $inc: { writeVersion: 1 } }, { session });
           if (!project) throw new Error("Project removed during authorization");
+          // Connections saved before this was recorded learn it here.
+          const own = [...new Set(repository.repositories.filter(item => item.personal).map(item => item.installationId))];
+          if (own.length) await d.Connection.updateMany({ userId: connection.userId, installationId: { $in: own } }, { $set: { personal: true } }, { session });
           const updated = await d.Connection.updateOne({ _id: connection._id, returnStateHash: hash }, { $set: { returnStateResult: "repositories" }, $unset: { pendingRepository: 1, pendingCheck: 1 } }, { session });
           if (!updated.matchedCount) throw new Error("Authorization superseded");
           await d.Access.updateOne({ userId: connection.userId }, { $set: { repositories: repository.repositories, updatedAt: new Date(), expiresAt: new Date(Date.now() + 86400000) } }, { upsert: true, session });

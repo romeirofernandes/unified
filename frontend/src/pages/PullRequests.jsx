@@ -26,7 +26,9 @@ function ProjectPullRequests({ project, uid, params, setParams }) {
   const refreshAll = useCallback(() => { reload(); reloadBoard(); }, [reload, reloadBoard]);
   // Coming back from GitHub with something left to do reopens the settings.
   const [settings, setSettings] = useState(!!result && result !== "connected");
-  const runs = data?.runs || [];
+  // Gone from here at once, while the list is read again.
+  const [deleted, setDeleted] = useState([]);
+  const runs = (data?.runs || []).filter((run) => !deleted.includes(run._id));
   const busy = runs.some((run) => run.active);
   useEffect(() => { if (!busy) return; const timer = setInterval(reload, 8000); return () => clearInterval(timer); }, [busy, reload]);
   if (loading) return <LoadingState variant="pull-requests" />;
@@ -48,11 +50,11 @@ function ProjectPullRequests({ project, uid, params, setParams }) {
   const explicit = !!runId || (composing && (params.has("new") || params.has("issue")));
   return <div className={`${panel} flex-col lg:flex-row`}>
     <section aria-label="Fixes" className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-[320px] lg:flex-none lg:border-e lg:border-border ${explicit ? "hidden" : "flex"}`}>
-      <RunList runs={runs} selectedId={selectedId} explicit={explicit} composing={composing} canCreate={canEdit} connection={data.connection} onRepository={isOwner ? () => setSettings(true) : undefined} onCreate={() => go({ new: "1" })} onSelect={(run) => go({ run })} />
+      <RunList runs={runs} selectedId={selectedId} explicit={explicit} canCreate={canEdit} connection={data.connection} onRepository={isOwner ? () => setSettings(true) : undefined} onCreate={() => go({ new: "1" })} onSelect={(run) => go({ run })} />
     </section>
     <section aria-label={composing ? "New fix" : "Selected fix"} className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${explicit ? "flex" : "hidden"}`}>
       {composing ? <NewFix projectId={project._id} uid={uid} board={board} configured={data.configured} busy={busy} issueId={params.get("issue") || ""} onIssue={(issue) => go({ issue }, { replace: true })} onStarted={(run) => { go({ run: run._id }); reload(); }} onBack={() => go({})} />
-        : selectedId ? <RunDetail key={selectedId} runId={selectedId} projectId={project._id} uid={uid} canEdit={canEdit} replaced={isReplaced(runs.find((run) => run._id === selectedId) || {}, runs)} refreshList={refreshAll} onBack={() => go({})} />
+        : selectedId ? <RunDetail key={selectedId} runId={selectedId} projectId={project._id} uid={uid} canEdit={canEdit} replaced={isReplaced(runs.find((run) => run._id === selectedId) || {}, runs)} refreshList={refreshAll} onBack={() => go({})} onCreate={() => go({ new: "1" })} onDeleted={(id) => { setDeleted((ids) => [...ids, id]); go({}, { replace: true }); refreshAll(); }} />
           : <div className="flex flex-1 items-center justify-center"><EmptyState title="No fixes yet" description="When someone on the team starts one, you can follow it here." /></div>}
     </section>
     <Dialog open={settings && isOwner} onOpenChange={(open) => { setSettings(open); if (!open && result) setParams((previous) => { const next = new URLSearchParams(previous); next.delete("github"); return next; }, { replace: true }); }}>
