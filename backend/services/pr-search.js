@@ -90,14 +90,39 @@ function find(index, term) {
   return hits.sort((a, b) => b.defines - a.defines);
 }
 
+/** The CSS behind the class names these files use, for the classes this project defines itself. */
+function classRules(index, files) {
+  const sheets = index.entries.filter(entry => entry.path.endsWith(".css") && !files.some(file => file.path === entry.path));
+  const names = new Set(files.filter(file => /\.[jt]sx$/.test(file.path)).flatMap(file => [...(file.content || "").matchAll(/["'`]([^"'`\n]{2,400})["'`]/g)].flatMap(item => item[1].split(/\s+/))).concat(files.flatMap(file => [...(file.content || "").matchAll(/`\.([\w-]+)`/g)].map(item => item[1]))).filter(name => /^[a-z][\w-]{2,40}$/i.test(name)));
+  const rules = [];
+  for (const { path, lines } of sheets) for (let at = 0; at < lines.length && rules.length < 8; at++) {
+    const name = lines[at].match(/^\s*(?:\.|@utility\s+)([\w-]+)\s*\{/)?.[1];
+    if (!name || !names.delete(name)) continue;
+    let end = at;
+    for (let depth = 0; end < Math.min(lines.length, at + 14); end++) { depth += lines[end].split("{").length - lines[end].split("}").length; if (depth <= 0) break; }
+    rules.push({ path, line: at + 1, css: lines.slice(at, end + 1).join("\n").slice(0, 500) });
+  }
+  return rules;
+}
+/** The unread files that say most about a piece of text. */
+async function closest(index, context, text, count = 2) {
+  const have = new Set(context.files.map(file => file.path));
+  const open = (context.candidates || []).filter(file => !have.has(file.path)).map(file => ({ ...file, score: 0 }));
+  await rankByContent(open, index, { issue: { title: text } });
+  return open.filter(file => file.score > 0).slice(0, count).map(file => file.path);
+}
+/** Models like to say what they will do beside the path. Only the path counts. */
+const plainPath = path => String(path).trim().replace(/^[`'"]+/, "").match(/^[\w@./-]+\.\w{1,5}(?=$|[\s:`'"(,])/)?.[0] || String(path).trim();
 /** Turns a path a model wrote, even a shortened one, into the one real file it can mean. */
 function resolvePath(context, path) {
-  const wanted = String(path).trim().replace(/^\.?\//, "");
+  const wanted = plainPath(path).replace(/^(?:@|~|\.)?\//, "");
   const known = [...(context.candidates || []), ...(context.tree || [])];
   const exact = known.find(file => file.path === wanted);
   if (exact) return readable(exact) ? exact : null;
-  if (!/\.\w+$/.test(wanted)) return null;
-  const close = new Map(known.filter(file => file.path.endsWith("/" + wanted) && readable(file)).map(file => [file.path, file]));
+  // Imports leave the extension out, so the model often does too.
+  const bare = !/\.\w+$/.test(wanted);
+  if (bare && !wanted.includes("/")) return null;
+  const close = new Map(known.filter(file => ("/" + (bare ? file.path.replace(/(?:\/index)?\.\w+$/, "") : file.path)).endsWith("/" + wanted) && readable(file)).map(file => [file.path, file]));
   return close.size === 1 ? [...close.values()][0] : null;
 }
 /** What a refusal says it could not see: file names, and the names it put in quotes. */
@@ -107,4 +132,4 @@ function mentioned(reason) {
   const names = [...text.matchAll(/['"`‘“]([.#]?[\w$-]{3,60})['"`’”]/g)].map(item => item[1]).filter(name => !paths.includes(name));
   return { paths: [...new Set(paths)].slice(0, 6), names: [...new Set(names)].slice(0, 4) };
 }
-module.exports = { sourceIndex, rankByContent, find, resolvePath, mentioned };
+module.exports = { sourceIndex, rankByContent, find, classRules, closest, plainPath, resolvePath, mentioned };

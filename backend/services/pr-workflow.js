@@ -10,11 +10,12 @@ const { system, selectContext, sourceFile } = require("./pr-context");
 const { limits, fail, fingerprint, large, applyPatch } = require("./pr-policy");
 const { scrub, failures, evidence, sameFailures, checkPages } = require("./pr-checks");
 const { publicText, modelText, pinsFor, reportsFor } = require("./pr-evidence");
-const { find, resolvePath, mentioned } = require("./pr-search");
+const { find, classRules, closest, plainPath, resolvePath, mentioned } = require("./pr-search");
 const { planFor, replay, loadFiles } = require("./pr-plan");
 const { settle } = require("./pr-edits");
 const { repository, libraries, verify } = require("./pr-verify");
 const { fitRequest } = require("./pr-prompt");
+const { geometry } = require("./pr-geometry");
 const proof = require("./pr-proof");
 const schemas = require("./pr-ai-schemas");
 const finalStep = "Address the final review";
@@ -67,10 +68,10 @@ async function findPull(api, run) {
 const assessTask = [
   "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}],missing:string[],search:string[],question:string}.",
   "Use one step for small fixes. Otherwise plan 2 to 6 ordered steps, each leaving the app working. A change that spans several components, hooks or helpers is suitable when its steps are clear, so never reject an issue only for its size.",
-  "Each step reads and changes at most 6 files combined, changes 1 to 3 files, up to 12 edits and 200 changed lines. At most 12 changed files and 60 edits total. Use provided paths or create a new component, hook, helper, CSS or docs file beside them.",
+  "reads and changes hold file paths only. Say what to do in title. Every step changes at least one file. Reading and checking are not steps. Each step reads and changes at most 6 files combined, changes 1 to 3 files, up to 12 edits and 200 changed lines. At most 12 changed files and 60 edits total. Use provided paths or create a new component, hook, helper, CSS or docs file beside them.",
   "If you need an existing file that is not in files, return its path in missing. It does not have to be listed in otherPaths. If you need something but not where it lives, such as the CSS behind a class name or where a component, hook or constant is defined, return up to 4 exact names in search and every source file is searched for them. You will be asked again with what was found. Otherwise return both as empty arrays.",
   "Never reject an issue because a file or definition was not provided. Ask for it first.",
-  "If the only thing in the way is one detail that a person has to decide, set suitable false and ask for it in question, as one short plain question without file names. Otherwise return question as an empty string. libraries lists what is installed, so never plan a new one.",
+  "styles holds the CSS behind class names used in files, and notes holds facts worked out from the source, which are always right. Measurements, angles, colors and names can be worked out from source, so never ask for them. If the only thing in the way is one choice that a person has to make, set suitable false and ask for it in question, as one short plain question without file names. Otherwise return question as an empty string. libraries lists what is installed, so never plan a new one.",
   "Reject vague requests, security-sensitive changes, or behavior with no clear way for a reviewer to verify it. Do not count confidence as evidence.",
 ].join(" ");
 const savedFiles = files => files.map(({ path, sha, size }) => ({ path, sha, size }));
@@ -103,6 +104,7 @@ async function look(run, d, api, context, trace, { paths = [], terms = [] }, lim
   if (added.length) await trace(`Added ${added.join(", ")}.`);
   return { added, found, unknown };
 }
+const partial = paths => `${paths.join(", ")} ${paths.length === 1 ? "is" : "are"} already in files. Long files arrive as excerpts, so to see another part put exact names from it in search.`;
 // The model can look around a few times before it decides, and correct one plan that breaks a rule. Then it is a real no.
 async function assess(run, d, api, context, trace, filter) {
   let problem, found, looked = 0, corrected = false, pressed = false;
@@ -110,8 +112,8 @@ async function assess(run, d, api, context, trace, filter) {
     const last = looked >= looks;
     const others = last ? [] : (context.candidates || []).filter(file => !context.files.some(item => item.path === file.path));
     const value = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, libraries: run.libraries, found, problem,
-    }) }], maxTokens: 1800, schema: schemas.assessment });
+      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, notes: geometry(...context.files.map(file => file.content), context.index && JSON.stringify(classRules(context.index, context.files))), otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, libraries: run.libraries, styles: context.index ? classRules(context.index, context.files) : undefined, found, problem,
+    }) }], maxTokens: 2800, think: true, schema: schemas.assessment });
     const again = async request => {
       looked++;
       const result = await look(run, d, api, context, trace, request);
@@ -126,8 +128,9 @@ async function assess(run, d, api, context, trace, filter) {
       return result;
     };
     if (!last && (value?.missing?.length || value?.search?.length)) {
-      const unseen = (value.missing || []).filter(path => !context.files.some(file => file.path === path));
+      const unseen = (value.missing || []).map(plainPath).filter(path => !context.files.some(file => file.path === path));
       if (unseen.length || value.search?.length) { await again({ paths: unseen, terms: value.search || [] }); continue; }
+      if (!value.plan?.length) { looked++; problem = partial(value.missing.map(path => modelText(plainPath(path), 200))); continue; }
     }
     // A refusal that names what it could not see is a request for it.
     if (!last && !pressed && value?.suitable === false) {
@@ -135,7 +138,13 @@ async function assess(run, d, api, context, trace, filter) {
       const { paths, names } = mentioned(value.reason);
       const unseen = paths.filter(path => { const file = resolvePath(context, path); return file && !context.files.some(item => item.path === file.path); });
       const terms = context.index ? names.filter(name => find(context.index, name).some(hit => hit.defines && !context.files.some(file => file.path === hit.path))) : [];
-      if ((unseen.length || terms.length) && (await again({ paths: unseen, terms })).added.length) continue;
+      // The code answers most questions. Only a real choice is worth a person's time.
+      const near = value.question?.trim() && context.index ? await closest(context.index, context, `${value.question} ${value.reason}`) : [];
+      if (unseen.length || terms.length || near.length) {
+        await again({ paths: [...unseen, ...near], terms });
+        if (value.question?.trim()) problem += ` You wanted to ask: ${modelText(value.question, 300)} Work it out from files, styles and found if they hold the answer. Ask only for a choice the code cannot settle.`;
+        continue;
+      }
     }
     try { return planFor(value, context); }
     catch (error) {
@@ -180,12 +189,17 @@ function rejected(message, review) {
   const reason = typeof review.reason === "string" ? modelText(review.reason, 400) : "";
   return Object.assign(fail([message, reason].filter(Boolean).join(" ")), { rejected: true });
 }
+async function stylesFor(run, files) {
+  const index = run.source && files.some(file => /\.[jt]sx?$/.test(file.path)) ? await run.source.index() : null;
+  return index ? classRules(index, files) : undefined;
+}
 async function reviewPatch(run, d, files, edits, step, earlier) {
   const checked = run.source && d.verify === verify ? "Every edit matched the source once, and the changed files parse, with their imports and names resolved. Judge behavior, not syntax." : undefined;
-  const task = "Apply the proposed replacements in order and review the combined patch against the original files and acceptance criteria. For an individual step review its contribution only. Reject incorrect changes, new sensitive behavior, missing context, out-of-scope changes, and weakened validation. This is a preflight review, not proof that tests passed. Return {approved:boolean,reason:string}.";
+  const task = "Apply the proposed replacements in order and review the combined patch against the original files and acceptance criteria. For an individual step review its contribution only. Reject incorrect changes, new sensitive behavior, missing context, out-of-scope changes, and weakened validation. This is a preflight review, not proof that tests passed. styles holds the CSS behind class names used in files, and notes holds facts worked out from the source and the patch, which are always right. The step can describe the change loosely, so judge the result against the acceptance criteria. If you reject it, say what a correct change would do. Return {approved:boolean,reason:string}.";
+  const styles = await stylesFor(run, files);
   const review = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-    task, checked, issue: run.issue, acceptance: run.acceptance, files, edits, step, earlier,
-  }) }], maxTokens: 600, schema: schemas.review });
+    task, checked, issue: run.issue, acceptance: run.acceptance, files, styles, notes: geometry(...files.map(file => file.content), ...edits.map(edit => edit.after), JSON.stringify(styles)), edits, step, earlier,
+  }) }], maxTokens: 1800, think: true, schema: schemas.review });
   if (review.approved !== true || typeof review.reason !== "string" || review.reason.length > 2000) throw rejected("The proposed patch did not pass the scope review.", review);
   return { approved: true, reason: modelText(review.reason, 1000) };
 }
@@ -227,27 +241,32 @@ async function tryPatch(run, d, originals, trace, diagnostics, step, earlier, pr
     "Preserve surrounding conventions, existing imports and component props. Check every changed identifier is defined.",
     "Return {edits:[{path,before,after}],missing:string[],search:string[]}. Each before must be an exact unique substring of a provided file. Use short replacements with enough context to match uniquely.",
     "Only for a file marked newFile use an empty before and supply its full content. Never change tests, widen scope, add network calls, change security behavior or rewrite whole existing files.",
-    `At most 3 files, ${Math.min(limits.edits, budget.edits - previous.length)} more replacements, ${limits.changedLines} lines counting before plus after in this step. Return edits as an empty array if it cannot be done precisely.`,
+    `At most 3 files, ${Math.min(limits.edits, budget.edits - previous.length)} more replacements, ${limits.changedLines} lines counting before plus after in this step. Every file this step changes is already in files.`,
+    "Make the change now with at least one edit. plan gives the reasoning behind it. The step and plan can be wrong about how, so check them against the source, styles and notes, and make the change that meets the acceptance criteria.",
     "libraries lists what is installed. Use those and what the files already import, never a new package.",
-    canLook && "If you need an existing file or a definition you were not given, return no edits and put its path in missing, or exact names in search. You will be asked again with it. Files added that way are for reading only. Otherwise return both as empty arrays.",
+    canLook && "If you need an existing file or a definition you were not given, leave edits empty and put its path in missing, or exact names in search. You will be asked again with it. Files added that way are for reading only. Otherwise return both as empty arrays.",
     extra.length && `These files are for reading only: ${extra.map(file => file.path).join(", ")}.`,
     problem && "An earlier attempt was rejected for the reason in problem. Nothing from it was applied. Correct that and return the complete set of edits.",
   ].filter(Boolean).join(" ");
+  const styles = await stylesFor(run, [...files, ...extra]);
   const proposal = await d.ask({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-      task: task(), issue: run.issue, acceptance: run.acceptance, assessment: step ? undefined : run.assessment, step, earlier, files: [...files, ...extra], libraries: run.libraries, found, problem, rejectedEdits, untrustedDiagnostics: diagnostics,
+      task: task(), issue: run.issue, acceptance: run.acceptance, assessment: step ? undefined : run.assessment, plan: step && !problem ? run.assessment?.reason : undefined, styles, notes: geometry(...files.map(file => file.content), JSON.stringify(styles)), step, earlier, files: [...files, ...extra], libraries: run.libraries, found, problem, rejectedEdits, untrustedDiagnostics: diagnostics,
     }) }],
-    maxTokens: 2600, schema: schemas.patch,
+    maxTokens: 3400, think: true, schema: schemas.patch,
   });
-  if (canLook && !proposal.edits?.length && (proposal.missing?.length || proposal.search?.length)) {
+  const given = new Set([...files, ...extra].map(file => file.path));
+  const unseen = (proposal.missing || []).map(plainPath).filter(path => !given.has(path));
+  if (canLook && !proposal.edits?.length && (unseen.length || proposal.search?.length)) {
     const context = { files: [...files, ...extra], tree: await run.source.tree(), index: proposal.search?.length ? await run.source.index() : null };
-    const given = context.files.length;
-    const result = await look(run, d, run.source.api, context, trace, { paths: proposal.missing, terms: proposal.search }, 3);
+    const before = context.files.length;
+    const result = await look(run, d, run.source.api, context, trace, { paths: unseen, terms: proposal.search }, 3);
     // An earlier step may have changed what the base commit holds.
-    const added = context.files.slice(given).map(file => run.source.current?.find(item => item.path === file.path) || file);
+    const added = context.files.slice(before).map(file => run.source.current?.find(item => item.path === file.path) || file);
     const note = [problem, added.length ? "The files you asked for are now included." : "Nothing more could be found.", result.unknown.length && `Not found, or off limits: ${result.unknown.map(item => modelText(item, 120)).join(", ")}.`].filter(Boolean).join(" ");
     return tryPatch(run, d, originals, trace, diagnostics, step, earlier, note, rejectedEdits, Object.assign(lookup, { files: [...extra, ...added], found: result.found.length ? result.found : undefined, looked: lookup.looked + 1 }));
   }
+  if (!diagnostics && !proposal.edits?.length) throw Object.assign(fail("The model returned no change for this step."), { rejected: true, detail: ["You returned no edits. Return the edits for this step now.", proposal.missing?.length && partial(proposal.missing.slice(0, 3).map(path => modelText(plainPath(path), 200)))].filter(Boolean).join(" ") });
   let updated;
   try {
     proposal.edits = settle(files, proposal.edits);

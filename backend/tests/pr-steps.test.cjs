@@ -394,3 +394,39 @@ test("short rate limits wait in place and oversized requests shrink", async () =
   assert.ok(saved.events.some(event => /Waiting 1s/.test(event.message)));
   assert.ok(saved.events.some(event => /most relevant parts/.test(event.message)));
 });
+test("a loosely written plan is tidied instead of thrown away", () => {
+  const { planFor } = require("../services/pr-plan");
+  const names = ["A", "B", "C", "D", "E"].map(name => `src/${name}.jsx`);
+  const context = { files: names.map((path, index) => ({ path, sha: String(index).repeat(40), size: 10, content: "export default null;" })), tree: [] };
+  const plan = steps => planFor({ suitable: true, category: "ui_copy", reason: "Clear", plan: steps }, context);
+  const described = plan([{ title: "Read it", reads: [names[1]], changes: [] }, { title: "Edit it", reads: [], changes: ["A.jsx: update the label", names[0]] }]);
+  assert.deepEqual(described.progress.map(step => step.changes), [[names[0]]]);
+  assert.deepEqual(described.steps[0].files, [names[1], names[0]]);
+  assert.deepEqual(plan([{ title: "All", reads: [], changes: names }]).progress.map(step => step.changes.length), [3, 2]);
+  assert.throws(() => plan([{ title: "Look", reads: [names[0]], changes: [] }]), /no step that changes a file/);
+  assert.throws(() => plan([{ title: "Server", reads: [], changes: ["backend/auth.js"] }]), /backend\/auth\.js cannot be changed/);
+});
+test("a step that comes back empty is asked again, even when it names a file it already has", async () => {
+  const { start, read, state } = await fixture(false, { candidates: [styles], index: styleIndex });
+  const asked = [];
+  state.onAsk = (schema, input) => {
+    if (schema !== schemas.patch || input.step.title !== "First") return;
+    asked.push(input);
+    if (asked.length === 1) return { edits: [], missing: ["src/PlanCard.jsx"], search: [] };
+  };
+  await start();
+  assert.equal((await read()).status, "awaiting_checks", (await read()).message);
+  assert.equal(asked.length, 2);
+  assert.match(asked[1].problem, /You returned no edits.*src\/PlanCard\.jsx is already in files/);
+  assert.ok(asked[0].plan && !asked[1].plan, "a turned down attempt is not steered by the old reasoning");
+});
+test("the source is read before a question reaches a person", async () => {
+  const candidates = [{ ...styles, score: 0 }];
+  const { id, d, read, state } = await fixture(false, { candidates, index: styleIndex });
+  await Run.updateOne({ _id: id }, { $set: { status: "queued", active: true }, $unset: { steps: 1 } });
+  state.requests = [];
+  state.onAsk = (schema, input) => schema !== schemas.assessment ? undefined : /You wanted to ask/.test(input.problem) ? only([styles.path]) : only([], { suitable: false, plan: [], reason: "Unclear.", question: "Which background does the hatch use?" });
+  await workflow.processRun(id, d);
+  assert.deepEqual(state.requests[1].input.files.map(file => file.path), ["src/PlanCard.jsx", styles.path]);
+  assert.equal((await read()).status, "queued_fix");
+});

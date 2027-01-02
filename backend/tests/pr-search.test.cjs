@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { rank } = require("../services/pr-ranking");
-const { sourceIndex, rankByContent, find, resolvePath, mentioned } = require("../services/pr-search");
+const { sourceIndex, rankByContent, find, resolvePath, mentioned, plainPath, classRules, closest } = require("../services/pr-search");
 const { fitRequest } = require("../services/pr-prompt");
 const source = {
   "src/index.css": ":root { --hatch: red; }\n.hatch { background: repeating-linear-gradient(135deg, var(--hatch) 0 1px); }",
@@ -45,4 +45,16 @@ test("short files stay whole when a long one has to be cut", () => {
   const [first, second] = JSON.parse(options.messages[1].content).files;
   assert.equal(first.content, small.content);
   assert.ok(second.excerpts.length);
+});
+test("paths written with a description or without an extension still resolve", () => {
+  const context = { tree };
+  assert.equal(plainPath("src/Hero.jsx: move the title"), "src/Hero.jsx");
+  for (const path of ["@/src/Hero", "src/Hero", "`src/Hero.jsx`", "src/Hero.jsx: move the title"]) assert.equal(resolvePath(context, path)?.path, "src/Hero.jsx", path);
+});
+test("the CSS behind a class name comes with the files that use it", async () => {
+  const index = await sourceIndex(tree, texts);
+  assert.match(JSON.stringify(classRules(index, [{ path: "src/Hero.jsx", content: source["src/Hero.jsx"] }])), /135deg/);
+  assert.ok(!/135deg/.test(JSON.stringify(classRules(index, [{ path: "src/Other.jsx", content: source["src/Other.jsx"] }])) || ""));
+  const near = await closest(index, { files: [], tree, candidates: tree.map(file => ({ ...file, score: 0 })) }, "What angle do the slanted lines in the illustration use?");
+  assert.ok(near.includes("src/use-slant.js"));
 });
