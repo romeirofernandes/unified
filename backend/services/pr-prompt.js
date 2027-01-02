@@ -42,6 +42,15 @@ function excerpt(file, query, limit) {
   return { path: file.path, excerpts };
 }
 
+// Short files go in whole, and what they leave over goes to the long ones.
+function share(files, total) {
+  let left = total, count = files.length;
+  for (const size of files.map(file => file.content?.length || 0).sort((a, b) => a - b)) {
+    if (size > left / count) break;
+    left -= size; count--;
+  }
+  return count ? Math.floor(left / count) : total;
+}
 function fitRequest(options, model, pins, scale = 1) {
   const input = JSON.parse(options.messages[1].content);
   input.issue = { title: modelText(input.issue.title, 2000), description: modelText(input.issue.description, 4000) };
@@ -62,7 +71,8 @@ function fitRequest(options, model, pins, scale = 1) {
     input.files = [];
     if (!fits()) throw Object.assign(fail("Split this change into smaller reviews."), { code: "context_limit" });
     const available = budget - Buffer.byteLength(JSON.stringify(options.messages));
-    for (let size = Math.floor(available / files.length); size >= 100; size = Math.floor(size * 0.65)) {
+    for (let total = available; share(files, total) >= 100; total = Math.floor(total * 0.8)) {
+      const size = share(files, total);
       input.files = files.map(file => excerpt(file, query, size));
       if (fits() && input.files.every(file => file.excerpts?.length !== 0)) return;
     }

@@ -19,14 +19,14 @@ function planFor(value, context) {
       || !changes.length || changes.length > limits.changedFiles || new Set(changes).size !== changes.length
       || new Set([...reads, ...changes]).size > 6) throw invalid("Each step needs a title, 1 to 3 distinct changed files, and at most 6 files read and changed together.");
     const unread = reads.find(path => !paths.has(path));
-    if (unread) throw invalid(`${unread} was not provided, so a step cannot read it.`);
+    if (unread) throw Object.assign(invalid(`${unread} was not provided, so a step cannot read it.`), { needs: unread });
     for (const path of changes) {
       if (!writablePath(path) || locked.has(path)) throw invalid(`${path} cannot be changed. Plan around it, or return suitable: false.`);
       if (!paths.has(path)) {
         const folder = posix.dirname(path);
         // Create only beside assessed source. An unselected blob or symlink cannot be overwritten.
         if (!context.tree || all.has(path.toLowerCase()) || !files.some(file => !file.newFile && posix.dirname(file.path) === folder)
-          || /(?:Test|Spec)(?:[A-Z.]|$)/.test(path)) throw invalid(`${path} cannot be created. A new file must sit beside a provided file and not exist already.`);
+          || /(?:Test|Spec)(?:[A-Z.]|$)/.test(path)) throw Object.assign(invalid(`${path} cannot be created. A new file must sit beside a provided file and not exist already.`), all.has(path.toLowerCase()) && { needs: path });
         files.push({ path, newFile: true, size: 0 });
         paths.add(path);
         all.add(path.toLowerCase());

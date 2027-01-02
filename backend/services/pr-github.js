@@ -125,6 +125,18 @@ async function repositoryClient(connection) {
     const result = await request(`/search/code?q=${q}&per_page=20`, token);
     return result.items.filter(item => item.repository?.id === repo.id).map(item => item.path);
   }
-  return { api, repo, updateBranch, search };
+  // Many files in one request. Ids come from the saved tree, so this is the same commit everything else uses.
+  async function texts(shas) {
+    if (!shas.length || shas.length > 100 || !shas.every(sha => /^[a-f0-9]{40}$/.test(sha))) throw fail("Invalid source request.");
+    const [owner, name] = connection.repository.split("/");
+    const result = await request("/graphql", token, { method: "POST", body: {
+      query: `query Source($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { databaseId ${shas.map((sha, index) => `f${index}: object(oid: "${sha}") { ... on Blob { text isTruncated } }`).join(" ")} } }`,
+      variables: { owner, name },
+    } });
+    const source = result.data?.repository;
+    if (source?.databaseId !== repo.id) throw fail("GitHub could not return the source for searching.");
+    return new Map(shas.flatMap((sha, index) => typeof source[`f${index}`]?.text === "string" && !source[`f${index}`].isTruncated ? [[sha, source[`f${index}`].text]] : []));
+  }
+  return { api, repo, updateBranch, search, texts };
 }
 module.exports = { configured, stateHash, authorization, exchange, installationRepositories, repositoryClient, request };

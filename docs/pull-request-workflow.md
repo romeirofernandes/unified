@@ -5,6 +5,7 @@ Unified attempts React UI, hook, helper and documentation fixes, and splits bigg
 ```
 workbench issue + acceptance criteria
   -> repository tree at an immutable commit
+  -> search inside the source for the words in the issue
   -> select and cache relevant files by blob SHA
   -> assess scope and plan 1 to 6 steps
   -> queue a suitable plan automatically
@@ -30,7 +31,8 @@ workbench issue + acceptance criteria
 - at most 16 context files, 512 KiB per file and 4 MiB combined. files too long for one request are sent as excerpts with their real line numbers, and edits are still checked against the full source
 - each step changes at most 3 files, 12 replacements and 200 lines. a whole run stops at 12 files, 60 replacements and 800 lines
 - at most 25,000 supported source files in the repository. trees GitHub truncates are read folder by folder, up to 40 requests
-- the assessment can ask once for files it was not given, and correct one plan that breaks a limit
+- the assessment can look further up to three times, by file name or by searching the source for a name such as a css class. a refusal that names a file or class it could not see counts as a request for it. it can also correct one plan that breaks a limit
+- a search reads at most 1,500 supported files and 6 MiB, skips files over 200 KiB and files that look like they hold credentials. the text stays in memory for that assessment and is not saved. only the chosen files and short matching lines reach the model
 - an edit that does not match, or that the review turns down, is corrected up to twice with the reason. tries are saved, so a restart cannot reset them
 - if the final review of a bigger fix finds a problem, one extra step addresses it before anything is published
 - a changed base branch or issue requires a fresh assessment
@@ -68,7 +70,7 @@ the list is read again when the repository settings open and when you return to 
 
 ## using it
 
-open an issue in the workbench and choose **Assess for a PR**, or pick an issue from the new page. describe the exact behavior you want and how you expect a reviewer to verify the result. assessment selects files at an immutable source commit and explains whether the change fits our limits. successful assessments automatically queue the fix. you can inspect the file paths, hashes and execution trace while it runs. if an unpublished step fails, open its node and choose **Retry this run**. a one-step fix is reassessed against the latest source, and a bigger one continues from the step that failed. a short request limit is waited out in place, and after a longer one the run resumes by itself. publication failures use **Recover publication** to avoid duplicate branches or PRs.
+open an issue in the workbench and choose **Assess for a PR**, or pick an issue from the new page. describe the exact behavior you want and how you expect a reviewer to verify the result. assessment selects files at an immutable source commit and explains whether the change fits our limits. successful assessments automatically queue the fix. you can inspect the file paths, hashes and execution trace while it runs. if an unpublished step fails, or the assessment says it needs a human, choose **Try again**. a one-step fix is reassessed against the latest source, and a bigger one continues from the step that failed. a short request limit is waited out in place, and after a longer one the run resumes by itself. publication failures use **Recover publication** to avoid duplicate branches or PRs.
 
 the worker generates an exact patch, checks its scope mechanically, and asks for a separate model preflight review. that review is not a test result. GitHub executes any existing CI after publication. inspect the proposed patch and actual CI output on GitHub before merging.
 

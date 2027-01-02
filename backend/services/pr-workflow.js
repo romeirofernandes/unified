@@ -10,6 +10,7 @@ const { system, selectContext, sourceFile } = require("./pr-context");
 const { limits, fail, fingerprint, large, applyPatch } = require("./pr-policy");
 const { scrub, failures, evidence, sameFailures, checkPages } = require("./pr-checks");
 const { publicText, modelText, pinsFor, reportsFor } = require("./pr-evidence");
+const { find, resolvePath, mentioned } = require("./pr-search");
 const { planFor, replay, loadFiles } = require("./pr-plan");
 const { fitRequest } = require("./pr-prompt");
 const proof = require("./pr-proof");
@@ -61,37 +62,82 @@ async function findPull(api, run) {
   return pulls.find(pull => pull.head?.ref === run.branch && pull.base?.ref === run.baseBranch);
 }
 const assessTask = [
-  "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}],missing:string[]}.",
+  "Assess this issue against the actual files. Return {suitable:boolean,category:ui_copy|ui_style|ui_behavior|documentation|unsupported,reason:string,plan:[{title,reads:string[],changes:string[]}],missing:string[],search:string[]}.",
   "Use one step for small fixes. Otherwise plan 2 to 6 ordered steps, each leaving the app working. A change that spans several components, hooks or helpers is suitable when its steps are clear, so never reject an issue only for its size.",
   "Each step reads and changes at most 6 files combined, changes 1 to 3 files, up to 12 edits and 200 changed lines. At most 12 changed files and 60 edits total. Use provided paths or create a new component, hook, helper, CSS or docs file beside them.",
-  "If you need to read or change an existing file that is listed in otherPaths, return its path in missing and you will be asked again with its source. Otherwise return missing as an empty array.",
+  "If you need an existing file that is not in files, return its path in missing. It does not have to be listed in otherPaths. If you need something but not where it lives, such as the CSS behind a class name or where a component, hook or constant is defined, return up to 4 exact names in search and every source file is searched for them. You will be asked again with what was found. Otherwise return both as empty arrays.",
+  "Never reject an issue because a file or definition was not provided. Ask for it first.",
   "Reject vague requests, security-sensitive changes, or behavior with no clear way for a reviewer to verify it. Do not count confidence as evidence.",
 ].join(" ");
 const savedFiles = files => files.map(({ path, sha, size }) => ({ path, sha, size }));
-// One more look when files are missing, and one when the plan breaks a rule. Then it is a real no.
+const looks = 3;
+/** Loads the files a model asked for by name, and the ones that hold the words it searched for. */
+async function look(run, d, api, context, trace, filter, { paths = [], terms = [] }) {
+  const have = new Set(context.files.map(file => file.path));
+  const wanted = new Map();
+  const unknown = [], found = [];
+  for (const path of paths.slice(0, 6)) {
+    const file = resolvePath(context, path);
+    if (!file) unknown.push(path); else if (!have.has(file.path)) wanted.set(file.path, file);
+  }
+  for (const term of terms.slice(0, 4)) {
+    const hits = context.index ? find(context.index, term) : [];
+    if (!hits.length) { unknown.push(term); continue; }
+    found.push({ search: term, in: hits.slice(0, 5).map(({ path, line, text }) => ({ path, line, text })) });
+    const fresh = hits.filter(hit => !have.has(hit.path) && !wanted.has(hit.path));
+    // A definition already on hand answers the search. Otherwise take the nearest two places.
+    if (!hits.some(hit => hit.defines && (have.has(hit.path) || wanted.has(hit.path)))) for (const hit of fresh.slice(0, hits[0].defines ? 1 : 2)) wanted.set(hit.path, resolvePath(context, hit.path));
+  }
+  let bytes = context.files.reduce((sum, file) => sum + (file.size || 0), 0);
+  const added = [];
+  for (const file of [...wanted.values()].filter(Boolean).slice(0, Math.min(6, limits.files - context.files.length))) {
+    if ((bytes += file.size) > limits.contextBytes) break;
+    try { context.files.push(await d.sourceFile(run, api, file, d.Blob, trace)); added.push(file.path); }
+    catch (error) { if (error.status !== 422) throw error; }
+  }
+  if (added.length) await d.Run.updateOne(filter, { $set: { files: savedFiles(context.files) } });
+  if (terms.length) await trace(`Searched the source for ${terms.slice(0, 4).map(term => modelText(term, 60)).join(", ")}.`, { tool: "read", label: "Search source", state: "complete" });
+  if (added.length) await trace(`Added ${added.join(", ")}. Assessing again.`);
+  return { added, found, unknown };
+}
+// The model can look around a few times before it decides, and correct one plan that breaks a rule. Then it is a real no.
 async function assess(run, d, api, context, trace, filter) {
-  let problem, looked = false, corrected = false;
+  let problem, found, looked = 0, corrected = false, pressed = false;
   for (;;) {
-    const others = looked ? [] : (context.candidates || []).filter(file => !context.files.some(item => item.path === file.path));
+    const last = looked >= looks;
+    const others = last ? [] : (context.candidates || []).filter(file => !context.files.some(item => item.path === file.path));
     const value = await d.ask({ messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({
-      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, problem,
+      task: assessTask, issue: run.issue, acceptance: run.acceptance, files: context.files, otherPaths: others.length ? others.slice(0, 60).map(file => file.path) : undefined, found, problem,
     }) }], maxTokens: 1800, schema: schemas.assessment });
-    const wanted = others.filter(file => value?.missing?.includes(file.path)).slice(0, Math.min(6, limits.files - context.files.length));
-    if (wanted.length) {
-      looked = true;
-      let bytes = context.files.reduce((sum, file) => sum + (file.size || 0), 0);
-      for (const file of wanted) {
-        if ((bytes += file.size) > limits.contextBytes) break;
-        try { context.files.push(await d.sourceFile(run, api, file, d.Blob, trace)); }
-        catch (error) { if (error.status !== 422) throw error; }
-      }
-      await d.Run.updateOne(filter, { $set: { files: savedFiles(context.files) } });
-      await trace(`The model asked for ${wanted.length} more file${wanted.length === 1 ? "" : "s"}. Assessing again with them.`);
-      problem = "The files you asked for are now included where they could be read. Finish the assessment.";
-      continue;
+    const again = async request => {
+      looked++;
+      const result = await look(run, d, api, context, trace, filter, request);
+      found = result.found.length ? result.found : undefined;
+      problem = [
+        result.added.length ? `${result.added.join(", ")} ${result.added.length === 1 ? "is" : "are"} now included in files.` : "No new file could be added.",
+        result.unknown.length && `Not found, or off limits: ${result.unknown.map(item => modelText(item, 120)).join(", ")}.`,
+        request.terms?.length && `You searched for ${request.terms.map(term => modelText(term, 60)).join(", ")}.`,
+        looked >= looks ? "There are no more lookups. Decide with what you have." : "Finish the assessment, or look again if something is still missing.",
+      ].filter(Boolean).join(" ");
+      return result;
+    };
+    if (!last && (value?.missing?.length || value?.search?.length)) {
+      const unseen = (value.missing || []).filter(path => !context.files.some(file => file.path === path));
+      if (unseen.length || value.search?.length) { await again({ paths: unseen, terms: value.search || [] }); continue; }
+    }
+    // A refusal that names what it could not see is a request for it.
+    if (!last && !pressed && value?.suitable === false) {
+      pressed = true;
+      const { paths, names } = mentioned(value.reason);
+      const unseen = paths.filter(path => { const file = resolvePath(context, path); return file && !context.files.some(item => item.path === file.path); });
+      const terms = context.index ? names.filter(name => find(context.index, name).some(hit => hit.defines && !context.files.some(file => file.path === hit.path))) : [];
+      if ((unseen.length || terms.length) && (await again({ paths: unseen, terms })).added.length) continue;
     }
     try { return planFor(value, context); }
     catch (error) {
+      if (!last && error.needs && resolvePath(context, error.needs)) {
+        if ((await again({ paths: [error.needs] })).added.length) continue;
+      }
       if (corrected || error.status !== 422) throw error;
       corrected = true;
       problem = `Your last plan was rejected. ${error.detail || error.message}`;
@@ -100,12 +146,12 @@ async function assess(run, d, api, context, trace, filter) {
   }
 }
 async function assessRun(run, d, filter) {
-  const { api, search } = await d.github.repositoryClient(run);
+  const { api, search, texts } = await d.github.repositoryClient(run);
   run.pins = await pinsFor(run, await liveProject(run, d));
   const connection = await d.Connection.findOne({ projectId: run.projectId, userId: run.userId }).lean();
   const trace = (message, detail) => event(d, filter, "assessing", message, {}, "scope", detail);
   await trace("GitHub access verified. Selecting repository context.");
-  const context = await d.selectContext(run, api, d.ask, d.Blob, trace, search);
+  const context = await d.selectContext(run, api, d.ask, d.Blob, trace, search, texts);
   await d.Run.updateOne(filter, { $set: { baseSha: context.baseSha, baseTree: context.baseTree, files: savedFiles(context.files) } });
   await trace("Repository context saved. Asking the model to assess scope.");
   const plan = await assess(run, d, api, context, trace, filter);

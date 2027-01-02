@@ -77,7 +77,7 @@ async function fixture(prove = false, setup = {}) {
   const d = {
     github: { repositoryClient: async () => ({ api, updateBranch }) },
     sourceFile: async (run, api, wanted) => state.candidates?.includes(wanted) ? { ...wanted, content: "export const extra = 1;" } : file,
-    selectContext: async () => ({ baseSha: "base", baseTree: "tree", files: [file], tree: [file, ...(state.candidates || [])], candidates: [file, ...(state.candidates || [])], testLocation: prove ? testLocation : null }),
+    selectContext: async () => ({ baseSha: "base", baseTree: "tree", files: [file], tree: [file, ...(state.candidates || [])], candidates: [file, ...(state.candidates || [])], testLocation: prove ? testLocation : null, index: state.index }),
     ask: async ({ schema, messages }) => {
       const input = JSON.parse(messages[1].content);
       state.requests.push({ input, system: messages[0].content });
@@ -288,6 +288,46 @@ test("the final review gets one extra step to put things right, then a new plan"
     await Run.deleteMany({});
   }
 });
+const only = (changes, extra) => ({ suitable: true, category: "ui_style", reason: "Clear", missing: [], search: [], plan: [{ title: "Only", reads: [], changes }], ...extra });
+const styles = { path: "src/index.css", sha: "c".repeat(40), size: 20 };
+const styleIndex = { entries: [{ path: "src/PlanCard.jsx", lines: ['<div className="hatch" />'] }, { path: styles.path, lines: ["", ".hatch { background: red; }"] }] };
+test("assessment searches the source for a name and gets the file that defines it", async () => {
+  const { read, state } = await fixture(false, { candidates: [styles], index: styleIndex, onAsk: (schema, input) => {
+    if (schema !== schemas.assessment) return;
+    return input.found ? only([styles.path]) : only([], { suitable: false, search: [".hatch", "nowhere"] });
+  } });
+  const { input } = state.requests[1];
+  assert.deepEqual(input.files.map(file => file.path), ["src/PlanCard.jsx", styles.path]);
+  assert.deepEqual(input.found[0].in[0], { path: styles.path, line: 2, text: ".hatch { background: red; }" });
+  assert.match(input.problem, /Not found, or off limits: nowhere/);
+  assert.equal(state.requests.length, 2);
+  assert.ok((await read()).events.some(event => /Searched the source for \.hatch/.test(event.message)));
+});
+test("a refusal over an unseen file gets that file, and a second refusal stands", async () => {
+  const refusal = only([], { suitable: false, plan: [], reason: "The files do not define the 'hatch' class. 'src/index.css' was not provided, and 'backend/auth.js' is missing." });
+  for (const gives of [true, false]) {
+    const { id, d, read, state } = await fixture(false, { candidates: [styles], index: styleIndex });
+    await Run.updateOne({ _id: id }, { $set: { status: "queued", active: true }, $unset: { steps: 1 } });
+    state.requests = [];
+    state.onAsk = (schema, input) => schema !== schemas.assessment ? undefined : gives && input.files.length > 1 ? only([styles.path]) : refusal;
+    await workflow.processRun(id, d);
+    assert.deepEqual(state.requests.map(row => row.input.files.map(file => file.path)), [["src/PlanCard.jsx"], ["src/PlanCard.jsx", styles.path]]);
+    assert.equal((await read()).status, gives ? "queued_fix" : "not_suitable");
+    await Run.deleteMany({});
+  }
+});
+test("lookups are bounded, and a run that needs a person can be assessed again", async () => {
+  const { id, d, read, state, url } = await fixture(false, { candidates: [styles], index: styleIndex });
+  await Run.updateOne({ _id: id }, { $set: { status: "queued", active: true } });
+  state.requests = [];
+  state.onAsk = schema => schema === schemas.assessment ? only([], { suitable: false, plan: [], reason: "Unclear.", search: ["nothing-here"] }) : undefined;
+  await workflow.processRun(id, d);
+  assert.equal(state.requests.length, 4);
+  assert.match(state.requests.at(-1).input.problem, /no more lookups/);
+  assert.equal((await read()).status, "not_suitable");
+  assert.equal((await fetch(url + "/retry", { method: "POST" })).status, 202);
+  assert.equal((await read()).status, "queued");
+});
 test("assessment can ask for a missing file once and fix a plan that breaks a rule", async () => {
   const hook = { path: "src/use-plan.js", sha: "c".repeat(40), size: 20 };
   const plan = changes => ({ suitable: true, category: "ui_behavior", reason: "Clear", missing: [], plan: [{ title: "Only", reads: [], changes }] });
@@ -298,7 +338,6 @@ test("assessment can ask for a missing file once and fix a plan that breaks a ru
   } });
   assert.deepEqual(state.requests[0].input.otherPaths, [hook.path]);
   assert.deepEqual(state.requests[1].input.files.map(file => file.path), ["src/PlanCard.jsx", hook.path]);
-  assert.equal(state.requests[1].input.otherPaths, undefined);
   assert.match(state.requests[2].input.problem, /src\/api\/route\.ts cannot be changed/);
   assert.equal(state.requests.length, 3);
   const saved = await read();
