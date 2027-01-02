@@ -34,7 +34,7 @@ import { setPullRequestStatus } from "@/hooks/use-api-resource";
 export { setPullRequestStatus };
 import NotFound from "./src/pages/NotFound";
 import Privacy from "./src/pages/Privacy";
-export { documentationMarkdown } from "./src/components/docs/Quickstart";
+export { documentationMarkdown } from "./src/lib/documentation";
 function PreviewThemeProbe() {
   const [mode] = usePreviewTheme();
   return <output>{mode}</output>;
