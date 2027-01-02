@@ -12,8 +12,11 @@
         if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.classList.add(theme);
         document.documentElement.style.colorScheme = theme;
+        document.documentElement.dataset.js = "";
       }
     </script>
+    <!-- The prerendered text is for crawlers and browsers without JavaScript. Everyone else waits for the app. -->
+    <style>[data-js] [data-prerendered] { display: none; }</style>
     <link rel="icon" type="image/svg+xml" href="/unified.svg?v=5" sizes="any" />
     <title>unified</title>
     <link rel="preload" href="/fonts/figtree-core.woff2" as="font" type="font/woff2" crossorigin />
