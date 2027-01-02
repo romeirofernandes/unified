@@ -30,7 +30,7 @@ export function DatePicker({ value, onValueChange, label, placeholder = "Choose 
   return <div className={cn("relative", className)}>
     <Popover.Root open={open} onOpenChange={change}>
       <Popover.Trigger ref={trigger} disabled={disabled} aria-label={`${label}: ${text}`}
-        className={cn("flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card ps-3 pe-10 text-left text-[13px] outline-none transition-colors hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50", !value && "text-muted-foreground")}>
+        className={cn("flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card ps-3 text-left text-[13px] outline-none transition-colors hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50", value ? "pe-10" : "pe-3 text-muted-foreground")}>
         <HugeiconsIcon icon={Calendar03Icon} size={16} strokeWidth={1.6} className="shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="truncate tabular-nums">{text}</span>
       </Popover.Trigger>

@@ -26,6 +26,20 @@ export function inboxResponse(item, fields) {
   return { primary, facts: answered.filter((answer) => answer !== primary), timestamp };
 }
 
+// How far back a row goes: when it arrived while it is open, when it was answered after that.
+const ages = { open: ["Today", "This week", "Waiting over a week"], answered: ["Today", "This week", "Earlier"] };
+export function groupByAge(items, state, now = new Date()) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const groups = [];
+  for (const item of items) {
+    const at = sortKey(item, state);
+    const label = ages[state === "open" ? "open" : "answered"][at >= midnight ? 0 : at >= midnight - 6 * 86400000 ? 1 : 2];
+    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return groups;
+}
+
 const sortKey = (item, state) => new Date((state === "open" ? item.createdAt : item.outcome?.decidedAt) || 0).getTime();
 function sorted(items, state) {
   const direction = state === "open" ? 1 : -1;

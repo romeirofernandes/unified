@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendPage, inboxPath, inboxResponse, inboxShortcut, nextSelection, outcomeGroups, outcomeNotice, placeItems, savedOutcome, withOutcome } from "../src/lib/inbox.js";
+import { appendPage, inboxPath, inboxResponse, inboxShortcut, nextSelection, outcomeGroups, outcomeNotice, placeItems, savedOutcome, withOutcome, groupByAge } from "../src/lib/inbox.js";
 
 const row = (id, day, outcome = null) => ({ _id: id, createdAt: `2026-01-0${day}T00:00:00.000Z`, formAnswers: {}, issues: [], outcome, canReply: false });
 const page = () => ({ items: [row("a", 1), row("b", 2), row("c", 3)], counts: { open: 5, planned: 1, fixed: 0, declined: 0 }, nextCursor: "next" });
@@ -77,4 +77,12 @@ test("notices say what happened to the email", () => {
   assert.equal(outcomeNotice("fixed", 1, { emailed: true, notification: "sent" }), "Marked fixed and reply sent.");
   assert.match(outcomeNotice("fixed", 1, { emailed: true, notification: "failed" }), /couldn’t be sent/);
   assert.match(outcomeNotice("fixed", 1, { emailed: true, notification: "skipped" }), /No reply was sent/);
+});
+test("rows are grouped by how long someone has waited, or by when they were answered", () => {
+  const now = new Date(2026, 10, 20, 12);
+  const row = (days, more) => ({ _id: String(days), createdAt: new Date(2026, 10, 20 - days, 9).toISOString(), ...more });
+  assert.deepEqual(groupByAge([row(9), row(6), row(1), row(0)], "open", now).map((group) => [group.label, group.items.length]), [["Waiting over a week", 1], ["This week", 2], ["Today", 1]]);
+  const answered = row(30, { outcome: { state: "fixed", decidedAt: new Date(2026, 10, 20, 8).toISOString() } });
+  assert.deepEqual(groupByAge([answered], "fixed", now).map((group) => group.label), ["Today"]);
+  assert.deepEqual(groupByAge([], "open", now), []);
 });
