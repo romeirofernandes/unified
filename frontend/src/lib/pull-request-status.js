@@ -10,7 +10,11 @@ export const workingStatuses = [...activeStatuses, "awaiting_checks"];
 export const cancellableStatuses = ["queued", "assessing", "eligible", "queued_fix", "generating"];
 const finishedStatuses = ["not_suitable", "closed", "shipped", "cancelled"];
 
-const groupOf = (status) => workingStatuses.includes(status) ? "working" : finishedStatuses.includes(status) ? "finished" : "yours";
+/** A run that only needs one decision from the team before it can go on. */
+export const hasQuestion = (run) => run.status === "not_suitable" && !!run.assessment?.question;
+export const labelFor = (run) => hasQuestion(run) ? "Has a question" : runLabels[run.status] || run.status;
+const groupOf = (run) => groupOfStatus(hasQuestion(run) ? "eligible" : run.status);
+const groupOfStatus = (status) => workingStatuses.includes(status) ? "working" : finishedStatuses.includes(status) ? "finished" : "yours";
 
 const sameIssue = (a, b) => (a.issueId && a.issueId === b.issueId) || (a.issue?.title && a.issue.title === b.issue?.title);
 /** A stopped run needs nobody once its issue has shipped or has a newer run that got further. */
@@ -21,6 +25,6 @@ export const replacedLabel = "Replaced by another run";
 /** Runs in the order they matter: what needs a person, what is moving, then the rest. */
 export function groupRuns(runs = []) {
   return [["yours", "Needs you"], ["working", "In progress"], ["finished", "Finished"]]
-    .map(([id, label]) => ({ id, label, runs: runs.filter((run) => (isReplaced(run, runs) ? "finished" : groupOf(run.status)) === id) }))
+    .map(([id, label]) => ({ id, label, runs: runs.filter((run) => (isReplaced(run, runs) ? "finished" : groupOf(run)) === id) }))
     .filter((group) => group.runs.length);
 }
