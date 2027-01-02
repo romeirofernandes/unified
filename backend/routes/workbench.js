@@ -47,6 +47,23 @@ router.get("/:projectId", async (req, res) => {
     res.json(visible(updated));
   } catch { res.status(500).json({ message: "Couldn’t load the workbench. Please try again." }); }
 });
+// Feedback issues someone took off the board before they were done.
+router.get("/:projectId/deleted", async (req, res) => {
+  try {
+    const project = await Project.findOne(edit(req)).select("+workbenchIssues").lean();
+    if (!project) return res.status(404).json({ message: "Project not found." });
+    res.json({ count: (project.workbenchIssues || []).filter(issue => issue.deleted && issue.sourceKey && issue.status !== "done").length });
+  } catch { res.status(500).json({ message: "Couldn’t check for deleted issues. Please try again." }); }
+});
+router.post("/:projectId/restore", async (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(id => typeof id === "string" && mongoose.isValidObjectId(id))) return res.status(400).json({ message: "Choose the issues to bring back." });
+  try {
+    const project = await Project.findOneAndUpdate(edit(req), { $set: { "workbenchIssues.$[issue].deleted": false } }, { arrayFilters: [{ "issue._id": { $in: ids.map(id => new mongoose.Types.ObjectId(id)) } }], returnDocument: "after" }).select("+workbenchIssues");
+    if (!project) return res.status(404).json({ message: "Project not found." });
+    res.json(visible(project));
+  } catch { res.status(500).json({ message: "Couldn’t bring that back. Please try again." }); }
+});
 router.post("/:projectId/load-unresolved", async (req, res) => {
   try {
     const project = await Project.findOneAndUpdate(edit(req), {

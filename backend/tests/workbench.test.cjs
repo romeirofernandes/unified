@@ -116,12 +116,25 @@ test("loading unresolved feedback restores only imported cards whose last status
   const id = String(project._id);
   const stranger = { "x-test-user": String(new mongoose.Types.ObjectId()) };
   assert.equal((await request(`${id}/load-unresolved`, "POST", {}, stranger)).status, 404);
+  assert.equal((await request(`${id}/deleted`, "GET", undefined, stranger)).status, 404);
+  assert.deepEqual(await (await request(`${id}/deleted`)).json(), { count: 1 });
   const res = await request(`${id}/load-unresolved`, "POST", {});
   assert.equal(res.status, 200);
   const cards = await res.json();
   assert.deepEqual(cards.map(card => card.title), ["Open"]);
   assert.equal(cards[0].status, "in_progress");
   assert.equal((await (await request(`${id}/load-unresolved`, "POST", {})).json()).length, 1);
+});
+
+test("undo brings back exactly the chosen issues with their last status", async () => {
+  const project = await Project.create({ userId, name: "Undo", fields: [{ type: "text", label: "Feedback" }], workbenchIssues: [
+    { title: "First", status: "in_progress", deleted: true }, { title: "Second", status: "done", deleted: true }, { title: "Third", status: "todo", deleted: true },
+  ] });
+  const path = `${project._id}/restore`, ids = project.workbenchIssues.slice(0, 2).map(issue => String(issue._id));
+  for (const body of [{}, { ids: [] }, { ids: ["nope"] }, { ids: [{ $ne: null }] }]) assert.equal((await request(path, "POST", body)).status, 400);
+  assert.equal((await request(path, "POST", { ids }, { "x-test-user": String(new mongoose.Types.ObjectId()) })).status, 404);
+  const cards = await (await request(path, "POST", { ids })).json();
+  assert.deepEqual(cards.map(card => [card.title, card.status]), [["First", "in_progress"], ["Second", "done"]]);
 });
 
 test("column deletion requires confirmation, respects ownership and preserves last status", async () => {

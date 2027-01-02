@@ -181,6 +181,8 @@ for (const role of ["owner", "editor", "viewer", "stranger"]) {
     await check("view", "GET", board);
     await check("view", "GET", ticket + "/evidence");
     await check("edit", "POST", board + "/load-unresolved");
+    await check("edit", "GET", board + "/deleted");
+    await check("edit", "POST", board + "/restore", { ids: [String(new mongoose.Types.ObjectId())] });
     await check("edit", "POST", board, issue, 201);
     await check("edit", "PUT", ticket, issue);
 
