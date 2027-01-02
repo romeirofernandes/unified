@@ -56,7 +56,7 @@ function fitRequest(options, model, pins, scale = 1) {
   input.issue = { title: modelText(input.issue.title, 2000), description: modelText(input.issue.description, 4000) };
   input.acceptance = modelText(input.acceptance, 4000);
   if (pins?.length) input.pins = pins;
-  const budget = Math.floor(scale * (contextBytes() ? contextBytes() - options.maxTokens * 3 : model === "qwen/qwen3.8-27b" ? 36000 - options.maxTokens * 3 : 22000));
+  const budget = Math.floor(scale * (contextBytes() ? contextBytes() - options.maxTokens * 3 : model === "qwen/qwen3.8-27b" ? Math.floor(Math.min(6600, 7700 - options.maxTokens) * 3.7) : 22000));
   const fits = () => {
     options.messages[1].content = JSON.stringify(input);
     return Buffer.byteLength(JSON.stringify(options.messages)) <= budget;

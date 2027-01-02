@@ -88,3 +88,49 @@ test('truncated or schema-invalid successful responses recover within a bounded 
     if (keys === undefined) delete process.env.GROQ_API_KEYS; else process.env.GROQ_API_KEYS = keys;
   }
 });
+
+async function withKeys(keys, answer, work) {
+  const original = global.fetch, one = process.env.GROQ_API_KEY, many = process.env.GROQ_API_KEYS, calls = [];
+  process.env.GROQ_API_KEYS = keys.join(',');
+  global.fetch = async (_url, options) => { const call = { key: options.headers.Authorization.slice(7), body: JSON.parse(options.body) }; calls.push(call); return answer(call); };
+  try { return await work(calls); }
+  finally {
+    global.fetch = original;
+    if (one === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = one;
+    if (many === undefined) delete process.env.GROQ_API_KEYS; else process.env.GROQ_API_KEYS = many;
+  }
+}
+const refused = (kind, limit, requested) => Response.json({ error: { message: `Request too large on tokens per minute (${kind}): Limit ${limit}, Requested ${requested}. Try again.` } }, { status: 429 });
+test('an expired key is skipped and then left alone while the others work', async () => {
+  await withKeys(['expired-a', 'good-a'], ({ key }) => key === 'expired-a' ? new Response('', { status: 401 }) : Response.json({ ok: true }), async calls => {
+    for (let count = 0; count < 4; count++) assert.deepEqual(await groqRequest('chat/completions', { body: '{}' }), { ok: true });
+    assert.ok(calls.filter(call => call.key === 'expired-a').length <= 1);
+  });
+});
+test('an expired key never hides that another key is only busy', async () => {
+  await withKeys(['expired-b', 'busy-b'], ({ key }) => new Response('', key === 'expired-b' ? { status: 401 } : { status: 429, headers: { 'retry-after': '7' } }), async () => {
+    for (let count = 0; count < 2; count++) await assert.rejects(() => groqRequest('chat/completions', { body: '{}' }), error => error.retryAfterMs === 7000 && /HTTP 429/.test(error.message));
+  });
+});
+test('an answer over the output limit is asked for again at a size that fits', async () => {
+  await withKeys(['small-c'], ({ body }) => body.max_completion_tokens > 1000 ? refused('OTPM', 1000, 1255) : Response.json({ ok: true }), async calls => {
+    const body = JSON.stringify({ max_completion_tokens: 3400 });
+    await groqRequest('chat/completions', { body });
+    await groqRequest('chat/completions', { body });
+    assert.deepEqual(calls.map(call => call.body.max_completion_tokens), [3400, 1000, 1000]);
+  });
+});
+test('input that can never fit is reported as too large, not as something to wait for', async () => {
+  await withKeys(['small-d', 'expired-d'], ({ key }) => key === 'expired-d' ? new Response('', { status: 401 }) : refused('ITPM', 7000, 9000), async () => {
+    for (let count = 0; count < 2; count++) await assert.rejects(() => groqRequest('chat/completions', { body: '{}' }), error => error.code === 'too_large' && error.retryAfterMs === undefined);
+  });
+});
+test('light reasoning is used when asked for and dropped on the second attempt', async () => {
+  const { groqJson } = require('../services/groq-client');
+  const schema = require('../services/pr-ai-schemas').selection;
+  let answers = 0;
+  await withKeys(['think-e'], () => Response.json({ choices: [{ finish_reason: answers++ ? 'stop' : 'length', message: { content: '{"paths":[]}' } }] }), async calls => {
+    await groqJson({ messages: [], schema, maxTokens: 600, think: true, model: 'qwen/qwen3.8-27b' });
+    assert.deepEqual(calls.map(call => call.body.reasoning_effort), ['low', 'none']);
+  });
+});
